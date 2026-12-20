@@ -700,6 +700,18 @@ The page loaded and drew a placeholder scene (sky, ground, one block for
 the building), to prove the setup worked end to end before any real code.
 </details>
 
+## Roadmap
+
+What comes next is in [docs/roadmap.md](docs/roadmap.md):
+
+- **Milestone 15: height and 4★** (scoped, next to build): a 4★ target
+  that unlocks express elevators and sky lobbies. Full plan:
+  [docs/milestone-15-plan.md](docs/milestone-15-plan.md).
+- **Milestone 16: incidents and Security** (intended): new incidents,
+  such as a fire, that Security guards go to and deal with.
+- **Milestone 17: tools and polish** (intended): finance and stress
+  graphs, a tower overview panel, and saved tower names.
+
 ## Stack
 
 Plain HTML, CSS and JavaScript, drawn on an HTML5 `<canvas>`. No framework,
