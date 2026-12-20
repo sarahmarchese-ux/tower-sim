@@ -1,0 +1,114 @@
+# Milestone 15 plan: height and 4★
+
+Scoped on 2026-12-20. Nothing here is built yet. All numbers are starting
+points, to be tuned in playtest.
+
+Roadmap after this: Milestone 16 is incidents and Security, Milestone 17
+is tools and polish.
+
+## Goal
+
+Give a 3★ tower something to aim for, and make tall towers bearable. A 4★
+target asks for a big, tall tower; reaching it unlocks express elevators
+and sky lobbies, which carry people up and down a tall tower without
+everyone queueing for the same local elevators.
+
+## Decisions
+
+| Question | Decision |
+| --- | --- |
+| What 4★ asks for | 1,000 people and a tower at least 25 floors high |
+| Where sky lobbies go | Only on every 15th floor: 15, 30, 45 and so on |
+| The express elevator | Big and fast (below) |
+
+## 4★
+
+- Target: 1,000 people, and a tower at least 25 floors high (the highest
+  built floor above ground). Like 2★ and 3★, the star is never lost.
+- The top bar shows it as a checklist, as 3★ does:
+  "4★: 640 / 1,000 people · Height: 18 / 25 floors".
+- The banner says what it unlocks: "Express elevators and sky lobbies
+  unlock."
+- Code: a new entry in `STAR_TARGETS` (`ratings.js`), with a new kind of
+  need, a height, beside the room needs. `howToReach` learns to word it:
+  "grow the tower to 1,000 people, 25 floors high".
+
+## Sky lobby
+
+- A new room type, **Sky Lobby**, unlocked at 4★. It goes only on floors
+  15, 30, 45 and so on; anywhere else, the red outline says
+  "Sky lobbies go on every 15th floor (15, 30, 45…)".
+- It's free and drawn tile by tile, joining and demolishing like the
+  ground-floor lobby (`sized`, `joins`, `allowsTransit`), so stairs and
+  elevators can pass through it.
+- It is **not** a way into or out of the building: people still arrive
+  and leave by the ground-floor lobby (or a car park). A sky lobby is
+  only a place to change lifts, and an express stop.
+- The rest of its floor can hold anything a floor above ground can.
+
+## Express elevator
+
+| | Express elevator | (Elevator today) |
+| --- | --- | --- |
+| Width | 6 tiles | 4 |
+| Car | 16 people | 8 |
+| Speed | 0.25 min a floor | 0.5 |
+| Cost | $40,000 + $2,000 a floor | $20,000 + $1,000 |
+| Upkeep | $2,500 a day | $1,000 |
+| Span | No limit | 30 floors |
+| Stops at | The ground floor, sky lobbies and its lowest basement floor only | Every floor |
+
+- Unlocked at 4★, built and extended by dragging, like an elevator.
+- Its shaft passes every floor in between, but its car stops only where
+  there's a lobby (ground floor or sky lobby) under the shaft, plus its
+  lowest basement floor (for car parks). A floor it skips is drawn
+  without a door.
+- Everyone can ride it (it isn't staff-only).
+- Hover it to see how it's coping, as for an elevator, plus a warning if
+  it has fewer than two stops.
+
+## Route planning
+
+The route planner (`routing.js`) already finds routes that change lifts:
+it links every place someone can get on or off, and people walk along a
+floor between shafts. So changing from an express to a local elevator at
+a sky lobby needs no new idea. What changes:
+
+- An express elevator only offers stops on its stop floors.
+- Its ride cost per floor is half an elevator's, to match its speed.
+- Its queue cost uses its car of 16.
+
+## Edge cases to check
+
+- A sky lobby left with no express elevator, or an express elevator with
+  fewer than two stops: both warn, nothing breaks.
+- Demolishing a sky lobby tile under an express shaft: that floor stops
+  being a stop. Anyone riding to it re-plans.
+- Floors dug or built after an express elevator is placed: its stops
+  follow the lobbies, not a stored list.
+- Saves: the day-61 and day-85 saves, and any older save, load and save
+  back unchanged. Express elevators and sky lobbies need new fields in
+  the save only if they can't be told apart by type.
+- Speed: a tower of 1,000+ people should still run at least as fast as
+  the day-61 tower does now.
+
+## Build slices
+
+Each slice is built, tested and reviewed before the next starts.
+
+1. **4★ target.** The height need, the checklist and banner, and the
+   locked reasons. Tests: a tower reaches 4★ only with both people and
+   height.
+2. **Sky lobby.** The room type, the every-15th-floor rule, tile-by-tile
+   drawing and demolition, and not being an exit. Tests: placement rules,
+   joining and splitting, old saves still load.
+3. **Express elevator.** The transit type, stop floors, speed, cost and
+   upkeep, drawing (wider shaft, doors only at stops), and the hover
+   tooltip. Tests: it stops only at lobby floors, and its ride time.
+4. **Route planning.** Express stops, cost and queue in `routing.js`, and
+   re-planning when a stop goes away. Tests: a trip to floor 40 uses the
+   express to the 30th-floor sky lobby and a local elevator from there.
+5. **Playtest and tune.** A test tower of about 1,000 people and 45
+   floors, compared with and without express elevators (stress, queue
+   times, move-outs), then tune the numbers above. Update the README's
+   Status section.
