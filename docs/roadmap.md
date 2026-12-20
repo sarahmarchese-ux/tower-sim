@@ -16,15 +16,16 @@ The full plan, with decisions, edge cases and build slices, is in
 
 ## Milestone 16: incidents and Security (intended, not yet scoped)
 
-Give the Security office a job beyond counting towards 3★. Random
-incidents, such as a fire or a break-in, happen in the tower, and Security
-guards respond to them. How the tower copes depends on how quickly guards
-can get there.
+Today (since milestone 12) Security works by being there: night-time
+break-ins can't happen on floors within reach of a Security office whose
+guards are on duty. Milestone 16 makes guards respond. New incidents, such
+as a fire, happen in the tower, and guards go to the scene. How the tower
+copes depends on how quickly they can get there.
 
 To decide when it's scoped: which incidents there are and how often, what
 an incident costs or does to the people nearby, how guards get there (the
-staff lift, elevators, stairs), and whether incidents start in towers from
-older saves.
+staff lift, elevators, stairs), how it fits with today's break-ins, and
+whether incidents start in towers from older saves.
 
 ## Milestone 17: tools and polish (intended, not yet scoped)
 
