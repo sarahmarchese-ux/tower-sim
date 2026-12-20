@@ -4,7 +4,7 @@ Scoped on 2026-12-20. Nothing here is built yet. All numbers are starting
 points, to be tuned in playtest.
 
 Roadmap after this: Milestone 16 is incidents and Security, Milestone 17
-is tools and polish.
+is tools and polish (see [roadmap.md](roadmap.md)).
 
 ## Goal
 
