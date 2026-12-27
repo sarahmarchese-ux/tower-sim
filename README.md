@@ -76,7 +76,8 @@ demolished floors don't count), and never being lost; sky lobbies (4★,
 only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
 no way in or out, but a place to change elevators); express elevators
 (their price, upkeep and speed, a car for 16, stops only at lobbies and the
-lowest basement, and makers changing from one to an ordinary elevator); a save reloading to
+lowest basement, makers changing from one to an ordinary elevator, long trips
+going by express and short ones not, and a basement stop that moves); a save reloading to
 the very same game,
 which then plays on the same; and a save that won't load being kept. It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
@@ -744,7 +745,8 @@ or visiting a GitHub Pages link.
 - `routing.js` — plans a route through the building (walk / stairs /
   elevator legs) and works out which rooms can be reached from a lobby.
   Only housekeepers' and guards' routes use staff lifts, and express
-  elevators are only used between the floors they stop at.
+  elevators are only used between the floors they stop at, and judged by
+  their own speed.
 - `elevators.js` — self-running elevator cars ("collective control"),
   staff lifts' included, and who rode a staff lift today.
 - `people.js` — every tenant, shopper and hotel guest: moving in, their

@@ -1545,6 +1545,64 @@ test("makers ride an express and change to an elevator, and it opens only at its
   check([...opened].sort((a, b) => a - b).join() === "0,29", `the express opened its doors on floors ${[...opened]}, expected 1F and 30F`);
 });
 
+test("route planning: an express for long trips, changing at a sky lobby", () => {
+  const G = expressTower();
+  build(G, G.World.placeTransit("expressElevator", 0, 0, 29), "an express elevator");
+  build(G, G.World.placeTransit("elevator", 6, 0, 29), "an elevator beside it, just as tall");
+  build(G, G.World.placeTransit("elevator", 12, 29, 44), "an elevator from 30F up");
+  const [express, beside, above] = G.World.transit;
+  const rides = (from, to) => G.Routing.plan([{ floor: from, x: 10 }], [{ floor: to, x: 30 }]).legs
+    .filter((leg) => leg.type !== "walk").map((leg) => `${leg.transitId}:${leg.fromFloor}-${leg.toFloor}`).join(" ");
+  check(rides(0, 39) === `${express.id}:0-29 ${above.id}:29-39`, `1F to 40F goes by ${rides(0, 39)}`);
+  check(rides(39, 0) === `${above.id}:39-29 ${express.id}:29-0`, `40F to 1F goes by ${rides(39, 0)}`);
+  check(rides(0, 6) === `${beside.id}:0-6`, `1F to 7F goes by ${rides(0, 6)}`);
+
+  // A ride costs half as much a floor, and a full car ahead costs one
+  // express round trip: 29 floors each way at 0.25 minutes, and 4 door stops.
+  check(G.Routing.rideCost(express, 10) === 7.5 && G.Routing.rideCost(beside, 10) === 15, "an express ride isn't half an elevator's cost");
+  check(G.Routing.roundTripMinutes(express) === 18.5, `an express round trip is judged ${G.Routing.roundTripMinutes(express)} minutes, expected 18.5`);
+  check(G.Routing.roundTripMinutes(beside) === 58, `an elevator's is judged ${G.Routing.roundTripMinutes(beside)} minutes, expected 58`);
+  const queue = (transit, n) => {
+    const car = G.Elevators.cars.get(transit.id);
+    car.waiting = Array.from({ length: n }, () => ({ person: { id: -1 }, floor: 0, dest: 29, direction: 1, since: 0 }));
+    const cost = G.Routing.boardCost(transit, 0, 1);
+    car.waiting = [];
+    return cost - G.Routing.boardCost(transit, 0, 1);
+  };
+  check(queue(express, 15) === 30, `15 people ahead at an express cost ${queue(express, 15)}, expected 30: they all fit`);
+  check(queue(express, 16) === 111, `16 people ahead cost ${queue(express, 16)}, expected 111`);
+});
+
+test("an express's old basement stop moving down sends people another way", () => {
+  const G = expressTower();
+  build(G, G.World.placeTransit("expressElevator", 0, -1, 14), "an express elevator, B1–15F");
+  build(G, G.World.placeTransit("stairs", 30, -1, 0), "stairs from B1");
+  build(G, G.World.placeRoom("sewing", 14, 24), "a studio on 15F");
+  build(G, G.World.placeRoom("sewing", 14, 34), "another");
+  G.run(24 * 60 * 3 + 9 * 60);
+  const express = G.World.transit[0];
+  const car = G.Elevators.cars.get(express.id);
+  const [waiter, rider] = G.People.list;
+  check(waiter && rider, "nobody moved in");
+  // One waits on B1 to go up to 15F; the other rides from 15F to B1.
+  for (const [person, floor, dest] of [[waiter, -1, 14], [rider, 14, -1]]) {
+    G.Elevators.forget(person);
+    Object.assign(person, { floor, x: 0.5, target: "room", legIndex: 0, legProgress: 0, state: "waitingForElevator",
+      route: { legs: [{ type: "elevator", transitId: express.id, fromFloor: floor, toFloor: dest }] } });
+  }
+  G.Elevators.call(waiter, waiter.route.legs[0]);
+  Object.assign(rider, { state: "riding", floor: 9 });
+  Object.assign(car, { floor: 9, direction: -1, state: "moving", riders: [{ person: rider, dest: -1 }] });
+  build(G, G.World.extendElevator(express, -1, 20), "it, up to 21F");
+  check(waiter.state === "waitingForElevator" && rider.state === "riding", "extending it upwards, with every stop kept, re-routed people");
+  build(G, G.World.extendElevator(express, -3, 20), "it, down to B3");
+  const uses = (person) => person.route.legs.some((leg) => leg.transitId === express.id && (leg.fromFloor === -1 || leg.toFloor === -1));
+  check(waiter.route && !uses(waiter) && waiter.route.legs.some((leg) => leg.type === "stairs"), `the one waiting on B1 goes by ${JSON.stringify(waiter.route && waiter.route.legs)}`);
+  check(rider.route && !uses(rider) && rider.floor === 14, `the rider got off on floor ${rider.floor}`);
+  check(car.riders.length === 0 && car.waiting.length === 0, "they're still in the car or its queue");
+  G.run(60);
+});
+
 test("someone re-routed while riding an express gets off where it stops", () => {
   // Heading home from above 30F when the lobby changes, or the express goes.
   const midRide = (change) => {

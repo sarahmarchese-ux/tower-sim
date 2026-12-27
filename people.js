@@ -634,6 +634,22 @@ const People = {
     }
   },
 
+  // A shaft was extended. That can take a stop away from an express: its
+  // lowest basement stop moves down with the shaft (World.stopsFor). Anyone
+  // still counting on the old one works out a new way.
+  onTransitChanged(transit) {
+    const stops = World.stopFloors(transit);
+    for (const person of this.list) {
+      if (!person.route) continue;
+      const lost = person.route.legs.some((leg, i) => {
+        if (i < person.legIndex || leg.transitId !== transit.id) return false;
+        const boarded = i === person.legIndex && person.state === "riding"; // where they got on no longer matters
+        return !stops.includes(leg.toFloor) || (!boarded && !stops.includes(leg.fromFloor));
+      });
+      if (lost) this.reroute(person);
+    }
+  },
+
   // Floor was demolished. Anyone whose way ahead now crosses a gap (or
   // who's standing on one) works out a new way.
   onFloorsChanged() {
@@ -696,7 +712,7 @@ const People = {
       const exit = { floor: leg.toFloor, x: Routing.stopX(car.transit, leg.toFloor) };
       const rest = Routing.plan([exit], goals, this.planFor(person));
       const stay = rest ? Routing.boardCost(car.transit, leg.fromFloor, direction) +
-        ELEVATOR_COST_PER_FLOOR * Math.abs(leg.toFloor - leg.fromFloor) + rest.cost : Infinity;
+        Routing.rideCost(car.transit, Math.abs(leg.toFloor - leg.fromFloor)) + rest.cost : Infinity;
       switchTo = route.cost + SWITCH_MARGIN < stay;
     }
     car.waiting = kept;
@@ -739,6 +755,7 @@ World.subscribe((event, payload) => {
   if (event === "roomRemoved") People.removeForRoom(payload);
   if (event === "roomResized" && payload.type === "lobby") People.onLobbyRemoved();
   if (event === "transitRemoved") People.onTransitRemoved(payload);
+  if (event === "transitChanged") People.onTransitChanged(payload);
   if (event === "floorsChanged") People.onFloorsChanged();
 });
 

@@ -1,6 +1,6 @@
 # Milestone 15 plan: height and 4★
 
-Scoped on 2026-12-20. Slices 1 to 3 are built; see **Build slices** for what's
+Scoped on 2026-12-20. Slices 1 to 4 are built; see **Build slices** for what's
 done. All numbers are starting points, to be tuned in playtest.
 
 Roadmap after this: Milestone 16 is incidents and Security, Milestone 17
@@ -122,19 +122,25 @@ Each slice is built, tested and reviewed before the next starts.
      stop and what it costs before it's built.
    - Moved here from slice 4: the route planner only offers an express's
      stops. Without that, people would have ridden it to any floor.
-   - Still for slice 4: the ride cost per floor (`ELEVATOR_COST_PER_FLOOR`,
-     also used in `People.reconsiderQueue`) and the round trip in
-     `Routing.boardCost` are still an ordinary elevator's. So with an
-     ordinary elevator beside an express, spanning the same floors, nobody
-     in a test tower rode the express in 4 days.
-   - Also for slice 4, stops going away. Demolish takes the shaft before
-     the lobby under it, so a lobby stop can't go while the shaft stands.
-     A basement stop can: extending from B1 to B3 moves it to B3. Anyone
-     re-routed mid-ride (`People.reroute`, as when the lobby changes)
-     steps off at the nearest floor the express stops at.
-4. **Route planning.** Express stops, cost and queue in `routing.js`, and
+   - Demolish takes the shaft before the lobby under it, so a lobby stop
+     can't go while the shaft stands. A basement stop can: extending from
+     B1 to B3 moves it to B3. Anyone re-routed mid-ride
+     (`People.reroute`, as when the lobby changes) steps off at the
+     nearest floor the express stops at.
+4. **Route planning.** (Done, 2026-12-27.) Express stops, cost and queue in `routing.js`, and
    re-planning when a stop goes away. Tests: a trip to floor 40 uses the
    express to the 30th-floor sky lobby and a local elevator from there.
+   - A ride costs by the shaft's own speed (`Routing.rideCost`). A full
+     car ahead costs one round trip (`Routing.roundTripMinutes`): for an
+     express that's its span at its own speed and a minute at each stop,
+     so 18.5 minutes for 1F–30F, against 58 for an ordinary elevator.
+   - Everyone else waiting counts as another stop, as before, but no more
+     than the express has.
+   - In a test tower with an express and an ordinary elevator side by side
+     from 1F to 30F, and studios above and below, trips between 1F and 30F
+     by express went from 57–62% to 94–96% (4 runs of 5 days).
+   - Extending an express to a deeper basement sends anyone counting on
+     its old basement stop another way.
 5. **Playtest and tune.** A test tower of about 1,000 people and 45
    floors, compared with and without express elevators (stress, queue
    times, move-outs), then tune the numbers above. Update the README's

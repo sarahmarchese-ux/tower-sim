@@ -40,9 +40,13 @@
 // shaft. Anyone else waiting adds a stop. With these numbers people take
 // nearby stairs for a floor or two, spread out across shafts at rush
 // hour, and walk to the stairs rather than wait out several full cars.
+// An express elevator is judged the same way by what it's like: a floor
+// goes by in half the time, its car takes 16, and its round trip has only
+// a few stops. So people ride it for a long trip even when that means
+// changing to an ordinary elevator at a sky lobby.
 const STAIRS_COST_PER_FLOOR = 12;
 const ELEVATOR_BOARD_COST = 15;
-const ELEVATOR_COST_PER_FLOOR = 1.5;
+const ELEVATOR_COST_PER_FLOOR = 1.5; // at an ordinary elevator's speed; see rideCost
 const TILES_PER_FELT_MINUTE = 6; // 3 tiles a minute, a queueing minute felt twice
 const ELEVATOR_AHEAD_COST = 2; // per person ahead, within the car's first load
 const ELEVATOR_STOP_COST = 2; // per other person waiting (another stop)
@@ -181,7 +185,7 @@ const Routing = {
           const floors = Math.abs(floor - node.floor);
           const cost = !isLift(t.kind)
             ? STAIRS_COST_PER_FLOOR * floors
-            : (floor > node.floor ? boardCost.up : boardCost.down) + ELEVATOR_COST_PER_FLOOR * floors;
+            : (floor > node.floor ? boardCost.up : boardCost.down) + this.rideCost(t, floors);
           const next = byFloor.get(floor).find((i) => nodes[i].transit === t);
           relax(next, cost);
         }
@@ -200,6 +204,25 @@ const Routing = {
     return places.findIndex((p) => p.floor === route.goal.floor && p.x === route.goal.x);
   },
 
+  // What riding this elevator past `floors` floors costs, once aboard: half
+  // as much in an express, which goes twice as fast.
+  rideCost(transit, floors) {
+    return ELEVATOR_COST_PER_FLOOR * floors * (TRANSIT_TYPES[transit.kind].minutesPerFloor / ELEVATOR_MINUTES_PER_FLOOR);
+  },
+
+  // How long this shaft's car takes to go down and back up, in minutes.
+  // An ordinary elevator is taken to open on most of its floors on the way.
+  // An express goes no further than its first and last stops, and opens at
+  // each end once and at those between twice.
+  roundTripMinutes(transit) {
+    const { minutesPerFloor, lobbyStopsOnly } = TRANSIT_TYPES[transit.kind];
+    const stops = World.stopFloors(transit);
+    if (stops.length < 2) return 0;
+    const floors = stops[stops.length - 1] - stops[0];
+    const doors = lobbyStopsOnly ? 2 * (stops.length - 1) : floors;
+    return floors * 2 * minutesPerFloor + doors * ELEVATOR_DOOR_MINUTES;
+  },
+
   // What getting on this elevator (or staff lift) at `floor`, going
   // `direction`, costs right now (see the costs at the top). A staff
   // lift's small car fills sooner.
@@ -214,13 +237,12 @@ const Routing = {
       if (w.direction === direction && (w.floor - floor) * direction <= 0) ahead++;
       else others++;
     }
-    const capacity = TRANSIT_TYPES[transit.kind].capacity;
+    const { capacity, lobbyStopsOnly } = TRANSIT_TYPES[transit.kind];
+    // Everyone else waiting is another stop, but an express has only so many.
+    if (lobbyStopsOnly) others = Math.min(others, World.stopFloors(transit).length);
     const fullLoads = Math.floor(ahead / capacity);
     const firstLoad = ahead - fullLoads * capacity;
-    // A round trip: down and back up the shaft, stopping on most floors.
-    const floors = transit.floorTop - transit.floorBottom;
-    const roundTrip = floors * (2 * ELEVATOR_MINUTES_PER_FLOOR + ELEVATOR_DOOR_MINUTES);
-    return ELEVATOR_BOARD_COST + fullLoads * roundTrip * TILES_PER_FELT_MINUTE +
+    return ELEVATOR_BOARD_COST + fullLoads * this.roundTripMinutes(transit) * TILES_PER_FELT_MINUTE +
       firstLoad * ELEVATOR_AHEAD_COST + others * ELEVATOR_STOP_COST;
   },
 
