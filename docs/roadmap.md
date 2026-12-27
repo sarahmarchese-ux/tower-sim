@@ -50,9 +50,17 @@ want. These steps come next, in this order. None has a date.
    might be a potion lab, a noisy woodshop a dragon roost, an elevator a
    levitation shaft, a break-in goblin thieves, and Parking the broom
    stables. New rules, such as dragons that hoard gold, are a second step.
-5. **Get it ready to share.** The game is already online: GitHub Pages
-   publishes `main` each time it changes. Before passing the link around,
-   give each theme a link of its own that opens straight into it.
+5. **Windows desktop apps.** One for each theme, with its own name and
+   icon, that plays without the internet. A small app shell (such as Tauri
+   or Electron) wraps the browser game. The shell is kept apart from the
+   game, which still has no build step or dependencies and still runs by
+   opening `index.html`. The apps are for a couple of players, not a
+   store, so they won't be signed, and Windows will probably warn about
+   an unknown developer the first time one is opened.
+
+   The game also stays online, where GitHub Pages publishes `main` each
+   time it changes. Until the apps exist, Chrome or Edge can install that
+   page as an app.
 
 Until then, keep new names and messages easy to swap: in Milestone 16, a
 fire in the maker tower could be a dragon's sneeze in the other.
@@ -60,10 +68,12 @@ fire in the maker tower could be a dragon's sneeze in the other.
 **Staying in the browser.** We looked at moving to an engine such as
 Godot and decided against it. It would mean rewriting the game, its tests
 and its save loading to get back to where it is, and the game is mostly
-rules and people, which already work. A desktop version could wrap the
-browser game. It's worth another look only if big towers run too slowly
-even after tuning.
+rules and people, which already work. The desktop apps don't need one
+either. It's worth another look only if big towers run too slowly even
+after tuning.
 
 To decide when each is scoped: what the tutorial covers, how a player
 picks a theme and whether a saved tower remembers it, the art style and
-who or what makes the art, and how each theme's link works.
+who or what makes the art, which app shell to use, how the apps get
+updates, and how a tower moves from the browser to an app (Save file can
+already carry one across).
