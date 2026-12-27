@@ -20,9 +20,14 @@
 // trips on them (routing.js). Each one keeps a note of which of them rode
 // it today (`usedToday` on the shaft, so it's saved with it), for its
 // tooltip.
+//
+// Express elevators (milestone 15) run by the same rules too, only faster
+// (rooms.js: `minutesPerFloor`). The car needs no list of its stops: it
+// stops only where someone asks to, and routing.js only plans rides between
+// the floors it serves (World.stopFloors).
 
 const ELEVATOR_CAPACITY = TRANSIT_TYPES.elevator.capacity;
-const ELEVATOR_MINUTES_PER_FLOOR = 0.5;
+const ELEVATOR_MINUTES_PER_FLOOR = TRANSIT_TYPES.elevator.minutesPerFloor;
 const ELEVATOR_DOOR_MINUTES = 1;
 const WAIT_HISTORY_MINUTES = 60; // how far back a shaft's tooltip looks at waits
 const BUSY_WAIT_MINUTES = 10; // an average wait this long gets a warning
@@ -84,6 +89,11 @@ const Elevators = {
   // How many this car holds.
   capacity(car) {
     return TRANSIT_TYPES[car.transit.kind].capacity;
+  },
+
+  // How long this car takes to pass a floor.
+  minutesPerFloor(car) {
+    return TRANSIT_TYPES[car.transit.kind].minutesPerFloor;
   },
 
   // Rule 2: should the car stop at `floor`, which it has just reached? A
@@ -251,9 +261,10 @@ const Elevators = {
           continue;
         }
 
-        const timeToNext = Math.abs(next - car.floor) * ELEVATOR_MINUTES_PER_FLOOR;
+        const minutesPerFloor = this.minutesPerFloor(car);
+        const timeToNext = Math.abs(next - car.floor) * minutesPerFloor;
         if (remaining < timeToNext - 1e-9) {
-          car.floor += (car.direction * remaining) / ELEVATOR_MINUTES_PER_FLOOR;
+          car.floor += (car.direction * remaining) / minutesPerFloor;
           return;
         }
         car.floor = next;

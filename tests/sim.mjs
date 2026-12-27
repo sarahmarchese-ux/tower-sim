@@ -1422,6 +1422,152 @@ test("a sky lobby is no way in or out, but people change elevators there", () =>
   G.run(24 * 60);
 });
 
+// A 45-floor tower at 4★, with a basement, a lobby and sky lobbies on 15F
+// and 30F, all under tiles 0–19.
+function expressTower() {
+  const G = newGame();
+  G.money(1e9);
+  G.Ratings.stars = 4;
+  for (let f = -3; f <= 44; f++) build(G, G.World.buildFloorRun(f, 0, 59), `floor ${f}`);
+  build(G, G.World.placeRoom("lobby", 0, 0, 20), "a lobby");
+  build(G, G.World.placeRoom("skyLobby", 14, 0, 20), "a sky lobby on 15F");
+  build(G, G.World.placeRoom("skyLobby", 29, 0, 20), "a sky lobby on 30F");
+  return G;
+}
+
+test("express elevators: 4★, $40,000 + $2,000 a floor, $2,500 a day, 6 tiles, any height", () => {
+  const G = expressTower();
+  G.Ratings.stars = 3;
+  const locked = G.World.placeTransit("expressElevator", 0, 0, 29);
+  check(locked.reason === "Express elevators unlock at 4★: grow the tower to 1,000 people, 25 floors high", `at 3★: ${JSON.stringify(locked)}`);
+  G.Ratings.stars = 4;
+  let money = G.World.money;
+  build(G, G.World.placeTransit("expressElevator", 0, 0, 29), "an express elevator, 1F–30F");
+  check(money - G.World.money === 100000, `30 floors of express elevator cost ${money - G.World.money}, expected $100,000`);
+  check(!G.World.placeTransit("elevator", 5, 0, 4).ok, "an elevator was built over the express's sixth tile");
+  build(G, G.World.placeTransit("elevator", 6, 0, 4), "an elevator right beside it");
+  const express = G.World.transit[0];
+  money = G.World.money;
+  build(G, G.World.extendElevator(express, 0, 44), "the express, extended to 45 floors");
+  check(money - G.World.money === 30000, `extending it 15 floors cost ${money - G.World.money}, expected $30,000`);
+  check(!G.World.placeTransit("elevator", 20, 0, 44).ok, "an ordinary elevator spanned 45 floors");
+  G.World.demolishAt(3, 6);
+  G.Economy.lastTallyDay = 1;
+  money = G.World.money;
+  G.Economy.tally();
+  check(money - G.World.money === 2500, `an express's upkeep was ${money - G.World.money}, expected $2,500`);
+  money = G.World.money;
+  G.World.demolishAt(20, 3);
+  check(G.World.money - money === 65000, `demolishing it refunded ${G.World.money - money}, expected $65,000`);
+});
+
+test("an express elevator's stops follow the lobbies, and its lowest basement", () => {
+  const G = expressTower();
+  build(G, G.World.placeTransit("expressElevator", 10, 0, 44), "an express elevator");
+  const express = G.World.transit[0];
+  const stops = () => G.World.stopFloors(express).join();
+  check(stops() === "0,14,29", `it stops at floors ${stops()}`);
+  build(G, G.World.extendElevator(express, -1, 44), "it, down to B1");
+  check(stops() === "-1,0,14,29", `down to B1 it stops at floors ${stops()}`);
+  build(G, G.World.extendElevator(express, -3, 44), "it, down to B3");
+  check(stops() === "-3,0,14,29", `down to B3 it stops at floors ${stops()}`);
+  // A lobby under only part of the shaft isn't a stop until it's under it all.
+  build(G, G.World.placeRoom("skyLobby", 44, 10, 5), "a sky lobby under 5 of its 6 tiles");
+  check(stops() === "-3,0,14,29", `with 5 tiles of sky lobby on 45F it stops at floors ${stops()}`);
+  build(G, G.World.placeRoom("skyLobby", 44, 15, 1), "the sixth");
+  check(stops() === "-3,0,14,29,44", `with 6 tiles it stops at floors ${stops()}`);
+  // Two lobbies side by side, as a save from before they joined up can
+  // have, count as well as one.
+  const halves = expressTower();
+  halves.World.rooms = halves.World.rooms.filter((r) => r.type !== "lobby");
+  for (const tileStart of [0, 20]) halves.World.rooms.push({ id: halves.World.nextId++, type: "lobby", floor: 0, tileStart, status: null });
+  halves.World.version++;
+  build(halves, halves.World.placeTransit("expressElevator", 17, 0, 14), "an express where two old lobbies meet");
+  check(halves.World.stopFloors(halves.World.transit[0]).join() === "0", "an express where two old lobbies meet doesn't stop at 1F");
+  // One off to the side of every lobby stops nowhere.
+  build(G, G.World.placeTransit("expressElevator", 40, 0, 44), "an express with no lobby");
+  check(G.World.stopFloors(G.World.transit[1]).length === 0, "an express with no lobby under it has stops");
+  check(G.Routing.plan([{ floor: 0, x: 50 }], [{ floor: 14, x: 50 }]) !== null, "the first express can't be walked to");
+  // Between stops, it's no way up.
+  check(G.Routing.plan([{ floor: 0, x: 50 }], [{ floor: 7, x: 50 }]) === null, "someone got off the express at 8F, where it doesn't stop");
+
+  const strip = (text) => JSON.stringify({ ...JSON.parse(text), savedAt: 0 });
+  const saved = G.SaveGame.exportText();
+  const H = newGame();
+  check(H.SaveGame.load(saved), "a save with express elevators didn't load");
+  check(strip(H.SaveGame.exportText()) === strip(saved), "a save with express elevators saves differently once loaded");
+  check(H.World.stopFloors(H.World.transit[0]).join() === stops(), "the express's stops changed over a save");
+});
+
+test("an express car goes a floor in 0.25 minutes, half an elevator's time, and holds 16", () => {
+  const minutesTo30F = (kind) => {
+    const G = expressTower();
+    build(G, G.World.placeTransit(kind, 0, 0, 29), `an ${kind}`);
+    const car = G.Elevators.cars.get(G.World.transit[0].id);
+    let minutes = 0;
+    let arrived = null;
+    let aboard = 0;
+    G.People.onBoard = () => aboard++;
+    G.People.onElevatorArrive = () => (arrived = arrived ?? minutes);
+    for (let i = 0; i < 20; i++) car.waiting.push({ person: { id: -1 }, floor: 0, dest: 29, direction: 1, since: 0 });
+    while (arrived === null && minutes < 60) {
+      minutes += 0.25;
+      G.Elevators.update(0.25);
+      if (minutes === 2) check(aboard === (kind === "elevator" ? 8 : 16), `${aboard} got into the ${kind}'s first car`);
+    }
+    return arrived;
+  };
+  // A minute with the doors open, then 29 floors.
+  const express = minutesTo30F("expressElevator");
+  const local = minutesTo30F("elevator");
+  check(Math.abs(express - 8.25) <= 0.25, `1F to 30F by express took ${express} minutes, expected about 8.25`);
+  check(Math.abs(local - 15.5) <= 0.25, `1F to 30F by elevator took ${local} minutes, expected about 15.5`);
+});
+
+test("makers ride an express and change to an elevator, and it opens only at its stops", () => {
+  const G = expressTower();
+  build(G, G.World.placeTransit("expressElevator", 0, 0, 44), "an express elevator");
+  build(G, G.World.placeTransit("elevator", 12, 29, 40), "an elevator from 30F up");
+  for (const floor of [33, 36, 39]) build(G, G.World.placeRoom("sewing", floor, 20), `a studio on ${floor + 1}F`);
+  const express = G.World.transit[0];
+  const opened = new Set();
+  const openDoors = G.Elevators.openDoors.bind(G.Elevators);
+  G.Elevators.openDoors = (car) => {
+    if (car.transit === express) opened.add(car.floor);
+    return openDoors(car);
+  };
+  const working = new Set();
+  for (let hour = 0; hour < 24 * 4; hour++) {
+    G.run(60);
+    for (const p of G.People.list) if (p.state === "inRoom" && !p.movingIn) working.add(p.room.floor);
+  }
+  check(working.size === 3, `makers got to work on ${working.size} of 3 floors above 30F`);
+  check([...opened].sort((a, b) => a - b).join() === "0,29", `the express opened its doors on floors ${[...opened]}, expected 1F and 30F`);
+});
+
+test("someone re-routed while riding an express gets off where it stops", () => {
+  // Heading home from above 30F when the lobby changes, or the express goes.
+  const midRide = (change) => {
+    const G = expressTower();
+    build(G, G.World.placeTransit("expressElevator", 0, 0, 29), "an express elevator");
+    build(G, G.World.placeTransit("elevator", 54, 0, 29), "an elevator, too far off to be anyone's first choice");
+    build(G, G.World.placeTransit("elevator", 12, 30, 40), "another, above");
+    build(G, G.World.placeTransit("stairs", 16, 29, 30), "stairs between them");
+    build(G, G.World.placeRoom("sewing", 33, 20), "a studio on 34F");
+    const express = G.World.transit[0];
+    const rider = () => G.People.list.find((p) => p.state === "riding" && p.target === "offsite" &&
+      p.route.legs[p.legIndex].transitId === express.id && p.floor > 16 && p.floor < 21);
+    for (let i = 0; i < 24 * 60 * 4 && !rider(); i++) G.run(0.25);
+    const person = rider();
+    check(person, "nobody rode the express home");
+    if (!person) return;
+    change(G);
+    check(person.floor === 14 && person.state === "walking", `they're ${person.state} on floor ${person.floor}, expected walking on 15F`);
+  };
+  midRide((G) => build(G, G.World.placeRoom("lobby", 0, 20, 1), "a wider lobby"));
+  midRide((G) => G.World.demolishAt(5, 2));
+});
+
 test("a locked button's reason says how to reach each star", () => {
   const G = newGame();
   const reasons = G.STAR_TARGETS.map(G.howToReach);

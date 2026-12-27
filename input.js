@@ -12,7 +12,7 @@
 //
 // Some tools use a drag. Floor, the Lobby, the Sky Lobby, the Planter Strip
 // and Parking drag sideways along one level (Parking in whole bays of 4 tiles), and
-// Elevator and Staff Lift drag up or down along one column (from an
+// Elevator, Express Elevator and Staff Lift drag up or down along one column (from an
 // existing shaft's end, that extends it). Everything else is a single
 // click.
 //
@@ -27,7 +27,7 @@ const Tool = {
 
 // The tools built by dragging: along a floor, or up and down a column.
 const DRAG_ALONG_TOOLS = ["floor", "lobby", "skyLobby", "planterStrip", "parking"];
-const LIFT_TOOLS = ["elevator", "staffLift"];
+const LIFT_TOOLS = ["elevator", "expressElevator", "staffLift"];
 function isDragTool(tool) {
   return DRAG_ALONG_TOOLS.includes(tool) || LIFT_TOOLS.includes(tool);
 }
@@ -60,7 +60,7 @@ function screenToWorld(canvas, clientX, clientY) {
   };
 }
 
-// What an elevator or staff lift drag (or click) would do right now: build
+// What an elevator, express elevator or staff lift drag (or click) would do right now: build
 // a new shaft, or extend an existing one of the same kind.
 //
 // A drag that starts on a shaft, or just above or below it, in the same

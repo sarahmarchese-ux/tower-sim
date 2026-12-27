@@ -13,7 +13,8 @@
 // (A ride in a staff lift is an "elevator" leg too: it runs the same way.)
 // Staff lifts (milestone 14b) are only for housekeepers and guards, so
 // only a plan made for them (`staff`) uses them; everyone else plans as if
-// they weren't there. Staff take whichever way is quickest: a staff lift,
+// they weren't there. An express elevator (milestone 15) is only a stop on
+// the floors its car serves (World.stopFloors). Staff take whichever way is quickest: a staff lift,
 // an elevator or the stairs.
 //
 // Positions along a floor (`x`) are in tiles and can be fractional — 3.5 is
@@ -128,7 +129,7 @@ const Routing = {
     for (const g of goals) nodes.push({ floor: g.floor, x: g.x, xMin: g.xMin, xMax: g.xMax, isGoal: true });
     for (const t of World.transit) {
       if (TRANSIT_TYPES[t.kind].staffOnly && !staff) continue;
-      for (let floor = t.floorBottom; floor <= t.floorTop; floor++) {
+      for (const floor of World.stopFloors(t)) {
         nodes.push({ floor, x: this.stopX(t, floor), transit: t });
       }
     }
@@ -175,7 +176,7 @@ const Routing = {
         const boardCost = isLift(t.kind)
           ? { up: this.boardCost(t, node.floor, 1), down: this.boardCost(t, node.floor, -1) }
           : null;
-        for (let floor = t.floorBottom; floor <= t.floorTop; floor++) {
+        for (const floor of World.stopFloors(t)) {
           if (floor === node.floor) continue;
           const floors = Math.abs(floor - node.floor);
           const cost = !isLift(t.kind)

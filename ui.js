@@ -31,6 +31,8 @@ const UI = {
 
     if (room && ROOM_TYPES[room.type].decoration && !Pointer.dragging && !shaft && !Tool.current) {
       tip.textContent = `${ROOM_TYPES[room.type].name} · just for looks · the rooms either side of it don't hear each other's noise`;
+    } else if (room && room.type === "skyLobby" && !Pointer.dragging && !shaft && !Tool.current) {
+      this.describeSkyLobby(tip, room);
     } else if (room && room.type === "parking" && !Pointer.dragging) {
       tip.textContent = Parking.describe(room);
       const warning = Parking.warning(room);
@@ -108,7 +110,8 @@ const UI = {
   // "Elevator 1F–13F · car at 7F going up, 5 of 8 aboard", then the queue
   // and the last hour's waits, with a warning when people wait long. A
   // staff lift also says which staff have used it today, or warns if no
-  // service room's staff can get to it.
+  // service room's staff can get to it. An express elevator says where it
+  // stops, or warns if that's too few places to take anyone anywhere.
   describeElevator(tip, car) {
     const t = car.transit;
     const type = TRANSIT_TYPES[t.kind];
@@ -117,6 +120,8 @@ const UI = {
     tip.textContent = `${type.name} ${floorLabel(t.floorBottom)}–${floorLabel(t.floorTop)} · car at ${at}${heading}, ${car.riders.length} of ${type.capacity} aboard`;
     const r = Elevators.report(car);
     const lines = [];
+    const stops = World.stopFloors(t);
+    if (type.lobbyStopsOnly) lines.push(this.describeStops(stops));
     if (type.staffOnly) {
       const { housekeepers, guards } = Elevators.staffToday(t);
       const who = [];
@@ -139,10 +144,36 @@ const UI = {
       tip.appendChild(div);
     }
     if (r.boarded && r.averageWait >= BUSY_WAIT_MINUTES) {
-      this.addWarning(tip, `Busy: waiting counts double towards stress. Add a shaft nearer the busiest rooms, or stairs for trips of a floor or two.`);
+      this.addWarning(tip, type.lobbyStopsOnly
+        ? "Busy: waiting counts double towards stress. Add another express elevator with the same stops."
+        : "Busy: waiting counts double towards stress. Add a shaft nearer the busiest rooms, or stairs for trips of a floor or two.");
+    }
+    if (type.lobbyStopsOnly && stops.length < 2) {
+      this.addWarning(tip, `Nobody can use it with fewer than two stops. It stops where a Lobby or Sky Lobby lies under all ${type.width} tiles of its shaft, and on its lowest basement floor: draw more lobby under it, or extend it to reach some.`);
     }
     if (type.staffOnly && !Elevators.staffCanReach(t)) {
       this.addWarning(tip, "No staff use this lift: connect it to Housekeeping or a Security office.");
+    }
+  },
+
+  // "Stops at 1F, 15F and 30F".
+  describeStops(floors) {
+    if (floors.length === 0) return "Stops nowhere yet";
+    const names = floors.map(floorLabel);
+    const last = names.pop();
+    return `Stops ${names.length ? "" : "only "}at ${names.length ? `${names.join(", ")} and ` : ""}${last}`;
+  },
+
+  // A sky lobby works as a place to change elevators, but it's there for
+  // the express: it says how many stop here, and warns if none does.
+  describeSkyLobby(tip, room) {
+    const count = World.transit.filter((t) => TRANSIT_TYPES[t.kind].lobbyStopsOnly &&
+      t.tileStart >= room.tileStart && t.tileStart < room.tileStart + roomWidth(room) &&
+      World.stopFloors(t).includes(room.floor)).length;
+    tip.textContent = `Sky Lobby on ${floorLabel(room.floor)} · ${count ? `${count} express elevator${count === 1 ? " stops" : "s stop"} here` : "a place to change elevators"}`;
+    if (!count) {
+      const width = TRANSIT_TYPES.expressElevator.width;
+      this.addWarning(tip, `No express elevator stops here. Drag one up from the Lobby, with this sky lobby under all ${width} tiles of its shaft.`);
     }
   },
 
@@ -279,7 +310,7 @@ const UI = {
     }
     // Which floors can be climbed to from a lobby floor, ignoring walking?
     // Stairs join just their two floors; an elevator joins every floor it
-    // spans (and a staff lift does, for its staff).
+    // spans, an express just those it stops at (and a staff lift does, for its staff).
     const staff = isStaffRole(ROOM_TYPES[room.type].role);
     const reached = new Set(World.rooms.filter((r) => r.type === "lobby").map((r) => r.floor));
     let grew = true;
@@ -287,7 +318,7 @@ const UI = {
       grew = false;
       for (const t of World.transit) {
         if (TRANSIT_TYPES[t.kind].staffOnly && !staff) continue;
-        const floors = t.kind === "stairs" ? [t.floorBottom, t.floorTop] : range(t.floorBottom, t.floorTop);
+        const floors = World.stopFloors(t);
         if (floors.some((f) => reached.has(f)) && floors.some((f) => !reached.has(f))) {
           floors.forEach((f) => reached.add(f));
           grew = true;
@@ -707,12 +738,6 @@ const UI = {
     this.showHint(null);
   },
 };
-
-function range(from, to) {
-  const out = [];
-  for (let i = from; i <= to; i++) out.push(i);
-  return out;
-}
 
 // "1F" for the ground floor, "B1" for the first basement, as drawn beside
 // the tower.

@@ -709,12 +709,19 @@ const People = {
     return { staff: isStaffRole(person.role) };
   },
 
+  // An express rider gets off at the nearest floor it stops at: the floors
+  // it passes may have no other way on.
   reroute(person, removed) {
-    const floor = Math.round(person.floor);
+    let floor = Math.round(person.floor);
     let x = person.x;
     if (person.state === "waitingForElevator" || person.state === "riding") {
       const leg = person.route.legs[person.legIndex];
       const transit = removed && removed.id === leg.transitId ? removed : World.transit.find((t) => t.id === leg.transitId);
+      if (transit && person.state === "riding") {
+        const stops = World.stopsFor(transit.kind, transit.tileStart, transit.floorBottom, transit.floorTop);
+        const off = (stop) => Math.abs(stop - person.floor);
+        if (stops.length && !stops.includes(floor)) floor = stops.reduce((a, b) => (off(b) < off(a) ? b : a));
+      }
       if (transit) x = Routing.stopX(transit, floor);
     }
     Elevators.forget(person);

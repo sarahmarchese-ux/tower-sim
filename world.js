@@ -16,10 +16,12 @@ const World = {
   money: STARTING_MONEY,
   floors: new Map(), // floor number -> Set of built tile indices
   rooms: [], // { id, type: "sewing", floor: 0, tileStart: 3, status: "vacant" } (+ width and paid, if it can be any size)
-  transit: [], // { id, kind: "stairs" | "elevator" | "staffLift", tileStart, floorBottom, floorTop }
+  transit: [], // { id, kind: "stairs" | "elevator" | "expressElevator" | "staffLift", tileStart, floorBottom, floorTop }
   version: 0,
   nextId: 1,
   listeners: [],
+  _stopsVersion: -1,
+  _stops: new Map(), // transit id -> the floors it serves; see stopFloors
 
   subscribe(listener) {
     this.listeners.push(listener);
@@ -44,6 +46,43 @@ const World = {
       if (tiles.size > 0 && floor > highest) highest = floor;
     }
     return highest + 1;
+  },
+
+  // The floors stairs or a lift like this would serve, lowest first: every
+  // floor it spans, except for an express elevator (`lobbyStopsOnly`). That
+  // stops where lobby or sky lobby lies under its whole width, so its doors
+  // open onto lobby, and at its lowest floor if that's a basement, for the
+  // car parks. (Checked tile by tile, not for one lobby under it all: saves
+  // from before lobbies joined up can have two side by side.)
+  stopsFor(kind, tileStart, floorBottom, floorTop) {
+    const type = TRANSIT_TYPES[kind];
+    const floors = [];
+    for (let floor = floorBottom; floor <= floorTop; floor++) floors.push(floor);
+    if (!type.lobbyStopsOnly) return floors;
+    const lobbies = this.rooms.filter((room) => room.type === "lobby" || room.type === "skyLobby");
+    const lobbyAt = (floor, tile) => lobbies.some((room) => room.floor === floor && tile >= room.tileStart && tile < room.tileStart + roomWidth(room));
+    const allLobby = (floor) => {
+      for (let tile = tileStart; tile < tileStart + type.width; tile++) if (!lobbyAt(floor, tile)) return false;
+      return true;
+    };
+    return floors.filter((floor) => (floor === floorBottom && floor < 0) || allLobby(floor));
+  },
+
+  // The same, for stairs or a lift that's built. An express elevator's
+  // stops follow the lobbies as they're drawn, so they're worked out afresh
+  // whenever the building changes, and kept until then, since every route
+  // planned asks.
+  stopFloors(transit) {
+    if (this._stopsVersion !== this.version) {
+      this._stops = new Map();
+      this._stopsVersion = this.version;
+    }
+    let stops = this._stops.get(transit.id);
+    if (!stops) {
+      stops = this.stopsFor(transit.kind, transit.tileStart, transit.floorBottom, transit.floorTop);
+      this._stops.set(transit.id, stops);
+    }
+    return stops;
   },
 
   // The room (if any) whose footprint covers this tile on this floor.
@@ -247,7 +286,7 @@ const World = {
   },
 
   // Same idea as canPlaceRoom, for a stairway or a lift shaft (an
-  // elevator or a staff lift) covering every floor from floorBottom to
+  // elevator, an express or a staff lift) covering every floor from floorBottom to
   // floorTop.
   canPlaceTransit(kind, tileStart, floorBottom, floorTop) {
     const type = TRANSIT_TYPES[kind];
@@ -262,7 +301,7 @@ const World = {
     if (kind === "stairs" && floorCount !== 2) {
       return { ok: false, reason: "Stairs join two neighbouring floors" };
     }
-    const what = kind === "elevator" ? "the elevator" : "the lift";
+    const what = type.staffOnly ? "the lift" : `the ${type.name.toLowerCase()}`;
     if (isLift(kind) && floorCount < 2) {
       return { ok: false, reason: `Drag up or down so ${what} spans at least 2 floors` };
     }
@@ -306,7 +345,7 @@ const World = {
     return { ok: true };
   },
 
-  // The lift shaft of this kind (an elevator or a staff lift; if any) in
+  // The lift shaft of this kind (an elevator, say; if any) in
   // this tile's column that a drag over floors floorLo..floorHi would
   // extend: one it overlaps or touches end to end.
   elevatorToExtend(tile, floorLo, floorHi, kind = "elevator") {
@@ -321,7 +360,7 @@ const World = {
   },
 
   // Growing a shaft up or down to floorBottom..floorTop. Only the new
-  // floors are checked and paid for ($1k each, $500 for a staff lift); the
+  // floors are checked and paid for (`costPerFloor` each); the
   // car and anyone riding or waiting carry on as before.
   canExtendElevator(t, floorBottom, floorTop) {
     const type = TRANSIT_TYPES[t.kind];

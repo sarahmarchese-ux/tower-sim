@@ -1,6 +1,6 @@
 # Milestone 15 plan: height and 4★
 
-Scoped on 2026-12-20. Slices 1 and 2 are built; see **Build slices** for what's
+Scoped on 2026-12-20. Slices 1 to 3 are built; see **Build slices** for what's
 done. All numbers are starting points, to be tuned in playtest.
 
 Roadmap after this: Milestone 16 is incidents and Security, Milestone 17
@@ -104,8 +104,6 @@ Each slice is built, tested and reviewed before the next starts.
      floors demolished to the last tile don't count.
    - Any built tile counts, as decided, so a single $200 tile on 25F is
      enough for the height. Look at this again in the playtest.
-   - The banner promises express elevators and sky lobbies, which come in
-     slices 2 and 3, so don't merge to `main` before those are in.
 2. **Sky lobby.** (Done, 2026-12-27.) The room type, the every-15th-floor rule, tile-by-tile
    drawing and demolition, and not being an exit. Tests: placement rules,
    joining and splitting, old saves still load.
@@ -115,12 +113,25 @@ Each slice is built, tested and reviewed before the next starts.
    - Sky lobbies stay non-exits (confirmed 2026-12-27). They're their own
      room type, `skyLobby`, so everything that looks for a `lobby` to come
      and go by passes them over.
-   - Left for slice 3, when there's an express elevator to build: the
-     warning on a sky lobby that no express elevator serves, and saying in
-     its button's tooltip that express elevators stop there.
-3. **Express elevator.** The transit type, stop floors, speed, cost and
+3. **Express elevator.** (Done, 2026-12-27.) The transit type, stop floors, speed, cost and
    upkeep, drawing (wider shaft, doors only at stops), and the hover
    tooltip. Tests: it stops only at lobby floors, and its ride time.
+   - A stop needs lobby or sky lobby under all 6 tiles of the shaft
+     (`World.stopsFor`, cached in `World.stopFloors`). Lobby drawn under a
+     shaft that's already there counts. Aiming one says where it would
+     stop and what it costs before it's built.
+   - Moved here from slice 4: the route planner only offers an express's
+     stops. Without that, people would have ridden it to any floor.
+   - Still for slice 4: the ride cost per floor (`ELEVATOR_COST_PER_FLOOR`,
+     also used in `People.reconsiderQueue`) and the round trip in
+     `Routing.boardCost` are still an ordinary elevator's. So with an
+     ordinary elevator beside an express, spanning the same floors, nobody
+     in a test tower rode the express in 4 days.
+   - Also for slice 4, stops going away. Demolish takes the shaft before
+     the lobby under it, so a lobby stop can't go while the shaft stands.
+     A basement stop can: extending from B1 to B3 moves it to B3. Anyone
+     re-routed mid-ride (`People.reroute`, as when the lobby changes)
+     steps off at the nearest floor the express stops at.
 4. **Route planning.** Express stops, cost and queue in `routing.js`, and
    re-planning when a stop goes away. Tests: a trip to floor 40 uses the
    express to the 30th-floor sky lobby and a local elevator from there.

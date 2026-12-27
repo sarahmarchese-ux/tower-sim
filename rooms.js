@@ -165,12 +165,22 @@ const ROOM_TYPES = {
 // elevators.js. A Staff Lift (milestone 14b) is a narrow, cheaper lift with
 // a small car that only housekeepers and guards ride (`staffOnly`), so
 // they don't queue with everyone else; it unlocks with them, at 2★.
+// `minutesPerFloor` is how long a car takes to pass a floor.
+//
+// An Express Elevator (milestone 15) is for tall towers: a big car, twice as
+// fast, in a shaft of any height. Its car stops only where a lobby or sky
+// lobby lies under the whole shaft, and at the shaft's lowest floor if
+// that's a basement (`lobbyStopsOnly`; see World.stopsFor).
 const TRANSIT_TYPES = {
   stairs: { name: "Stairs", width: 4, cost: 5000, upkeepPerDay: 0 },
-  elevator: { name: "Elevator", width: 4, baseCost: 20000, costPerFloor: 1000, maxFloors: 30, upkeepPerDay: 1000, capacity: 8 },
+  elevator: { name: "Elevator", width: 4, baseCost: 20000, costPerFloor: 1000, maxFloors: 30, upkeepPerDay: 1000, capacity: 8, minutesPerFloor: 0.5 },
+  expressElevator: {
+    name: "Express Elevator", plural: "Express elevators", width: 6, baseCost: 40000, costPerFloor: 2000, maxFloors: Infinity, upkeepPerDay: 2500, capacity: 16,
+    minutesPerFloor: 0.25, lobbyStopsOnly: true, unlocksAt: 4,
+  },
   staffLift: {
     name: "Staff Lift", plural: "Staff lifts", width: 2, baseCost: 10000, costPerFloor: 500, maxFloors: 30, upkeepPerDay: 500, capacity: 4,
-    staffOnly: true, unlocksAt: 2,
+    minutesPerFloor: 0.5, staffOnly: true, unlocksAt: 2,
   },
 };
 
@@ -209,7 +219,7 @@ function floorTileCost(floor) {
   return floor < 0 ? DIG_COST_PER_TILE : FLOOR_COST_PER_TILE;
 }
 
-// Does this kind of transit have a car (an elevator or a staff lift)?
+// Does this kind of transit have a car (an elevator, an express or a staff lift)?
 function isLift(kind) {
   return TRANSIT_TYPES[kind].capacity !== undefined;
 }

@@ -115,6 +115,17 @@
       font-size: 12px;
       cursor: pointer;
     }
+    /* On a phone the toolbar wraps to many rows, so they're packed tighter to
+       leave room for the tower above. */
+    @media (max-width: 800px) {
+      #toolbar {
+        gap: 4px;
+        padding: 6px;
+      }
+      #toolbar button {
+        padding: 3px 7px;
+      }
+    }
     #toolbar button:hover,
     #decorbar button:hover {
       background: rgba(255, 255, 255, 0.18);
@@ -429,7 +440,7 @@
   <div id="toolbar">
     <button data-tool="floor" title="Drag along a level to build floor. Below ground, basements unlock at 3★ and cost $400 a tile to dig, down to B10.">Floor<small>$200/tile · dig $400</small></button>
     <button data-tool="lobby" title="Drag along the ground floor to build lobby, tile by tile, as wide as you like. Lobby drawn next to lobby joins it. People come and go through it, and stairs and elevators can go through it.">Lobby<small>drag · Free</small></button>
-    <button data-tool="skyLobby" class="locked" title="A hall partway up a tall tower where people change elevators. Drag along 15F, 30F, 45F or any 15th floor to build it, tile by tile, as wide as you like. Stairs and elevators can go through it. It isn't a way in or out: people still come and go by the Lobby or a car park.">Sky Lobby<small>drag · Free · 15F, 30F… · 4★</small></button>
+    <button data-tool="skyLobby" class="locked" title="A hall partway up a tall tower where people change elevators. Drag along 15F, 30F, 45F or any 15th floor to build it, tile by tile, as wide as you like. Express elevators stop here, and stairs and elevators can go through it. It isn't a way in or out: people still come and go by the Lobby or a car park.">Sky Lobby<small>drag · Free · 4★</small></button>
     <button data-tool="sewing">Sewing<small>$9,000 · rent $11.2k/wk</small></button>
     <button data-tool="pottery">Pottery<small>$11,000 · rent $12.6k/wk</small></button>
     <button data-tool="woodwork">Woodwork<small>$10,000 · rent $9.1k/wk</small></button>
@@ -447,6 +458,7 @@
     <button id="decor-btn" title="Planters, benches, murals and fountains: just for looks. Rooms either side of one don't hear each other's noise, as with any gap, and stairs and elevators can go through them. Not in basements.">Decor<small>from $5,000</small></button>
     <button data-tool="stairs">Stairs<small>$5,000</small></button>
     <button data-tool="elevator" title="Drag up or down to build a shaft. Drag from the top or bottom of a shaft to extend it ($1k per floor).">Elevator<small>drag · $20k + $1k/floor · $1k/day</small></button>
+    <button data-tool="expressElevator" class="locked" title="Fast, with a car for 16 and no limit on height, for tall towers. It stops only where a Lobby or Sky Lobby lies under its whole shaft (6 tiles), and at its lowest basement floor. Costs $2,500 a day to run. Drag up or down to build it; drag from its end to extend it ($2k per floor).">Express<small>$40k + $2k/floor · 4★</small></button>
     <button data-tool="staffLift" class="locked" title="A narrow lift with a car for 4 that only housekeepers and guards ride, so they don't queue with everyone else. They take whichever way is quickest. Drag up or down to build it; drag from its end to extend it ($500 per floor).">Staff Lift<small>drag · $10k + $500/floor · $500/day · 2★</small></button>
     <button data-tool="demolish">Demolish<small>refund 50%</small></button>
   </div>
