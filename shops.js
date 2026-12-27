@@ -150,7 +150,7 @@ const Shops = {
   // How long a shopper's trip in has felt so far: the same sum stress.js
   // makes on arrival.
   feltSoFar(person) {
-    return Clock.totalMinutes - person.tripStartedAt + person.tripStairsMinutes + person.tripWaitMinutes;
+    return Stress.feltMinutes(person, Clock.totalMinutes - person.tripStartedAt, person.tripStairsMinutes, person.tripWaitMinutes);
   },
 
   // Called by people.js for a shopper on their way in: past the point of

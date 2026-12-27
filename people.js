@@ -75,7 +75,9 @@
 //
 // `tripWaitMinutes` and `tripStairsMinutes` add up time spent queueing and
 // climbing on the current trip, and `tripStartedAt` is when they set off;
-// on arrival all three go to stress.js.
+// on arrival all three go to stress.js. `rodeExpress` is there (and true)
+// once they've ridden an express elevator on this trip, which makes the trip
+// feel shorter; it's left out otherwise, so older saves save back the same.
 
 const WALK_TILES_PER_MINUTE = 3;
 const STAIRS_MINUTES_PER_FLOOR = 2;
@@ -486,6 +488,7 @@ const People = {
     // even if the last one was abandoned partway, and so does one from a
     // seat whose café or restaurant has just shut (`freshTrip`).
     if (!from || freshTrip) {
+      delete person.rodeExpress;
       person.tripStartedAt = Clock.totalMinutes;
       person.tripWaitMinutes = 0;
       person.tripStairsMinutes = 0;
@@ -566,6 +569,7 @@ const People = {
     }
     person.tripWaitMinutes = 0;
     person.tripStairsMinutes = 0;
+    delete person.rodeExpress;
     if ((person.movingOut || person.role === "shopper") && person.target === "offsite") {
       this.remove(person);
       return;
@@ -611,6 +615,9 @@ const People = {
 
   onBoard(person) {
     person.state = "riding";
+    const { transitId } = person.route.legs[person.legIndex];
+    const transit = World.transit.find((t) => t.id === transitId);
+    if (transit && transit.kind === "expressElevator") person.rodeExpress = true;
   },
 
   onElevatorArrive(person, floor) {
@@ -631,6 +638,22 @@ const People = {
         .slice(person.legIndex)
         .some((leg) => leg.transitId === transit.id);
       if (usesIt) this.reroute(person, transit);
+    }
+  },
+
+  // A shaft was extended. That can take a stop away from an express: its
+  // lowest basement stop moves down with the shaft (World.stopsFor). Anyone
+  // still counting on the old one works out a new way.
+  onTransitChanged(transit) {
+    const stops = World.stopFloors(transit);
+    for (const person of this.list) {
+      if (!person.route) continue;
+      const lost = person.route.legs.some((leg, i) => {
+        if (i < person.legIndex || leg.transitId !== transit.id) return false;
+        const boarded = i === person.legIndex && person.state === "riding"; // where they got on no longer matters
+        return !stops.includes(leg.toFloor) || (!boarded && !stops.includes(leg.fromFloor));
+      });
+      if (lost) this.reroute(person);
     }
   },
 
@@ -696,7 +719,7 @@ const People = {
       const exit = { floor: leg.toFloor, x: Routing.stopX(car.transit, leg.toFloor) };
       const rest = Routing.plan([exit], goals, this.planFor(person));
       const stay = rest ? Routing.boardCost(car.transit, leg.fromFloor, direction) +
-        ELEVATOR_COST_PER_FLOOR * Math.abs(leg.toFloor - leg.fromFloor) + rest.cost : Infinity;
+        Routing.rideCost(car.transit, Math.abs(leg.toFloor - leg.fromFloor)) + rest.cost : Infinity;
       switchTo = route.cost + SWITCH_MARGIN < stay;
     }
     car.waiting = kept;
@@ -709,12 +732,19 @@ const People = {
     return { staff: isStaffRole(person.role) };
   },
 
+  // An express rider gets off at the nearest floor it stops at: the floors
+  // it passes may have no other way on.
   reroute(person, removed) {
-    const floor = Math.round(person.floor);
+    let floor = Math.round(person.floor);
     let x = person.x;
     if (person.state === "waitingForElevator" || person.state === "riding") {
       const leg = person.route.legs[person.legIndex];
       const transit = removed && removed.id === leg.transitId ? removed : World.transit.find((t) => t.id === leg.transitId);
+      if (transit && person.state === "riding") {
+        const stops = World.stopsFor(transit.kind, transit.tileStart, transit.floorBottom, transit.floorTop);
+        const off = (stop) => Math.abs(stop - person.floor);
+        if (stops.length && !stops.includes(floor)) floor = stops.reduce((a, b) => (off(b) < off(a) ? b : a));
+      }
       if (transit) x = Routing.stopX(transit, floor);
     }
     Elevators.forget(person);
@@ -732,6 +762,7 @@ World.subscribe((event, payload) => {
   if (event === "roomRemoved") People.removeForRoom(payload);
   if (event === "roomResized" && payload.type === "lobby") People.onLobbyRemoved();
   if (event === "transitRemoved") People.onTransitRemoved(payload);
+  if (event === "transitChanged") People.onTransitChanged(payload);
   if (event === "floorsChanged") People.onFloorsChanged();
 });
 

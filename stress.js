@@ -10,6 +10,10 @@
 //     Hotel guests, hauling a suitcase and paying by the night, are
 //     fussier: anything over GUEST_COMFORTABLE_TRIP_MINUTES counts, and
 //     counts double. Two flights of stairs are fine; five are not.
+//     A trip that includes a ride in an express elevator (milestone 15)
+//     feels EXPRESS_EASE_MINUTES shorter, whoever makes it. People high up
+//     queue at least twice each way, and however fast the express, that
+//     alone would send the top of a tall tower red.
 //   - Not being able to get there at all (no route, e.g. a demolished
 //     elevator).
 //   - Noise, for residents and hotel guests. A studio gives off noise while
@@ -51,6 +55,7 @@ const STRESS_RED = 65; // ...and red from here. A room averaging red moves out.
 const COMFORTABLE_TRIP_MINUTES = 30;
 const GUEST_COMFORTABLE_TRIP_MINUTES = 15;
 const GUEST_TRIP_STRESS_PER_MINUTE = 1.5; // per minute over, for a hotel guest
+const EXPRESS_EASE_MINUTES = 20; // how much shorter a trip feels for riding an express (tuned in milestone 15's playtest)
 const NO_ROUTE_STRESS = 10;
 const NOISE_STRESS_PER_HOUR = 0.4; // per point of noise, while at home
 const EVENING_NOISE_STRESS_PER_HOUR = 1.5; // the same, for a resident in the evening
@@ -160,10 +165,17 @@ const Stress = {
     }
   },
 
+  // How long a trip feels: stairs and queueing count twice, and having
+  // ridden an express on the way (people.js: `rodeExpress`) takes some off.
+  feltMinutes(person, tripMinutes, stairsMinutes, waitMinutes) {
+    const ease = person.rodeExpress ? EXPRESS_EASE_MINUTES : 0;
+    return Math.max(0, tripMinutes + stairsMinutes + waitMinutes - ease);
+  },
+
   // Returns how long the trip felt, which is what a shopper's mood (and
   // so their spending) hangs on; see shops.js.
   onTripFinished(person, tripMinutes, stairsMinutes, waitMinutes) {
-    const felt = tripMinutes + stairsMinutes + waitMinutes;
+    const felt = this.feltMinutes(person, tripMinutes, stairsMinutes, waitMinutes);
     const amount = person.role === "guest"
       ? Math.max(0, felt - GUEST_COMFORTABLE_TRIP_MINUTES) * GUEST_TRIP_STRESS_PER_MINUTE
       : Math.max(0, felt - COMFORTABLE_TRIP_MINUTES);
@@ -173,7 +185,9 @@ const Stress = {
       // move first, so "long trips" only takes a share when the journey
       // itself is longer than comfortable, not whenever a long queue pushes
       // a short hop over.
-      const comfortable = person.role === "guest" ? GUEST_COMFORTABLE_TRIP_MINUTES : COMFORTABLE_TRIP_MINUTES;
+      // An express ride's ease adds to that allowance.
+      const comfortable = (person.role === "guest" ? GUEST_COMFORTABLE_TRIP_MINUTES : COMFORTABLE_TRIP_MINUTES) +
+        (person.rodeExpress ? EXPRESS_EASE_MINUTES : 0);
       const moving = Math.max(0, tripMinutes - stairsMinutes - waitMinutes);
       const shares = { trips: Math.max(0, moving - comfortable), stairs: 2 * stairsMinutes, waits: 2 * waitMinutes };
       const total = shares.trips + shares.stairs + shares.waits;

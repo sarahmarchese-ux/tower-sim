@@ -21,14 +21,14 @@ Then visit `http://localhost:8000`.
 ## Controls
 
 Pick something from the toolbar along the bottom, then click to build (drag
-for Floor, the Lobby and Elevator). Esc, a right-click, or clicking its
+for Floor, the Lobby, Sky Lobby and elevators). Esc, a right-click, or clicking its
 button again puts it down. Scroll around with a right-drag, the mouse wheel
 (or a trackpad), or the arrow keys / WASD. Hover a room or an elevator shaft
 for details. With nothing picked, click a studio, condo or hotel room to set
 its rent level. Space pauses, and 1 and 3 set the speed.
 
 On a touch screen, tap to build, and drag a finger to scroll (or, with
-Floor, Lobby or Elevator picked, to build along the drag; two fingers still
+Floor, Lobby, Sky Lobby or Elevator picked, to build along the drag; two fingers still
 scroll). Tap a room for its details (and, for a studio, condo or hotel room,
 its rent level).
 
@@ -71,7 +71,16 @@ keeps makers at stress 70, at High loses them at 60, a condo sells and
 refunds at its level and its owners keep their line, a Very low hotel room
 books more often, earns less and keeps its guests at 70); a studio whose
 makers left stressed sitting empty for days, and a rebuilt one re-letting in
-hours; a save reloading to the very same game,
+hours; 4★ needing both 1,000 people and 25 floors (basements and
+demolished floors don't count), and never being lost; sky lobbies (4★,
+only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
+no way in or out, but a place to change elevators); express elevators
+(their price, upkeep and speed, a car for 16, stops only at lobbies and the
+lowest basement, makers changing from one to an ordinary elevator, long trips
+going by express and short ones not, a basement stop that moves, and a
+trip with an express ride feeling 20 minutes shorter); the
+route planner noticing each shaft built or demolished; a save reloading to
+the very same game,
 which then plays on the same; and a save that won't load being kept. It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
@@ -95,12 +104,14 @@ café, the restaurant sells dinners, some to residents or guests, and a
 housekeeper cleans a room after a checkout), forces break-ins (checking the
 money, the message and the stress tooltip), builds a Security office and
 runs three nights with every valuable room tried every night (nothing is
-taken), checks the 3★ checklist and the basement, Parking and Snack Bar locks,
+taken), checks the 3★ and 4★ checklists and the basement, Parking and Snack Bar locks,
 digs a basement, builds a Snack Bar on B1, drags out a 4-bay car park
 ($100,000, 20 spaces), runs it (and the Snack Bar) for 2 days, builds a
 bench and a planter strip from the Decor button (and not a fountain in the
 basement) and a staff lift (locked before 2★; hovering it says it's staff
-only), clicks a studio with no tool to open its rent panel and sets its
+only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
+where it goes) and an express elevator from it (checking its price, its
+stops and its warnings), clicks a studio with no tool to open its rent panel and sets its
 floor to Low, demolishes the bench and staff lift for half back, hovers every room with people in it
 and the elevator shaft, and tries the controls: Space, 1 and 3, WASD and
 the arrows, a right-drag, the wheel, Esc and a right-click to put a tool
@@ -124,6 +135,53 @@ npm run smoke
 (The game itself still needs no install; `package.json` is only for the tests.)
 
 ## Status
+
+**Milestone 15: height and 4★.** A new star to aim for, and a way to make
+a very tall tower bearable.
+
+- **4★ asks for 1,000 people and a tower 25 floors high.** From 3★ on, the
+  top bar shows both: "4★: 640 / 1,000 people · Height: 18 / 25 floors".
+  Height is the label of the highest floor with anything built on it, so
+  basements don't count. The star is never lost. It unlocks sky lobbies
+  and express elevators.
+- **The Sky Lobby** is a hall partway up where people change elevators.
+  It's free, and it's drawn, joined and demolished tile by tile like the
+  ground-floor lobby, but only on 15F, 30F, 45F and every 15th floor after
+  that. Stairs and elevators can go through it. It isn't a way in or out:
+  people still come and go by the ground-floor lobby or a car park.
+- **The Express Elevator** is 6 tiles wide with a car for 16, and passes a
+  floor in 0.125 minutes, four times as fast as an ordinary elevator. It
+  costs $40,000 + $2,000 a floor and $2,500 a day, and its shaft can be any
+  height. It stops only where a Lobby or Sky Lobby lies under all 6 tiles
+  of its shaft, and on its lowest basement floor. Brass doors mark its
+  stops, and aiming one shows them, with the price, before you pay. It
+  warns if it has fewer than two stops, and a sky lobby warns if no express
+  stops there. 1F to 30F takes about 4½ minutes, against 15½ by ordinary
+  elevator.
+- **People change elevators on long trips.** From 1F to 40F they ride the
+  express to 30F and take an ordinary elevator from there. For a short
+  trip, such as 1F to 7F, they still take the ordinary one.
+- **A trip that includes an express ride feels 20 minutes shorter**, for
+  everyone: tenants, staff, shoppers and hotel guests. People high up queue
+  at least twice each way and queueing counts double, so a fast car alone
+  didn't keep them.
+- In a test tower of 45 floors and 857 people, with nine expresses and
+  three ordinary elevators in each of three banks for every 15 floors,
+  57–79 rooms moved out at the first weekly review, over three runs. With
+  ordinary elevators in the expresses' place it was 267–276. The average
+  elevator wait went from about 12 minutes to 7, trips to and from the top
+  third from about 70 minutes to 42, and the share of people up there in
+  the red from all of them to 29–42%. So a very tall tower can work, but
+  it still needs plenty of elevators.
+- **A big tower runs faster again.** The route planner keeps its map of
+  the building between trips. A game day in the day-61 tower takes about a
+  third of the time it did to work out, and people take the same routes.
+- On a phone, the toolbar's buttons sit closer together, to leave more
+  room for the tower.
+- Older saves load and save back unchanged.
+
+<details>
+<summary>Milestone 14b: decorations, staff lifts and rent</summary>
 
 **Milestone 14b: decorations, staff lifts and rent.** Things for a rich
 tower to spend on, and new levers against stress.
@@ -241,6 +299,7 @@ tower to spend on, and new levers against stress.
   out at the second weekly review rather than 3–4, and the longest queue
   for lunch was about 40–50 minutes rather than 45–55. Cafés' lunch crowd
   from outside still comes 11:30am–2pm.
+</details>
 
 <details>
 <summary>Milestone 14: the Snack Bar</summary>
@@ -704,9 +763,6 @@ the building), to prove the setup worked end to end before any real code.
 
 What comes next is in [docs/roadmap.md](docs/roadmap.md):
 
-- **Milestone 15: height and 4★** (scoped, next to build): a 4★ target
-  that unlocks express elevators and sky lobbies. Full plan:
-  [docs/milestone-15-plan.md](docs/milestone-15-plan.md).
 - **Milestone 16: incidents and Security** (intended): new incidents,
   such as a fire, that Security guards go to and deal with.
 - **Milestone 17: tools and polish** (intended): finance and stress
@@ -728,13 +784,16 @@ or visiting a GitHub Pages link.
   / keyboard controls that scroll it.
 - `rooms.js` — the room and transit catalogue: widths, costs, colors, tenant
   counts, rent, sale prices and upkeep (starting numbers, for tuning),
-  decorations, the staff lift, car parks by the bay, and rent levels.
+  decorations, the staff lift, the express elevator, car parks by the bay, sky lobbies, and rent
+  levels.
 - `world.js` — the building's actual state (floors, rooms, stairs,
   elevators, money) and the placement rules. Announces every change so
   people and elevators can react. Knows nothing about pixels or the mouse.
 - `routing.js` — plans a route through the building (walk / stairs /
   elevator legs) and works out which rooms can be reached from a lobby.
-  Only housekeepers' and guards' routes use staff lifts.
+  Only housekeepers' and guards' routes use staff lifts, and express
+  elevators are only used between the floors they stop at, and judged by
+  their own speed.
 - `elevators.js` — self-running elevator cars ("collective control"),
   staff lifts' included, and who rode a staff lift today.
 - `people.js` — every tenant, shopper and hotel guest: moving in, their
@@ -766,9 +825,11 @@ or visiting a GitHub Pages link.
 - `parking.js` — car parks: which one a driver uses, their spaces (5 a
   bay), and the car park's tooltip.
 - `ratings.js` — the star rating, its population targets and the rooms
-  each star needs (2★ unlocks shops, hotel rooms, restaurants and service
-  rooms; 3★ unlocks basements, Parking and the Snack Bar).
-- `stress.js` — each person's stress: trips, noise, break-ins, rest, what
+  or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
+  rooms; 3★ unlocks basements, Parking and the Snack Bar; 4★ asks for a tower
+  25 floors high).
+- `stress.js` — each person's stress: trips (and what an express ride
+  takes off one), noise, break-ins, rest, what
   caused it over the last week, and the weekly review that decides who
   moves out (at the line their rent level sets).
 - `save.js` — saving the whole game to the browser and loading it back,

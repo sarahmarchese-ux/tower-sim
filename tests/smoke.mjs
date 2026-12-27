@@ -435,6 +435,12 @@ try {
     check(stars.with === 3, `300 people with both service rooms staffed didn't make 3★ (${stars.with}★)`);
     check(/3-star!.*Basements, Parking and the Snack Bar unlock/.test(stars.banner), `no 3★ banner: "${stars.banner}"`);
 
+    // The checklist moves on to 4★: people, and how high the tower stands.
+    await page.waitForFunction(() => document.getElementById("population").textContent.startsWith("4★"), null, { timeout: 2000 }).catch(() => {});
+    const bar4 = await page.textContent("#population");
+    const height = await page.evaluate(() => Math.max(...[...World.floors].filter(([, tiles]) => tiles.size).map(([floor]) => floor)) + 1);
+    check(new RegExp(`^4★: \\d+ / 1,000 people · Height: ${height} / 25 floors$`).test(bar4), `the 4★ checklist reads "${bar4}"`);
+
     // Dig B1 at $400 a tile, and run the elevator down to it.
     const dug = await page.evaluate(() => World.money);
     await dragAcross([0, -1], [39, -1]);
@@ -575,6 +581,79 @@ try {
     await page.keyboard.press("Escape");
     check((await page.evaluate(() => World.money)) - before === 10000 + 5500, "demolishing the bench and staff lift didn't refund half");
     check(!(await page.evaluate(() => World.transit.some((t) => t.kind === "staffLift"))), "the staff lift wasn't demolished");
+  });
+
+  await step("a sky lobby on 15F and an express elevator, from 4★", async () => {
+    const button = '#toolbar button[data-tool="skyLobby"]';
+    const locked = () => page.evaluate((b) => document.querySelector(b).classList.contains("locked"), button);
+    check(await locked(), "the Sky Lobby isn't locked before 4★");
+    check(await page.evaluate(() => document.querySelector('#toolbar button[data-tool="expressElevator"]').classList.contains("locked")), "the Express Elevator isn't locked before 4★");
+    // Reaching 4★ would take too long here, so the star is handed over, with
+    // 15F and 16F to build on.
+    const before = await page.evaluate(() => {
+      const kept = { stars: Ratings.stars, money: World.money, y: Camera.y };
+      Ratings.stars = 4;
+      World.money += 100000;
+      for (const floor of [14, 15]) World.buildFloorRun(floor, 0, 39);
+      Camera.y -= 12 * Grid.FLOOR_HEIGHT;
+      return kept;
+    });
+    await settle();
+    check(!(await locked()), "the Sky Lobby is still locked at 4★");
+    await pickTool("skyLobby");
+    // Aiming at 16F says where it goes.
+    const p = await spot(5, 15);
+    await page.mouse.move(p.x, p.y);
+    await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+    const tip = await page.textContent("#tooltip");
+    check(tip === "Sky lobbies go on every 15th floor (15F, 30F, 45F…)", `aiming a Sky Lobby at 16F says "${tip}"`);
+    await dragAcross([5, 15], [9, 15]);
+    await dragAcross([0, 14], [9, 14]);
+    await dragAcross([19, 14], [10, 14]);
+    const built = () => page.evaluate(() => World.rooms.filter((r) => r.type === "skyLobby").map((r) => `${r.floor}:${r.tileStart}+${roomWidth(r)}`).sort().join(" "));
+    check((await built()) === "14:0+20", `the sky lobby dragged out on 15F is ${await built()}`);
+    await pickTool("demolish");
+    await clickAt(10, 14);
+    check((await built()) === "14:0+10 14:11+9", `demolishing a tile left sky lobbies ${await built()}`);
+    await page.keyboard.press("Escape");
+
+    // With nothing in hand, a sky lobby says no express stops there yet.
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const at = await spot(tile, floor);
+      await page.mouse.move(at.x, at.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      return page.textContent("#tooltip");
+    };
+    let hall = await tipAt(5, 14);
+    check(/^Sky Lobby on 15F · a place to change elevators.*No express elevator stops here/.test(hall), `a sky lobby with no express says "${hall}"`);
+
+    // An express dragged up from 15F: it says where it would stop, costs
+    // $40,000 + $2,000 a floor, and warns that one stop isn't enough.
+    await pickTool("expressElevator");
+    const money = await page.evaluate(() => World.money);
+    const aim = await tipAt(1, 14);
+    check(aim === "Express Elevator 15F–16F: $44,000 · Stops only at 15F", `aiming an express says "${aim}"`);
+    await dragAcross([1, 14], [1, 15]);
+    await page.keyboard.press("Escape");
+    check(money - (await page.evaluate(() => World.money)) === 44000, "a 2-floor express elevator didn't cost $44,000");
+    const express = await tipAt(1, 15);
+    check(/^Express Elevator 15F–16F · car at 15F, 0 of 16 aboardStops only at 15F.*Nobody can use it with fewer than two stops/.test(express), `the express's tooltip reads "${express}"`);
+    hall = await tipAt(8, 14);
+    check(hall === "Sky Lobby on 15F · 1 express elevator stops here", `a sky lobby with an express says "${hall}"`);
+
+    // Put the tower back as it was for the steps after.
+    await page.evaluate((kept) => {
+      for (const floor of [14, 15]) {
+        for (let tile = 0; tile < 40; tile++) while (World.demolishAt(floor, tile).ok);
+      }
+      Object.assign(Ratings, { stars: kept.stars });
+      World.money = kept.money;
+      Camera.y = kept.y;
+    }, before);
+    await page.mouse.move(5, 5);
+    await settle();
   });
 
   await step("hover every room with people in it, and the elevator shaft", async () => {

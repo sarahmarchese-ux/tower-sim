@@ -373,6 +373,22 @@ function drawTransit(w, h) {
   }
 }
 
+// A pair of brass doors across an express shaft, on a floor it stops at.
+function drawExpressDoors(box, floor) {
+  const top = Camera.worldToScreenY(Grid.floorToY(floor + 1)) + 5;
+  const height = Grid.FLOOR_HEIGHT - 6;
+  const middle = box.left + box.width / 2;
+  ctx.fillStyle = "#c9a24b";
+  ctx.fillRect(box.left + 8, top, box.width - 16, height);
+  ctx.strokeStyle = "#5d4715";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(box.left + 8, top, box.width - 16, height);
+  ctx.beginPath();
+  ctx.moveTo(middle, top);
+  ctx.lineTo(middle, top + height);
+  ctx.stroke();
+}
+
 // A light block with a zigzag of steps running from bottom-left to top-right.
 function drawStairs(box) {
   ctx.fillStyle = "rgba(235, 235, 235, 0.95)";
@@ -396,9 +412,12 @@ function drawStairs(box) {
 }
 
 // A dark shaft with a mark at each floor, and the car wherever it is now.
-// A staff lift's shaft is brown, so it stands out from the public ones.
+// A staff lift's shaft is brown and an express elevator's blue, so they
+// stand out from the ordinary ones. An express shaft has doors drawn on the
+// floors its car stops at, and nothing on those it passes.
 function drawElevator(t, box) {
-  ctx.fillStyle = TRANSIT_TYPES[t.kind].staffOnly ? "#6b5646" : "#4f555c";
+  const type = TRANSIT_TYPES[t.kind];
+  ctx.fillStyle = type.staffOnly ? "#6b5646" : type.lobbyStopsOnly ? "#34506e" : "#4f555c";
   ctx.fillRect(box.left, box.top, box.width, box.height);
   ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
   ctx.lineWidth = 1;
@@ -409,6 +428,8 @@ function drawElevator(t, box) {
     ctx.lineTo(box.right, y);
     ctx.stroke();
   }
+
+  if (type.lobbyStopsOnly) for (const floor of World.stopFloors(t)) drawExpressDoors(box, floor);
 
   const car = Elevators.cars.get(t.id);
   if (!car) return;
@@ -429,7 +450,10 @@ const STRESS_COLORS = { calm: "#1e1e1e", pink: "#e8609e", red: "#d62828" };
 function drawPeople(w, h) {
   const riderX = new Map();
   for (const car of Elevators.cars.values()) {
-    car.riders.forEach((rider, i) => riderX.set(rider.person, car.transit.tileStart + 0.6 + i * 0.4));
+    // Close enough together that a full car's riders all fit inside it.
+    const type = TRANSIT_TYPES[car.transit.kind];
+    const apart = Math.min(0.4, (type.width - 1.2) / (type.capacity - 1));
+    car.riders.forEach((rider, i) => riderX.set(rider.person, car.transit.tileStart + 0.6 + i * apart));
   }
 
   for (const person of People.list) {
@@ -609,9 +633,14 @@ function drawHoverPreview(w, h) {
     const plan = elevatorPlan();
     const check = elevatorPlanCheck(plan);
     Pointer.buildCheck = check;
+    const type = TRANSIT_TYPES[Tool.current];
     if (plan.extend && check.ok) {
-      const what = Tool.current === "elevator" ? "elevator" : "staff lift";
-      Pointer.buildNote = `Extend ${what} to ${floorLabel(plan.bottom)}–${floorLabel(plan.top)}: ${World.formatMoney(check.cost)}`;
+      Pointer.buildNote = `Extend ${type.name.toLowerCase()} to ${floorLabel(plan.bottom)}–${floorLabel(plan.top)}: ${World.formatMoney(check.cost)}`;
+    }
+    // An express elevator says where it would stop before it's paid for.
+    if (type.lobbyStopsOnly && check.ok) {
+      const what = Pointer.buildNote || `${type.name} ${floorLabel(plan.bottom)}–${floorLabel(plan.top)}: ${World.formatMoney(transitCost(plan.kind, plan.bottom, plan.top))}`;
+      Pointer.buildNote = `${what} · ${UI.describeStops(World.stopsFor(plan.kind, plan.tile, plan.bottom, plan.top))}`;
     }
     drawAreaPreview(plan.bottom, plan.top, plan.tile, plan.tile + width - 1, check.ok);
     return;
@@ -619,7 +648,7 @@ function drawHoverPreview(w, h) {
 
   const type = ROOM_TYPES[Tool.current];
   if (!type) return;
-  // A lobby, car park or planter strip, dragged to size: say what it comes to.
+  // A lobby, sky lobby, car park or planter strip, dragged to size: say what it comes to.
   if (type.sized) {
     const plan = roomRunPlan();
     const check = roomRunCheck(plan);
