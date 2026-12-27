@@ -5,7 +5,8 @@
 //
 // `width` is in tiles. `groundOnly` enforces the design doc's rule that the
 // lobby sits on the ground floor. `allowsTransit` marks rooms that stairs and
-// elevators may pass through — only the lobby, an open hall, as in SimTower.
+// elevators may pass through: lobbies, open halls that they are, and
+// decorations.
 // `tenants` is how many people live or work there, and `role` says which
 // daily schedule they follow (see people.js). `noise` is how loud a studio
 // is once its makers are in; it stresses residents next door (stress.js).
@@ -78,6 +79,11 @@
 // drawn touching another becomes part of it (see World.placeRoom), so a
 // lobby drawn a bit at a time ends up as one long hall. It's demolished a
 // tile at a time, too (World.removeRoomTile).
+//
+// A Sky Lobby (milestone 15) is drawn, joined and demolished the same way,
+// but only on every `everyFloors`th floor as labelled: 15F, 30F, 45F and so
+// on. It's somewhere to change elevators partway up, not a way in or out:
+// people come and go only by a `lobby` (Routing.lobbyPoints) or a car park.
 
 const STARTING_MONEY = 200000;
 const FLOOR_COST_PER_TILE = 200;
@@ -87,6 +93,7 @@ const BASEMENTS_AT_STARS = 3;
 
 const ROOM_TYPES = {
   lobby: { name: "Lobby", width: 20, cost: 0, sized: true, joins: true, color: "#d8c9a3", groundOnly: true, allowsTransit: true, tenants: 0, noise: 0 },
+  skyLobby: { name: "Sky Lobby", plural: "Sky lobbies", width: 20, cost: 0, sized: true, joins: true, color: "#e6dcc0", everyFloors: 15, unlocksAt: 4, allowsTransit: true, tenants: 0, noise: 0 },
   sewing: { name: "Sewing Studio", width: 8, cost: 9000, color: "#c9a0dc", underground: false, tenants: 2, role: "maker", noise: 1, rentPerWeek: 11200 },
   pottery: { name: "Pottery Studio", width: 10, cost: 11000, color: "#d2965a", underground: false, tenants: 2, role: "maker", noise: 2, rentPerWeek: 12600 },
   woodwork: { name: "Woodwork Studio", width: 12, cost: 10000, color: "#8b5e34", underground: false, tenants: 3, role: "maker", noise: 3, rentPerWeek: 9100 },

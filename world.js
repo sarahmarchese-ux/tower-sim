@@ -157,6 +157,11 @@ const World = {
     if (type.groundOnly && floor !== 0) {
       return { ok: false, reason: "The lobby has to be on the ground floor" };
     }
+    // Counted as the floors are labelled, so 15F, not the 15th above it.
+    if (type.everyFloors && (floor < 0 || (floor + 1) % type.everyFloors !== 0)) {
+      const n = type.everyFloors;
+      return { ok: false, reason: `${type.plural} go on every ${n}th floor (${n}F, ${2 * n}F, ${3 * n}F…)` };
+    }
     if (type.basementOnly && floor >= 0) {
       return { ok: false, reason: `${type.name} goes underground: build it on a basement floor` };
     }
@@ -276,7 +281,7 @@ const World = {
         if (!occupies) continue;
         const room = this.roomAt(floor, tile);
         if (room && !ROOM_TYPES[room.type].allowsTransit) {
-          return { ok: false, reason: "Overlaps a room (only the lobby and decorations can share space)" };
+          return { ok: false, reason: "Overlaps a room (only lobbies and decorations can share space)" };
         }
         if (this.transitAt(floor, tile)) {
           return { ok: false, reason: "Overlaps other stairs or an elevator" };
@@ -333,7 +338,7 @@ const World = {
         }
         const room = this.roomAt(floor, tile);
         if (room && !ROOM_TYPES[room.type].allowsTransit) {
-          return { ok: false, reason: "Overlaps a room (only the lobby and decorations can share space)" };
+          return { ok: false, reason: "Overlaps a room (only lobbies and decorations can share space)" };
         }
         if (this.transitAt(floor, tile)) {
           return { ok: false, reason: "Overlaps other stairs or an elevator" };

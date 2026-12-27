@@ -21,14 +21,14 @@ Then visit `http://localhost:8000`.
 ## Controls
 
 Pick something from the toolbar along the bottom, then click to build (drag
-for Floor, the Lobby and Elevator). Esc, a right-click, or clicking its
+for Floor, the Lobby, Sky Lobby and Elevator). Esc, a right-click, or clicking its
 button again puts it down. Scroll around with a right-drag, the mouse wheel
 (or a trackpad), or the arrow keys / WASD. Hover a room or an elevator shaft
 for details. With nothing picked, click a studio, condo or hotel room to set
 its rent level. Space pauses, and 1 and 3 set the speed.
 
 On a touch screen, tap to build, and drag a finger to scroll (or, with
-Floor, Lobby or Elevator picked, to build along the drag; two fingers still
+Floor, Lobby, Sky Lobby or Elevator picked, to build along the drag; two fingers still
 scroll). Tap a room for its details (and, for a studio, condo or hotel room,
 its rent level).
 
@@ -72,7 +72,9 @@ refunds at its level and its owners keep their line, a Very low hotel room
 books more often, earns less and keeps its guests at 70); a studio whose
 makers left stressed sitting empty for days, and a rebuilt one re-letting in
 hours; 4★ needing both 1,000 people and 25 floors (basements and
-demolished floors don't count), and never being lost; a save reloading to
+demolished floors don't count), and never being lost; sky lobbies (4★,
+only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
+no way in or out, but a place to change elevators); a save reloading to
 the very same game,
 which then plays on the same; and a save that won't load being kept. It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
@@ -102,7 +104,8 @@ digs a basement, builds a Snack Bar on B1, drags out a 4-bay car park
 ($100,000, 20 spaces), runs it (and the Snack Bar) for 2 days, builds a
 bench and a planter strip from the Decor button (and not a fountain in the
 basement) and a staff lift (locked before 2★; hovering it says it's staff
-only), clicks a studio with no tool to open its rent panel and sets its
+only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
+where it goes), clicks a studio with no tool to open its rent panel and sets its
 floor to Low, demolishes the bench and staff lift for half back, hovers every room with people in it
 and the elevator shaft, and tries the controls: Space, 1 and 3, WASD and
 the arrows, a right-drag, the wheel, Esc and a right-click to put a tool
@@ -730,7 +733,8 @@ or visiting a GitHub Pages link.
   / keyboard controls that scroll it.
 - `rooms.js` — the room and transit catalogue: widths, costs, colors, tenant
   counts, rent, sale prices and upkeep (starting numbers, for tuning),
-  decorations, the staff lift, car parks by the bay, and rent levels.
+  decorations, the staff lift, car parks by the bay, sky lobbies, and rent
+  levels.
 - `world.js` — the building's actual state (floors, rooms, stairs,
   elevators, money) and the placement rules. Announces every change so
   people and elevators can react. Knows nothing about pixels or the mouse.

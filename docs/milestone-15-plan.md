@@ -1,6 +1,6 @@
 # Milestone 15 plan: height and 4★
 
-Scoped on 2026-12-20. Slice 1 is built; see **Build slices** for what's
+Scoped on 2026-12-20. Slices 1 and 2 are built; see **Build slices** for what's
 done. All numbers are starting points, to be tuned in playtest.
 
 Roadmap after this: Milestone 16 is incidents and Security, Milestone 17
@@ -106,11 +106,18 @@ Each slice is built, tested and reviewed before the next starts.
      enough for the height. Look at this again in the playtest.
    - The banner promises express elevators and sky lobbies, which come in
      slices 2 and 3, so don't merge to `main` before those are in.
-   - Slice 2: sky lobbies on "floor 15, 30, 45" means 15F, 30F and 45F as
-     labelled, which are 14, 29 and 44 in the code.
-2. **Sky lobby.** The room type, the every-15th-floor rule, tile-by-tile
+2. **Sky lobby.** (Done, 2026-12-27.) The room type, the every-15th-floor rule, tile-by-tile
    drawing and demolition, and not being an exit. Tests: placement rules,
    joining and splitting, old saves still load.
+   - "Floor 15, 30, 45" means 15F, 30F and 45F as labelled, which are 14,
+     29 and 44 in the code (`everyFloors` in `rooms.js`). The refusal
+     names them that way: "(15F, 30F, 45F…)".
+   - Sky lobbies stay non-exits (confirmed 2026-12-27). They're their own
+     room type, `skyLobby`, so everything that looks for a `lobby` to come
+     and go by passes them over.
+   - Left for slice 3, when there's an express elevator to build: the
+     warning on a sky lobby that no express elevator serves, and saying in
+     its button's tooltip that express elevators stop there.
 3. **Express elevator.** The transit type, stop floors, speed, cost and
    upkeep, drawing (wider shaft, doors only at stops), and the hover
    tooltip. Tests: it stops only at lobby floors, and its ride time.

@@ -1343,6 +1343,85 @@ test("4★ needs both 1,000 people and 25 floors, and is never lost", () => {
   check(H.SaveGame.load(G.SaveGame.exportText()) && H.Ratings.stars === 4, `a 4★ save reloaded at ${H.Ratings.stars}★`);
 });
 
+test("sky lobbies: 4★, every 15th floor, tile by tile, and saved", () => {
+  const G = newGame();
+  G.money(1e9);
+  G.Ratings.stars = 3;
+  for (let f = -1; f <= 45; f++) build(G, G.World.buildFloorRun(f, 0, 39), `floor ${f}`);
+  const locked = G.World.placeRoom("skyLobby", 14, 0, 10);
+  check(locked.reason === "Sky lobbies unlock at 4★: grow the tower to 1,000 people, 25 floors high", `at 3★: ${JSON.stringify(locked)}`);
+  G.Ratings.stars = 4;
+
+  // 15F, 30F and 45F as labelled are floors 14, 29 and 44; not B1, 1F or 16F.
+  const allowed = [];
+  for (let f = -1; f <= 45; f++) if (G.World.canPlaceRoom("skyLobby", f, 0, 10).ok) allowed.push(f);
+  check(allowed.join() === "14,29,44", `sky lobbies can go on floors ${allowed}`);
+  const refused = G.World.placeRoom("skyLobby", 15, 0, 10);
+  check(refused.reason === "Sky lobbies go on every 15th floor (15F, 30F, 45F…)", `on 16F: ${JSON.stringify(refused)}`);
+  check(!G.World.placeRoom("lobby", 14, 0, 10).ok, "an ordinary lobby was built on 15F");
+  check(!G.World.placeRoom("skyLobby", 14, 35, 10).ok, "a sky lobby was built past the floor");
+
+  // Pieces join, and it's demolished a tile at a time, all for free.
+  const money = G.World.money;
+  const pieces = () => G.World.rooms.filter((r) => r.type === "skyLobby").map((r) => `${r.floor}:${r.tileStart}+${G.roomWidth(r)}`).sort().join(" ");
+  build(G, G.World.placeRoom("skyLobby", 14, 0, 10), "a sky lobby");
+  build(G, G.World.placeRoom("skyLobby", 14, 20, 10), "another, apart");
+  check(pieces() === "14:0+10 14:20+10", `two sky lobbies apart are ${pieces()}`);
+  build(G, G.World.placeRoom("skyLobby", 14, 10, 10), "the gap between");
+  check(pieces() === "14:0+30", `filling the gap made ${pieces()}`);
+  G.World.demolishAt(14, 12);
+  check(pieces() === "14:0+12 14:13+17", `demolishing a middle tile left ${pieces()}`);
+  check(G.World.money === money, "the sky lobby isn't free");
+
+  // Anything else can share its floor; shafts and stairs go through it.
+  build(G, G.World.placeRoom("sewing", 14, 31), "a studio beside it");
+  build(G, G.World.placeTransit("elevator", 2, 0, 20), "an elevator through it");
+  build(G, G.World.placeTransit("stairs", 20, 14, 15), "stairs from it");
+
+  const H = newGame();
+  check(H.SaveGame.load(G.SaveGame.exportText()), "a save with sky lobbies didn't load");
+  const reloaded = H.World.rooms.filter((r) => r.type === "skyLobby").map((r) => `${r.floor}:${r.tileStart}+${H.roomWidth(r)}`).sort().join(" ");
+  check(reloaded === pieces(), `sky lobbies reloaded as ${reloaded}, not ${pieces()}`);
+});
+
+test("a sky lobby is no way in or out, but people change elevators there", () => {
+  const G = newGame();
+  G.money(1e9);
+  G.Ratings.stars = 4;
+  for (let f = 0; f <= 20; f++) build(G, G.World.buildFloorRun(f, 0, 39), `floor ${f}`);
+  build(G, G.World.placeRoom("skyLobby", 14, 0, 30), "a sky lobby");
+  build(G, G.World.placeRoom("sewing", 20, 24), "a studio on 21F");
+  build(G, G.World.placeTransit("elevator", 20, 14, 20), "an elevator from 15F up");
+  const studio = room(G, "sewing");
+  check(!G.Routing.isReachable(studio), "with only a sky lobby, people could get into the tower");
+  build(G, G.World.placeRoom("lobby", 0, 0, 20), "a lobby");
+  check(!G.Routing.isReachable(studio), "with no way up from the lobby, people came in by the sky lobby");
+  build(G, G.World.placeTransit("elevator", 0, 0, 14), "an elevator from 1F to 15F");
+  check(G.Routing.isReachable(studio), "the studio can't be reached by changing at the sky lobby");
+  const out = G.Routing.plan([{ floor: 20, x: 28 }], G.Routing.lobbyPoints());
+  check(out && out.goal.floor === 0 && out.legs.filter((l) => l.type === "elevator").length === 2, `the way out is ${JSON.stringify(out && out.legs)}`);
+
+  // The makers really come in that way, and go home at the ground floor.
+  const ends = new Set();
+  const finishTrip = G.People.finishTrip.bind(G.People);
+  G.People.finishTrip = (person) => {
+    if (person.target === "offsite") ends.add(person.floor);
+    return finishTrip(person);
+  };
+  let atWork = 0;
+  for (let hour = 0; hour < 24 * 4; hour++) {
+    G.run(60);
+    if (G.People.list.some((p) => p.room === studio && p.state === "inRoom")) atWork++;
+  }
+  check(atWork > 0, "no maker ever got to the studio on 21F");
+  check(ends.size === 1 && ends.has(0), `makers left the tower from floors ${[...ends]}, not just the ground`);
+
+  // Demolishing the sky lobby under them leaves the floor, so nobody is cut off.
+  for (let tile = 0; tile < 40; tile++) if (G.World.roomAt(14, tile) && !G.World.transitAt(14, tile)) G.World.demolishAt(14, tile);
+  check(G.Routing.isReachable(studio), "demolishing the sky lobby cut the studio off");
+  G.run(24 * 60);
+});
+
 test("a locked button's reason says how to reach each star", () => {
   const G = newGame();
   const reasons = G.STAR_TARGETS.map(G.howToReach);

@@ -583,6 +583,51 @@ try {
     check(!(await page.evaluate(() => World.transit.some((t) => t.kind === "staffLift"))), "the staff lift wasn't demolished");
   });
 
+  await step("a sky lobby on 15F, from 4★", async () => {
+    const button = '#toolbar button[data-tool="skyLobby"]';
+    const locked = () => page.evaluate((b) => document.querySelector(b).classList.contains("locked"), button);
+    check(await locked(), "the Sky Lobby isn't locked before 4★");
+    // Reaching 4★ would take too long here, so the star is handed over, with
+    // 15F and 16F to build on.
+    const before = await page.evaluate(() => {
+      const kept = { stars: Ratings.stars, money: World.money, y: Camera.y };
+      Ratings.stars = 4;
+      World.money += 100000;
+      for (const floor of [14, 15]) World.buildFloorRun(floor, 0, 39);
+      Camera.y -= 12 * Grid.FLOOR_HEIGHT;
+      return kept;
+    });
+    await settle();
+    check(!(await locked()), "the Sky Lobby is still locked at 4★");
+    await pickTool("skyLobby");
+    // Aiming at 16F says where it goes.
+    const p = await spot(5, 15);
+    await page.mouse.move(p.x, p.y);
+    await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+    const tip = await page.textContent("#tooltip");
+    check(tip === "Sky lobbies go on every 15th floor (15F, 30F, 45F…)", `aiming a Sky Lobby at 16F says "${tip}"`);
+    await dragAcross([5, 15], [9, 15]);
+    await dragAcross([0, 14], [9, 14]);
+    await dragAcross([19, 14], [10, 14]);
+    const built = () => page.evaluate(() => World.rooms.filter((r) => r.type === "skyLobby").map((r) => `${r.floor}:${r.tileStart}+${roomWidth(r)}`).sort().join(" "));
+    check((await built()) === "14:0+20", `the sky lobby dragged out on 15F is ${await built()}`);
+    await pickTool("demolish");
+    await clickAt(10, 14);
+    check((await built()) === "14:0+10 14:11+9", `demolishing a tile left sky lobbies ${await built()}`);
+    await page.keyboard.press("Escape");
+    // Put the tower back as it was for the steps after.
+    await page.evaluate((kept) => {
+      for (const floor of [14, 15]) {
+        for (let tile = 0; tile < 40; tile++) while (World.demolishAt(floor, tile).ok);
+      }
+      Object.assign(Ratings, { stars: kept.stars });
+      World.money = kept.money;
+      Camera.y = kept.y;
+    }, before);
+    await page.mouse.move(5, 5);
+    await settle();
+  });
+
   await step("hover every room with people in it, and the elevator shaft", async () => {
     const rooms = await page.evaluate(() =>
       World.rooms.filter((r) => ROOM_TYPES[r.type].tenants > 0).map((r) => ({ type: r.type, floor: r.floor, tile: r.tileStart })),
