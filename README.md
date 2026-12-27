@@ -71,7 +71,9 @@ keeps makers at stress 70, at High loses them at 60, a condo sells and
 refunds at its level and its owners keep their line, a Very low hotel room
 books more often, earns less and keeps its guests at 70); a studio whose
 makers left stressed sitting empty for days, and a rebuilt one re-letting in
-hours; a save reloading to the very same game,
+hours; 4★ needing both 1,000 people and 25 floors (basements and
+demolished floors don't count), and never being lost; a save reloading to
+the very same game,
 which then plays on the same; and a save that won't load being kept. It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
@@ -95,7 +97,7 @@ café, the restaurant sells dinners, some to residents or guests, and a
 housekeeper cleans a room after a checkout), forces break-ins (checking the
 money, the message and the stress tooltip), builds a Security office and
 runs three nights with every valuable room tried every night (nothing is
-taken), checks the 3★ checklist and the basement, Parking and Snack Bar locks,
+taken), checks the 3★ and 4★ checklists and the basement, Parking and Snack Bar locks,
 digs a basement, builds a Snack Bar on B1, drags out a 4-bay car park
 ($100,000, 20 spaces), runs it (and the Snack Bar) for 2 days, builds a
 bench and a planter strip from the Decor button (and not a fountain in the
@@ -704,7 +706,7 @@ the building), to prove the setup worked end to end before any real code.
 
 What comes next is in [docs/roadmap.md](docs/roadmap.md):
 
-- **Milestone 15: height and 4★** (scoped, next to build): a 4★ target
+- **Milestone 15: height and 4★** (being built): a 4★ target
   that unlocks express elevators and sky lobbies. Full plan:
   [docs/milestone-15-plan.md](docs/milestone-15-plan.md).
 - **Milestone 16: incidents and Security** (intended): new incidents,
@@ -766,8 +768,9 @@ or visiting a GitHub Pages link.
 - `parking.js` — car parks: which one a driver uses, their spaces (5 a
   bay), and the car park's tooltip.
 - `ratings.js` — the star rating, its population targets and the rooms
-  each star needs (2★ unlocks shops, hotel rooms, restaurants and service
-  rooms; 3★ unlocks basements, Parking and the Snack Bar).
+  or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
+  rooms; 3★ unlocks basements, Parking and the Snack Bar; 4★ asks for a tower
+  25 floors high).
 - `stress.js` — each person's stress: trips, noise, break-ins, rest, what
   caused it over the last week, and the weekly review that decides who
   moves out (at the line their rent level sets).

@@ -24,7 +24,7 @@ const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf
 const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
   SnackBars, Hotels, Housekeeping, Security, Parking, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
-  RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, parkingSpaces, roomWidth, roomCost };`;
+  RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, howToReach, parkingSpaces, roomWidth, roomCost };`;
 
 // A new game, with `seed` for its dice.
 function newGame(seed = 1) {
@@ -1293,6 +1293,65 @@ test("a save that won't load is kept, and tabs can tell their saves apart", () =
   check(G.SaveGame.changedElsewhere(), "another tab's save counts as this tab's");
   G.SaveGame.otherTab = true;
   check(!G.SaveGame.save(), "a tab whose save another tab replaced saved over it");
+});
+
+// --- Stars ------------------------------------------------------------------
+
+test("4★ needs both 1,000 people and 25 floors, and is never lost", () => {
+  const G = newGame();
+  G.money(1e9);
+  G.Ratings.stars = 3;
+  const banners = [];
+  G.ctx.UI.announce = (message) => banners.push(message);
+  // Growing a tower to 1,000 people would take too long here, so the head
+  // count is faked.
+  let people = 1000;
+  G.People.population = () => people;
+  const target = G.STAR_TARGETS.find((t) => t.stars === 4);
+  const heightText = () => G.Ratings.checklist(target).map((item) => item.text).join(",");
+  check(G.World.height() === 0, `an empty plot is ${G.World.height()} floors high`);
+
+  // Basements don't count, and 24 floors (up to 24F) isn't enough.
+  for (let f = -5; f <= 23; f++) build(G, G.World.buildFloorRun(f, 0, 9), `floor ${f}`);
+  G.Ratings.update();
+  check(heightText() === "Height: 24 / 25 floors", `a tower up to 24F reads "${heightText()}"`);
+  check(G.Ratings.stars === 3, "1,000 people in 24 floors made 4★");
+
+  // 25 floors with 999 people isn't either; a 25F demolished again doesn't count.
+  people = 999;
+  build(G, G.World.buildFloorRun(24, 0, 0), "a tile of 25F");
+  G.Ratings.update();
+  check(G.Ratings.stars === 3, "999 people in 25 floors made 4★");
+  G.World.demolishAt(24, 0);
+  check(!G.World.isFloorBuilt(24, 0) && G.World.height() === 24, `with 25F demolished the tower is ${G.World.height()} floors high`);
+  people = 1000;
+  G.Ratings.update();
+  check(G.Ratings.stars === 3, "a demolished 25F still counted towards 4★");
+
+  build(G, G.World.buildFloorRun(24, 0, 9), "25F");
+  G.Ratings.update();
+  check(G.Ratings.stars === 4, `1,000 people in 25 floors made ${G.Ratings.stars}★, not 4★`);
+  check(banners.length === 1 && /4-star! 1,000 people live and work here, 25 floors high\. Express elevators and sky lobbies unlock\./.test(banners[0]),
+    `the 4★ banner: ${JSON.stringify(banners)}`);
+  check(G.Ratings.nextTarget() === null, "there's a target after 4★");
+
+  // The star outlasts the people, and a save.
+  people = 10;
+  G.Ratings.update();
+  check(G.Ratings.stars === 4, "a tower that shrank lost its fourth star");
+  const H = newGame();
+  check(H.SaveGame.load(G.SaveGame.exportText()) && H.Ratings.stars === 4, `a 4★ save reloaded at ${H.Ratings.stars}★`);
+});
+
+test("a locked button's reason says how to reach each star", () => {
+  const G = newGame();
+  const reasons = G.STAR_TARGETS.map(G.howToReach);
+  const expected = [
+    "grow the tower to 100 people first",
+    "grow the tower to 300 people, with Housekeeping and a Security office",
+    "grow the tower to 1,000 people, 25 floors high",
+  ];
+  expected.forEach((text, i) => check(reasons[i] === text, `the reason for ${i + 2}★ reads "${reasons[i]}"`));
 });
 
 // A real tower: Sarah's own 3★ game from day 85 (14 floors, about 300

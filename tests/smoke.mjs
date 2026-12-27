@@ -435,6 +435,12 @@ try {
     check(stars.with === 3, `300 people with both service rooms staffed didn't make 3★ (${stars.with}★)`);
     check(/3-star!.*Basements, Parking and the Snack Bar unlock/.test(stars.banner), `no 3★ banner: "${stars.banner}"`);
 
+    // The checklist moves on to 4★: people, and how high the tower stands.
+    await page.waitForFunction(() => document.getElementById("population").textContent.startsWith("4★"), null, { timeout: 2000 }).catch(() => {});
+    const bar4 = await page.textContent("#population");
+    const height = await page.evaluate(() => Math.max(...[...World.floors].filter(([, tiles]) => tiles.size).map(([floor]) => floor)) + 1);
+    check(new RegExp(`^4★: \\d+ / 1,000 people · Height: ${height} / 25 floors$`).test(bar4), `the 4★ checklist reads "${bar4}"`);
+
     // Dig B1 at $400 a tile, and run the elevator down to it.
     const dug = await page.evaluate(() => World.money);
     await dragAcross([0, -1], [39, -1]);

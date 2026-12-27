@@ -1,7 +1,7 @@
 # Milestone 15 plan: height and 4★
 
-Scoped on 2026-12-20. Nothing here is built yet. All numbers are starting
-points, to be tuned in playtest.
+Scoped on 2026-12-20. Slice 1 is built; see **Build slices** for what's
+done. All numbers are starting points, to be tuned in playtest.
 
 Roadmap after this: Milestone 16 is incidents and Security, Milestone 17
 is tools and polish (see [roadmap.md](roadmap.md)).
@@ -96,9 +96,18 @@ a sky lobby needs no new idea. What changes:
 
 Each slice is built, tested and reviewed before the next starts.
 
-1. **4★ target.** The height need, the checklist and banner, and the
+1. **4★ target.** (Done, 2026-12-27.) The height need, the checklist and banner, and the
    locked reasons. Tests: a tower reaches 4★ only with both people and
    height.
+   - Floors are counted as labelled: the ground floor is 1F, so a tower
+     built up to 25F is 25 floors high (`World.height()`). Basements and
+     floors demolished to the last tile don't count.
+   - Any built tile counts, as decided, so a single $200 tile on 25F is
+     enough for the height. Look at this again in the playtest.
+   - The banner promises express elevators and sky lobbies, which come in
+     slices 2 and 3, so don't merge to `main` before those are in.
+   - Slice 2: sky lobbies on "floor 15, 30, 45" means 15F, 30F and 45F as
+     labelled, which are 14, 29 and 44 in the code.
 2. **Sky lobby.** The room type, the every-15th-floor rule, tile-by-tile
    drawing and demolition, and not being an exit. Tests: placement rules,
    joining and splitting, old saves still load.

@@ -5,7 +5,7 @@ milestones are described in the README's Status section; this file is for
 what comes next. Each milestone is scoped in its own plan before it's
 built.
 
-## Milestone 15: height and 4★ (scoped, next to build)
+## Milestone 15: height and 4★ (being built)
 
 A 4★ target (1,000 people and a tower at least 25 floors high) that
 unlocks express elevators and sky lobbies (on every 15th floor), so a tall

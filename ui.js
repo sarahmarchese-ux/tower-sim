@@ -375,15 +375,16 @@ const UI = {
       });
     }
     // Progress to the next star, as a checklist: "3★: 214 / 300 people ·
-    // Housekeeping ✓ · Security office ✗".
+    // Housekeeping ✓ · Security office ✗", or "4★: 640 / 1,000 people ·
+    // Height: 18 / 25 floors".
     const next = Ratings.nextTarget();
     const population = People.population();
     if (!next) {
-      document.getElementById("population").textContent = `Pop ${population}`;
+      document.getElementById("population").textContent = `Pop ${population.toLocaleString()}`;
       return;
     }
-    const items = [`${next.stars}★: ${population} / ${next.population} people`];
-    for (const need of Ratings.checklist(next)) items.push(`${need.label} ${need.done ? "✓" : "✗"}`);
+    const items = [`${next.stars}★: ${population.toLocaleString()} / ${next.population.toLocaleString()} people`];
+    for (const need of Ratings.checklist(next)) items.push(need.text);
     document.getElementById("population").textContent = items.join(" · ");
   },
 

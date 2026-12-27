@@ -35,6 +35,17 @@ const World = {
     return !!tiles && tiles.has(tile);
   },
 
+  // How many floors high the tower stands: the number of its highest built
+  // floor, as labelled beside it (ground is 1F, so 25F is 25 floors high).
+  // Basements don't count, and nor does a floor demolished to its last tile.
+  height() {
+    let highest = -1;
+    for (const [floor, tiles] of this.floors) {
+      if (tiles.size > 0 && floor > highest) highest = floor;
+    }
+    return highest + 1;
+  },
+
   // The room (if any) whose footprint covers this tile on this floor.
   roomAt(floor, tile) {
     return this.rooms.find((room) => {
