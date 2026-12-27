@@ -50,7 +50,9 @@ want. These steps come next, in this order. None has a date.
    might be a potion lab, a noisy woodshop a dragon roost, an elevator a
    levitation shaft, a break-in goblin thieves, and Parking the broom
    stables. New rules, such as dragons that hoard gold, are a second step.
-5. **Put the game online,** so anyone can play it by opening a link.
+5. **Get it ready to share.** The game is already online: GitHub Pages
+   publishes `main` each time it changes. Before passing the link around,
+   give each theme a link of its own that opens straight into it.
 
 Until then, keep new names and messages easy to swap: in Milestone 16, a
 fire in the maker tower could be a dragon's sneeze in the other.
@@ -64,4 +66,4 @@ even after tuning.
 
 To decide when each is scoped: what the tutorial covers, how a player
 picks a theme and whether a saved tower remembers it, the art style and
-who or what makes the art, and where the game is hosted.
+who or what makes the art, and how each theme's link works.

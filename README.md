@@ -768,7 +768,7 @@ What comes next is in [docs/roadmap.md](docs/roadmap.md):
 - **Milestone 17: tools and polish** (intended): finance and stress
   graphs, a tower overview panel, and saved tower names.
 - **After that** (intended): a balance pass and a tutorial, themes, art and
-  sound, a wizards and dragons theme, and the game online.
+  sound, a wizards and dragons theme, and a link to share for each theme.
 
 ## Stack
 
