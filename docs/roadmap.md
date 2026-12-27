@@ -1,9 +1,9 @@
 # Roadmap
 
-What's planned after Milestone 15, decided on 2026-12-20. Shipped
-milestones are described in the README's Status section; this file is for
-what comes next. Each milestone is scoped in its own plan before it's
-built.
+What's planned after Milestone 15. Milestones 16 and 17 were decided on
+2026-12-20, and what follows them on 2026-12-27. Shipped milestones are
+described in the README's Status section; this file is for what comes
+next. Each milestone is scoped in its own plan before it's built.
 
 ## Milestone 16: incidents and Security (intended, not yet scoped)
 
@@ -28,3 +28,40 @@ Tools for understanding and managing a big tower:
 
 To decide when it's scoped: which graphs and over what period, what the
 overview panel shows, and how a tower's name is shown and saved.
+
+## After the mechanics (intended, not yet scoped)
+
+Once Milestones 16 and 17 have shipped, the game has the mechanics we
+want. These steps come next, in this order. None has a date.
+
+1. **Balance and a tutorial.** A tuning pass from playtests of real
+   towers, and a short tutorial for someone who has never played.
+2. **Themes.** One game that can wear different themes. A theme holds the
+   names, colours, art and messages; the rules stay shared, so a fix
+   reaches every theme. The maker tower becomes the first theme. This
+   comes before the art, so the art is made to be swapped.
+3. **Maker art and sound.** Today everything is drawn as shapes and
+   colours in `render.js`. First mock up one floor in two or three styles
+   (such as cozy pixel art, flat illustration or a cutaway dollhouse) and
+   pick one. Then draw a small set (a studio, the lobby, an elevator and a
+   few people) and try it in a real tower. Then draw the rest, and add
+   day and night lighting, small animations and sound.
+4. **A wizards and dragons theme.** Names and art first: a pottery studio
+   might be a potion lab, a noisy woodshop a dragon roost, an elevator a
+   levitation shaft, a break-in goblin thieves, and Parking the broom
+   stables. New rules, such as dragons that hoard gold, are a second step.
+5. **Put the game online,** so anyone can play it by opening a link.
+
+Until then, keep new names and messages easy to swap: in Milestone 16, a
+fire in the maker tower could be a dragon's sneeze in the other.
+
+**Staying in the browser.** We looked at moving to an engine such as
+Godot and decided against it. It would mean rewriting the game, its tests
+and its save loading to get back to where it is, and the game is mostly
+rules and people, which already work. A desktop version could wrap the
+browser game. It's worth another look only if big towers run too slowly
+even after tuning.
+
+To decide when each is scoped: what the tutorial covers, how a player
+picks a theme and whether a saved tower remembers it, the art style and
+who or what makes the art, and where the game is hosted.

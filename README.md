@@ -767,6 +767,8 @@ What comes next is in [docs/roadmap.md](docs/roadmap.md):
   such as a fire, that Security guards go to and deal with.
 - **Milestone 17: tools and polish** (intended): finance and stress
   graphs, a tower overview panel, and saved tower names.
+- **After that** (intended): a balance pass and a tutorial, themes, art and
+  sound, a wizards and dragons theme, and the game online.
 
 ## Stack
 
