@@ -41,9 +41,9 @@
 // nearby stairs for a floor or two, spread out across shafts at rush
 // hour, and walk to the stairs rather than wait out several full cars.
 // An express elevator is judged the same way by what it's like: a floor
-// goes by in half the time, its car takes 16, and its round trip has only
-// a few stops. So people ride it for a long trip even when that means
-// changing to an ordinary elevator at a sky lobby.
+// goes by in a quarter of the time, its car takes 16, and its round trip
+// has only a few stops. So people ride it for a long trip even when that
+// means changing to an ordinary elevator at a sky lobby.
 const STAIRS_COST_PER_FLOOR = 12;
 const ELEVATOR_BOARD_COST = 15;
 const ELEVATOR_COST_PER_FLOOR = 1.5; // at an ordinary elevator's speed; see rideCost
@@ -54,6 +54,8 @@ const ELEVATOR_STOP_COST = 2; // per other person waiting (another stop)
 const Routing = {
   _segmentsVersion: -1,
   _segments: new Map(), // floor -> Map(tile -> segment id)
+  _graphVersion: -1,
+  _graphs: new Map(), // for staff (true) and for everyone else (false): see _graphFor
   _reachableVersion: -1,
   _reachable: new Map(), // room id -> boolean
 
@@ -123,74 +125,108 @@ const Routing = {
     return a !== undefined && a === this.segmentOf(floor, x2);
   },
 
+  // The part of the map that only changes when the building does: every
+  // stop on every stairway and elevator (staff lifts only for `staff`),
+  // which stops can be walked to from it and how far that is, and which
+  // are the same shaft's other floors. Kept until the building changes,
+  // since every trip needs it. (What riding costs depends on the queues,
+  // so that's worked out during each plan.)
+  _graphFor(staff) {
+    if (this._graphVersion !== World.version) {
+      this._graphs = new Map();
+      this._graphVersion = World.version;
+    }
+    let graph = this._graphs.get(staff);
+    if (graph) return graph;
+    const nodes = [];
+    const byFloor = new Map();
+    for (const t of World.transit) {
+      if (TRANSIT_TYPES[t.kind].staffOnly && !staff) continue;
+      const first = nodes.length;
+      const stops = World.stopFloors(t);
+      const shaft = stops.map((_, i) => first + i); // every stop of this shaft
+      for (const floor of stops) {
+        if (!byFloor.has(floor)) byFloor.set(floor, []);
+        byFloor.get(floor).push(nodes.length);
+        nodes.push({ floor, x: this.stopX(t, floor), transit: t, shaft, walks: [] });
+      }
+    }
+    for (const [floor, here] of byFloor) {
+      for (const i of here) {
+        for (const j of here) {
+          if (i !== j && this.canWalk(floor, nodes[i].x, nodes[j].x)) nodes[i].walks.push({ to: j, cost: Math.abs(nodes[i].x - nodes[j].x) });
+        }
+      }
+    }
+    graph = { nodes, byFloor };
+    this._graphs.set(staff, graph);
+    return graph;
+  },
+
   // starts / goals: arrays of { floor, x }. Several starts or goals are
   // allowed (e.g. "any lobby") — the cheapest one wins. `staff`: the trip
   // is a housekeeper's or a guard's, who can ride staff lifts too.
   // Returns { start, goal, legs, cost } or null if there's no way through.
   plan(starts, goals, { staff = false } = {}) {
+    const graph = this._graphFor(staff);
     const nodes = [];
     for (const s of starts) nodes.push({ floor: s.floor, x: s.x, xMin: s.xMin, xMax: s.xMax, isStart: true });
     for (const g of goals) nodes.push({ floor: g.floor, x: g.x, xMin: g.xMin, xMax: g.xMax, isGoal: true });
-    for (const t of World.transit) {
-      if (TRANSIT_TYPES[t.kind].staffOnly && !staff) continue;
-      for (const floor of World.stopFloors(t)) {
-        nodes.push({ floor, x: this.stopX(t, floor), transit: t });
-      }
+    const ends = nodes.length; // the shafts' and stairs' stops come after these
+    for (const stop of graph.nodes) nodes.push(stop);
+
+    const dist = new Array(nodes.length).fill(Infinity);
+    const prev = new Array(nodes.length).fill(-1);
+    const done = new Array(nodes.length).fill(false);
+
+    // The stops still to look at, nearest first. One whose distance drops
+    // goes in again, and its old entry is passed over once it's done.
+    const queue = new RouteQueue();
+    let current = -1;
+    const relax = (next, cost) => {
+      const total = dist[current] + cost;
+      if (done[next] || !(total < dist[next])) return;
+      dist[next] = total;
+      prev[next] = current;
+      queue.push(total, next);
+    };
+    for (let i = 0; i < starts.length; i++) {
+      dist[i] = 0;
+      queue.push(0, i);
     }
 
-    const byFloor = new Map();
-    nodes.forEach((node, i) => {
-      if (!byFloor.has(node.floor)) byFloor.set(node.floor, []);
-      byFloor.get(node.floor).push(i);
-    });
-
-    const dist = nodes.map((node) => (node.isStart ? 0 : Infinity));
-    const prev = nodes.map(() => -1);
-    const done = nodes.map(() => false);
-
-    for (;;) {
-      // Pick the closest stop we haven't finished with. A simple scan is fine
-      // here: even a big tower only has a few hundred stops.
-      let current = -1;
-      for (let i = 0; i < nodes.length; i++) {
-        if (!done[i] && dist[i] < Infinity && (current === -1 || dist[i] < dist[current])) current = i;
-      }
-      if (current === -1) return null; // nothing left to explore: no route
+    while ((current = queue.pop()) !== -1) {
+      if (done[current]) continue;
       const node = nodes[current];
       if (node.isGoal) return { ...this._legsTo(current, nodes, prev), cost: dist[current] };
       done[current] = true;
 
-      const relax = (next, cost) => {
-        if (!done[next] && dist[current] + cost < dist[next]) {
-          dist[next] = dist[current] + cost;
-          prev[next] = current;
-        }
-      };
-
-      // Walking to other stops on the same floor.
-      for (const next of byFloor.get(node.floor)) {
-        if (next === current) continue;
+      // Walking to a goal on the same floor, or from a start to the stops
+      // on it.
+      const walkTo = (next) => {
         const [from, to] = this.nearestSpots(node, nodes[next]);
         if (this.canWalk(node.floor, from, to)) relax(next, Math.abs(from - to));
+      };
+      for (let i = starts.length; i < ends; i++) if (nodes[i].floor === node.floor) walkTo(i);
+      if (!node.transit) {
+        for (const i of graph.byFloor.get(node.floor) || []) walkTo(ends + i);
+        continue;
       }
+      for (const walk of node.walks) relax(ends + walk.to, walk.cost);
 
       // Riding or climbing to the same transit's stops on other floors.
-      if (node.transit) {
-        const t = node.transit;
-        const boardCost = isLift(t.kind)
-          ? { up: this.boardCost(t, node.floor, 1), down: this.boardCost(t, node.floor, -1) }
-          : null;
-        for (const floor of World.stopFloors(t)) {
-          if (floor === node.floor) continue;
-          const floors = Math.abs(floor - node.floor);
-          const cost = !isLift(t.kind)
-            ? STAIRS_COST_PER_FLOOR * floors
-            : (floor > node.floor ? boardCost.up : boardCost.down) + this.rideCost(t, floors);
-          const next = byFloor.get(floor).find((i) => nodes[i].transit === t);
-          relax(next, cost);
-        }
+      const t = node.transit;
+      const lift = isLift(t.kind);
+      const up = lift ? this.boardCost(t, node.floor, 1) : 0;
+      const down = lift ? this.boardCost(t, node.floor, -1) : 0;
+      for (const i of node.shaft) {
+        const floor = graph.nodes[i].floor;
+        if (floor === node.floor || done[ends + i]) continue;
+        const floors = Math.abs(floor - node.floor);
+        relax(ends + i, lift ? (floor > node.floor ? up : down) + this.rideCost(t, floors) : STAIRS_COST_PER_FLOOR * floors);
       }
     }
+    return null; // nothing left to explore: no route
   },
 
   // Which of `places` ({ floor, x } each) is the cheapest trip from
@@ -204,8 +240,8 @@ const Routing = {
     return places.findIndex((p) => p.floor === route.goal.floor && p.x === route.goal.x);
   },
 
-  // What riding this elevator past `floors` floors costs, once aboard: half
-  // as much in an express, which goes twice as fast.
+  // What riding this elevator past `floors` floors costs, once aboard: a
+  // quarter as much in an express, which goes four times as fast.
   rideCost(transit, floors) {
     return ELEVATOR_COST_PER_FLOOR * floors * (TRANSIT_TYPES[transit.kind].minutesPerFloor / ELEVATOR_MINUTES_PER_FLOOR);
   },
@@ -289,6 +325,56 @@ const Routing = {
     return this._reachable.get(room.id);
   },
 };
+
+// The stops a plan has still to look at, handed back nearest first (and, of
+// two equally near, the one listed first, so a plan always comes out the
+// same way). A binary heap: each entry comes before the two "below" it, at
+// 2i + 1 and 2i + 2, so finding the nearest never means going through them
+// all. In a tall tower with hundreds of stops, that was most of the game's
+// time.
+class RouteQueue {
+  constructor() {
+    this.costs = [];
+    this.ids = [];
+  }
+
+  before(a, b) {
+    return this.costs[a] < this.costs[b] || (this.costs[a] === this.costs[b] && this.ids[a] < this.ids[b]);
+  }
+
+  swap(a, b) {
+    [this.costs[a], this.costs[b]] = [this.costs[b], this.costs[a]];
+    [this.ids[a], this.ids[b]] = [this.ids[b], this.ids[a]];
+  }
+
+  push(cost, id) {
+    let i = this.ids.length;
+    this.costs.push(cost);
+    this.ids.push(id);
+    while (i > 0) {
+      const above = (i - 1) >> 1;
+      if (!this.before(i, above)) break;
+      this.swap(i, above);
+      i = above;
+    }
+  }
+
+  // The nearest stop's id, taken off the queue, or -1 if it's empty.
+  pop() {
+    if (this.ids.length === 0) return -1;
+    const id = this.ids[0];
+    this.swap(0, this.ids.length - 1);
+    this.costs.pop();
+    this.ids.pop();
+    for (let i = 0; ;) {
+      let least = i;
+      for (const below of [2 * i + 1, 2 * i + 2]) if (below < this.ids.length && this.before(below, least)) least = below;
+      if (least === i) return id;
+      this.swap(i, least);
+      i = least;
+    }
+  }
+}
 
 // Housekeepers and guards: the staff who can ride staff lifts.
 function isStaffRole(role) {

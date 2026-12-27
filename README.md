@@ -77,7 +77,8 @@ only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
 no way in or out, but a place to change elevators); express elevators
 (their price, upkeep and speed, a car for 16, stops only at lobbies and the
 lowest basement, makers changing from one to an ordinary elevator, long trips
-going by express and short ones not, and a basement stop that moves); a save reloading to
+going by express and short ones not, and a basement stop that moves); the
+route planner noticing each shaft built or demolished; a save reloading to
 the very same game,
 which then plays on the same; and a save that won't load being kept. It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300

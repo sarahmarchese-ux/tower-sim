@@ -1499,7 +1499,7 @@ test("an express elevator's stops follow the lobbies, and its lowest basement", 
   check(H.World.stopFloors(H.World.transit[0]).join() === stops(), "the express's stops changed over a save");
 });
 
-test("an express car goes a floor in 0.25 minutes, half an elevator's time, and holds 16", () => {
+test("an express car goes a floor in 0.125 minutes, a quarter of an elevator's time, and holds 16", () => {
   const minutesTo30F = (kind) => {
     const G = expressTower();
     build(G, G.World.placeTransit(kind, 0, 0, 29), `an ${kind}`);
@@ -1520,7 +1520,7 @@ test("an express car goes a floor in 0.25 minutes, half an elevator's time, and 
   // A minute with the doors open, then 29 floors.
   const express = minutesTo30F("expressElevator");
   const local = minutesTo30F("elevator");
-  check(Math.abs(express - 8.25) <= 0.25, `1F to 30F by express took ${express} minutes, expected about 8.25`);
+  check(Math.abs(express - 4.625) <= 0.25, `1F to 30F by express took ${express} minutes, expected about 4.6`);
   check(Math.abs(local - 15.5) <= 0.25, `1F to 30F by elevator took ${local} minutes, expected about 15.5`);
 });
 
@@ -1557,10 +1557,10 @@ test("route planning: an express for long trips, changing at a sky lobby", () =>
   check(rides(39, 0) === `${above.id}:39-29 ${express.id}:29-0`, `40F to 1F goes by ${rides(39, 0)}`);
   check(rides(0, 6) === `${beside.id}:0-6`, `1F to 7F goes by ${rides(0, 6)}`);
 
-  // A ride costs half as much a floor, and a full car ahead costs one
-  // express round trip: 29 floors each way at 0.25 minutes, and 4 door stops.
-  check(G.Routing.rideCost(express, 10) === 7.5 && G.Routing.rideCost(beside, 10) === 15, "an express ride isn't half an elevator's cost");
-  check(G.Routing.roundTripMinutes(express) === 18.5, `an express round trip is judged ${G.Routing.roundTripMinutes(express)} minutes, expected 18.5`);
+  // A ride costs a quarter as much a floor, and a full car ahead costs one
+  // express round trip: 29 floors each way at 0.125 minutes, and 4 door stops.
+  check(G.Routing.rideCost(express, 10) === 3.75 && G.Routing.rideCost(beside, 10) === 15, "an express ride isn't a quarter of an elevator's cost");
+  check(G.Routing.roundTripMinutes(express) === 11.25, `an express round trip is judged ${G.Routing.roundTripMinutes(express)} minutes, expected 11.25`);
   check(G.Routing.roundTripMinutes(beside) === 58, `an elevator's is judged ${G.Routing.roundTripMinutes(beside)} minutes, expected 58`);
   const queue = (transit, n) => {
     const car = G.Elevators.cars.get(transit.id);
@@ -1570,7 +1570,23 @@ test("route planning: an express for long trips, changing at a sky lobby", () =>
     return cost - G.Routing.boardCost(transit, 0, 1);
   };
   check(queue(express, 15) === 30, `15 people ahead at an express cost ${queue(express, 15)}, expected 30: they all fit`);
-  check(queue(express, 16) === 111, `16 people ahead cost ${queue(express, 16)}, expected 111`);
+  check(queue(express, 16) === 67.5, `16 people ahead cost ${queue(express, 16)}, expected 67.5`);
+});
+
+test("the route planner's map keeps up with the building", () => {
+  const G = expressTower();
+  const legs = (staff) => {
+    const route = G.Routing.plan([{ floor: 0, x: 10 }], [{ floor: 5, x: 30 }], { staff });
+    return route && route.legs.filter((leg) => leg.type !== "walk").map((leg) => leg.transitId).join();
+  };
+  check(legs(false) === null && legs(true) === null, "there's a way up before anything's built");
+  build(G, G.World.placeTransit("staffLift", 24, 0, 9), "a staff lift");
+  const staffLift = G.World.transit[0].id;
+  check(legs(true) === `${staffLift}` && legs(false) === null, "a new staff lift isn't for staff alone");
+  build(G, G.World.placeTransit("elevator", 6, 0, 9), "an elevator");
+  check(legs(false) === `${G.World.transit[1].id}`, "a new elevator isn't used");
+  G.World.demolishAt(5, 7);
+  check(legs(false) === null && legs(true) === `${staffLift}`, "a demolished elevator is still used");
 });
 
 test("an express's old basement stop moving down sends people another way", () => {

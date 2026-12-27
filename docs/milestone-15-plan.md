@@ -52,7 +52,7 @@ everyone queueing for the same local elevators.
 | --- | --- | --- |
 | Width | 6 tiles | 4 |
 | Car | 16 people | 8 |
-| Speed | 0.25 min a floor | 0.5 |
+| Speed | 0.125 min a floor (0.25 until the playtest) | 0.5 |
 | Cost | $40,000 + $2,000 a floor | $20,000 + $1,000 |
 | Upkeep | $2,500 a day | $1,000 |
 | Span | No limit | 30 floors |
@@ -75,7 +75,8 @@ floor between shafts. So changing from an express to a local elevator at
 a sky lobby needs no new idea. What changes:
 
 - An express elevator only offers stops on its stop floors.
-- Its ride cost per floor is half an elevator's, to match its speed.
+- Its ride cost per floor is a quarter of an elevator's, to match its
+  speed.
 - Its queue cost uses its car of 16.
 
 ## Edge cases to check
@@ -133,7 +134,8 @@ Each slice is built, tested and reviewed before the next starts.
    - A ride costs by the shaft's own speed (`Routing.rideCost`). A full
      car ahead costs one round trip (`Routing.roundTripMinutes`): for an
      express that's its span at its own speed and a minute at each stop,
-     so 18.5 minutes for 1F–30F, against 58 for an ordinary elevator.
+     so 18.5 minutes for 1F–30F, against 58 for an ordinary elevator
+     (11¼ at the speed set in slice 5).
    - Everyone else waiting counts as another stop, as before, but no more
      than the express has.
    - In a test tower with an express and an ordinary elevator side by side
@@ -144,4 +146,33 @@ Each slice is built, tested and reviewed before the next starts.
 5. **Playtest and tune.** A test tower of about 1,000 people and 45
    floors, compared with and without express elevators (stress, queue
    times, move-outs), then tune the numbers above. Update the README's
-   Status section.
+   Status section. (Under way: the speed is tuned; whether to add a
+   stress rule, and the Status entry, are still to do.)
+   - The test tower: 45 floors, 857 people (studios up to 25F, condos from
+     28F up), three banks of shafts, each with three ordinary elevators
+     for each of 1F–15F, 15F–30F and 30F–45F, plus three expresses 1F–30F.
+     Compared with the same tower with four ordinary 1F–30F elevators a
+     bank in the expresses' space. Three runs of a week each.
+   - At 0.25 minutes a floor, expresses cut the average elevator wait from
+     about 12 minutes to 8 and trips to the top third from about 70
+     minutes to 51, but it wasn't enough: 251–256 rooms moved out at the
+     first weekly review, against 267–276 without them.
+   - At 0.125 it was 196–212, and trips to the top third took 41–43
+     minutes. So the express now goes at 0.125.
+   - Speed alone doesn't save the top floors. 92–96% of the people above
+     30F were still in the red, mostly from elevator waits: they queue
+     twice each way, and queueing counts double.
+     Even at 0.05 it was 85% (one run).
+   - Tried, not built: taking 20 minutes off how long a trip feels when it
+     includes an express. Move-outs fell to 64–83, and 31–43% of the top
+     third were in the red. That's a new rule, so it's the owner's call.
+   - 4★ can be reached without expresses by building wide: 926 people on
+     15 floors, with 54 elevators, lost one room in a week (one run). A
+     similar crowd, 894 people, on 25 floors with 30 elevators lost 321
+     (one run). So a wide, low tower with a thin tall part is the easy
+     way to 4★, and the $200 tile on 25F still counts.
+   - Speed of the game: the route planner now keeps its map of the
+     building between trips and finds the nearest stop with a heap. A game
+     day in the day-61 tower takes about 2.6 seconds rather than 7 in the
+     simulation, and one in the 857-person tower 5–7. So the big tower
+     runs as fast as the day-61 tower did before.

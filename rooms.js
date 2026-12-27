@@ -167,16 +167,16 @@ const ROOM_TYPES = {
 // they don't queue with everyone else; it unlocks with them, at 2★.
 // `minutesPerFloor` is how long a car takes to pass a floor.
 //
-// An Express Elevator (milestone 15) is for tall towers: a big car, twice as
-// fast, in a shaft of any height. Its car stops only where a lobby or sky
-// lobby lies under the whole shaft, and at the shaft's lowest floor if
-// that's a basement (`lobbyStopsOnly`; see World.stopsFor).
+// An Express Elevator (milestone 15) is for tall towers: a big car, four
+// times as fast (tuned in slice 5's playtest; it was twice), in a shaft of
+// any height. Its car stops only where a lobby or sky lobby lies under the
+// whole shaft, and at the shaft's lowest floor if that's a basement (`lobbyStopsOnly`; see World.stopsFor).
 const TRANSIT_TYPES = {
   stairs: { name: "Stairs", width: 4, cost: 5000, upkeepPerDay: 0 },
   elevator: { name: "Elevator", width: 4, baseCost: 20000, costPerFloor: 1000, maxFloors: 30, upkeepPerDay: 1000, capacity: 8, minutesPerFloor: 0.5 },
   expressElevator: {
     name: "Express Elevator", plural: "Express elevators", width: 6, baseCost: 40000, costPerFloor: 2000, maxFloors: Infinity, upkeepPerDay: 2500, capacity: 16,
-    minutesPerFloor: 0.25, lobbyStopsOnly: true, unlocksAt: 4,
+    minutesPerFloor: 0.125, lobbyStopsOnly: true, unlocksAt: 4,
   },
   staffLift: {
     name: "Staff Lift", plural: "Staff lifts", width: 2, baseCost: 10000, costPerFloor: 500, maxFloors: 30, upkeepPerDay: 500, capacity: 4,
