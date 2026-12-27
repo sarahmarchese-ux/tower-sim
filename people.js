@@ -75,7 +75,9 @@
 //
 // `tripWaitMinutes` and `tripStairsMinutes` add up time spent queueing and
 // climbing on the current trip, and `tripStartedAt` is when they set off;
-// on arrival all three go to stress.js.
+// on arrival all three go to stress.js. `rodeExpress` is there (and true)
+// once they've ridden an express elevator on this trip, which makes the trip
+// feel shorter; it's left out otherwise, so older saves save back the same.
 
 const WALK_TILES_PER_MINUTE = 3;
 const STAIRS_MINUTES_PER_FLOOR = 2;
@@ -486,6 +488,7 @@ const People = {
     // even if the last one was abandoned partway, and so does one from a
     // seat whose café or restaurant has just shut (`freshTrip`).
     if (!from || freshTrip) {
+      delete person.rodeExpress;
       person.tripStartedAt = Clock.totalMinutes;
       person.tripWaitMinutes = 0;
       person.tripStairsMinutes = 0;
@@ -566,6 +569,7 @@ const People = {
     }
     person.tripWaitMinutes = 0;
     person.tripStairsMinutes = 0;
+    delete person.rodeExpress;
     if ((person.movingOut || person.role === "shopper") && person.target === "offsite") {
       this.remove(person);
       return;
@@ -611,6 +615,9 @@ const People = {
 
   onBoard(person) {
     person.state = "riding";
+    const { transitId } = person.route.legs[person.legIndex];
+    const transit = World.transit.find((t) => t.id === transitId);
+    if (transit && transit.kind === "expressElevator") person.rodeExpress = true;
   },
 
   onElevatorArrive(person, floor) {

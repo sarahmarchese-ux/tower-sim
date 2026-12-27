@@ -1,7 +1,7 @@
 # Milestone 15 plan: height and 4★
 
-Scoped on 2026-12-20. Slices 1 to 4 are built; see **Build slices** for what's
-done. All numbers are starting points, to be tuned in playtest.
+Scoped on 2026-12-20, and built by 2026-12-27; see **Build slices** for what
+was done and what changed on the way.
 
 Roadmap after this: Milestone 16 is incidents and Security, Milestone 17
 is tools and polish (see [roadmap.md](roadmap.md)).
@@ -143,11 +143,10 @@ Each slice is built, tested and reviewed before the next starts.
      by express went from 57–62% to 94–96% (4 runs of 5 days).
    - Extending an express to a deeper basement sends anyone counting on
      its old basement stop another way.
-5. **Playtest and tune.** A test tower of about 1,000 people and 45
+5. **Playtest and tune.** (Done, 2026-12-27.) A test tower of about 1,000 people and 45
    floors, compared with and without express elevators (stress, queue
    times, move-outs), then tune the numbers above. Update the README's
-   Status section. (Under way: the speed is tuned; whether to add a
-   stress rule, and the Status entry, are still to do.)
+   Status section.
    - The test tower: 45 floors, 857 people (studios up to 25F, condos from
      28F up), three banks of shafts, each with three ordinary elevators
      for each of 1F–15F, 15F–30F and 30F–45F, plus three expresses 1F–30F.
@@ -163,9 +162,12 @@ Each slice is built, tested and reviewed before the next starts.
      30F were still in the red, mostly from elevator waits: they queue
      twice each way, and queueing counts double.
      Even at 0.05 it was 85% (one run).
-   - Tried, not built: taking 20 minutes off how long a trip feels when it
-     includes an express. Move-outs fell to 64–83, and 31–43% of the top
-     third were in the red. That's a new rule, so it's the owner's call.
+   - A new rule, agreed with the owner: a trip that includes an express
+     ride feels 20 minutes shorter (`EXPRESS_EASE_MINUTES` in
+     `stress.js`), for everyone. Move-outs fell to 57–79, and 29–42% of
+     the top third were in the red. `rodeExpress` on a person remembers
+     the ride until the trip ends, and is saved with them.
+   - The 4★ target stays at 1,000 people and 25 floors.
    - 4★ can be reached without expresses by building wide: 926 people on
      15 floors, with 54 elevators, lost one room in a week (one run). A
      similar crowd, 894 people, on 25 floors with 30 elevators lost 321

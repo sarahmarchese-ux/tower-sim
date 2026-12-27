@@ -1545,6 +1545,50 @@ test("makers ride an express and change to an elevator, and it opens only at its
   check([...opened].sort((a, b) => a - b).join() === "0,29", `the express opened its doors on floors ${[...opened]}, expected 1F and 30F`);
 });
 
+test("a trip with an express ride in it feels 20 minutes shorter", () => {
+  const G = expressTower();
+  // An hour's trip, 10 minutes of it queueing, so it feels like 70.
+  const trip = (role, rodeExpress, minutes = 60) => {
+    const person = { role, stress: 0, ...(rodeExpress ? { rodeExpress } : {}) };
+    const felt = G.Stress.onTripFinished(person, minutes, 0, 10);
+    return `${felt} ${person.stress}`;
+  };
+  check(trip("resident", false) === "70 40", `an ordinary trip came to ${trip("resident", false)}, expected 70 felt, 40 stress`);
+  check(trip("resident", true) === "50 20", `one with an express came to ${trip("resident", true)}, expected 50 felt, 20 stress`);
+  check(trip("resident", true, 5) === "0 0", "a short trip by express felt less than nothing");
+  const guest = trip("guest", false).split(" ")[1] - trip("guest", true).split(" ")[1];
+  check(guest === 30, `an express took ${guest} stress off a guest's trip, expected 30`);
+
+  // In play: makers above 30F ride it and get the benefit, the one on 6F
+  // who takes the ordinary elevator doesn't, and nobody carries it over to
+  // the next trip.
+  build(G, G.World.placeTransit("expressElevator", 0, 0, 29), "an express elevator");
+  build(G, G.World.placeTransit("elevator", 8, 0, 9), "an elevator to 10F");
+  build(G, G.World.placeTransit("elevator", 12, 29, 40), "an elevator from 30F up");
+  build(G, G.World.placeRoom("sewing", 35, 20), "a studio on 36F");
+  build(G, G.World.placeRoom("sewing", 5, 20), "a studio on 6F");
+  const eased = new Map([[35, new Set()], [5, new Set()]]);
+  const finished = G.Stress.onTripFinished.bind(G.Stress);
+  G.Stress.onTripFinished = (person, ...rest) => {
+    eased.get(person.room.floor).add(!!person.rodeExpress);
+    return finished(person, ...rest);
+  };
+  let carried = 0;
+  let saved = null;
+  for (let i = 0; i < 24 * 60 * 4; i++) {
+    G.run(1);
+    for (const p of G.People.list) {
+      if (p.state === "inRoom" && "rodeExpress" in p) carried++;
+      if (!saved && p.state === "riding" && p.rodeExpress) saved = { id: p.id, text: G.SaveGame.exportText() };
+    }
+  }
+  check([...eased.get(35)].join() === "true", `trips to and from 36F had an express ride: ${[...eased.get(35)]}`);
+  check([...eased.get(5)].join() === "false", `trips to and from 6F had an express ride: ${[...eased.get(5)]}`);
+  check(carried === 0, "someone in their studio still has an express ride to their name");
+  const H = newGame();
+  check(saved && H.SaveGame.load(saved.text) && H.People.list.find((p) => p.id === saved.id).rodeExpress === true, "a save partway up forgot the express ride");
+});
+
 test("route planning: an express for long trips, changing at a sky lobby", () => {
   const G = expressTower();
   build(G, G.World.placeTransit("expressElevator", 0, 0, 29), "an express elevator");

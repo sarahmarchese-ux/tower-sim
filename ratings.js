@@ -14,7 +14,7 @@
 const STAR_TARGETS = [
   { stars: 2, population: 100, unlocks: "Shops, hotel rooms, the Restaurant and service rooms unlock." },
   { stars: 3, population: 300, needs: ["housekeeping", "security"], unlocks: "Basements, Parking and the Snack Bar unlock." },
-  // Both numbers are still to be tuned in playtest.
+  // Both numbers were looked at in milestone 15's playtest, and kept.
   { stars: 4, population: 1000, height: 25, unlocks: "Express elevators and sky lobbies unlock." },
 ];
 
