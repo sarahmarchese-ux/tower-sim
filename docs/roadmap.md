@@ -48,8 +48,14 @@ parking from 3★, the lounge unlocks at 4★, and the common room at 3★.
 Reaching 4★ should feel like a reward. Today it unlocks sky lobbies and
 express elevators, and nothing comes after it. Decided on 2026-12-31:
 
-- 4★ also unlocks the Residents' Lounge, and a few more special perks.
-  Entertainment (below) is one of them.
+- 4★ also unlocks these perks:
+  - **The Residents' Lounge** ([amenities-plan.md](amenities-plan.md)).
+  - **An arcade**, with a quilt game to play in it (see Entertainment
+    below).
+  - **A Rooftop Garden**, on the top floor only. It cheers up residents on
+    the floors below, and nobody has to travel to it.
+  - **A Makers' Market**, a weekend event in the lobby that brings a crowd
+    of shoppers.
 - 4★ brings more goals to work towards, leading to a 5★.
 
 **5★ asks for three things.** The goals are decided; the numbers are first
@@ -95,7 +101,9 @@ paid every day. First guesses, to tune on real towers:
 $20,000 + $1,000. They cost $2,500 a day to run, against $1,000.
 
 To decide when it's scoped: whether sky lobbies (free) should cost
-something, what the other 4★ perks are, whether there are
+something, how far down the garden reaches and what happens to it when
+the tower grows taller, what the market costs and how its crowd gets to
+the shops without swamping the elevators, whether there are
 smaller goals on the way, what time of day the happy goal is checked, what
 5★ unlocks, and which milestone this belongs to.
 
@@ -110,9 +118,16 @@ Somewhere to have fun, decided on 2026-12-31:
 - **A cinema**, later, as a 4★ perk or a 5★ goal. It's big, perhaps two
   floors tall, with a couple of showings a night, so its crowd arrives
   and leaves all at once.
-- **A playable cabinet**, a possible bonus once the arcade works: click it
-  to play a small falling-patches quilt game. Its name, look and rules are
-  our own, like the rest of the game.
+- **The quilt game**, a little bonus for reaching 4★. Click a built arcade
+  to open it in a pop-up window: patches fall, and you fit them into a
+  quilt. The tower carries on running behind it. Its name, look and rules
+  are our own, like the rest of the game.
+  - It fits how the game works now: the tower's clock doesn't stop for a
+    pop-up, and the keys already belong to whichever one is open.
+  - Suggested: closing the window pauses the quilt, the pop-up has a pause
+    button for the tower too, and the tower's messages still show. The best score is
+    kept with the tower's save. It earns no money and takes off no stress, so it's
+    for fun and never a chore.
 
 **Where it goes:** in a basement, or on the first two floors above a lobby.
 That's 2F and 3F above the ground lobby, and 16F and 17F above a sky lobby
