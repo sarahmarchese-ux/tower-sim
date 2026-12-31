@@ -26,10 +26,15 @@ A workshop accident is told in the studio's own craft, so no one craft is
 picked on: a kiln mishap in pottery, a jammed machine in sewing, a sawdust
 fire in woodwork, a torch flare-up in jewellery.
 
-**When they start:** at 3★ (decided on 2026-12-31). Security offices unlock at 2★, and earning 3★
-takes one with its guards hired. A notice comes first, then about two
-weeks' grace, so they don't start in the same week that condo owners begin
-to expect parking.
+**When they start:** at 3★ (decided on 2026-12-31). Security offices
+unlock at 2★, and earning 3★ takes one with its guards hired. A notice
+comes first, then about two weeks' grace, so they don't start in the same
+week that condo owners begin to expect parking.
+
+**Guards around the clock** (decided on 2026-12-31): incidents happen by day
+too, and today guards only work 8pm–6am. With Milestone 16 an office has
+guards on duty 24 hours, and costs twice as much to run: $1,600 a day, up
+from $800.
 
 Suggested, not yet decided:
 
@@ -39,9 +44,10 @@ Suggested, not yet decided:
   and gently: elevators are already the biggest cause of stress.
 
 To decide when it's scoped: what each incident costs, how guards get there
-(the staff lift, elevators, stairs) and whether they skip the queues, what
-happens by day, when no guards are on duty (they work 8pm–6am), and how it
-fits with today's break-ins.
+(the staff lift, elevators, stairs) and whether they skip the queues, how
+the shifts work (how many guards, and whether they count towards the
+tower's people), whether offices in older saves switch over with the
+notice, and how it all fits with today's break-ins.
 
 It also brings a **clinic** (decided on 2026-12-31): a small urgent care
 clinic, not a full hospital. It looks after people hurt in an incident,
