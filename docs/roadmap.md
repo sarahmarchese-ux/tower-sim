@@ -50,8 +50,8 @@ express elevators, and nothing comes after it. Decided on 2026-12-31:
 
 - 4★ also unlocks these perks:
   - **The Residents' Lounge** ([amenities-plan.md](amenities-plan.md)).
-  - **An arcade**, with a quilt game to play in it (see Entertainment
-    below).
+  - **An arcade**, with a quilt game and a dungeon adventure to play in it
+    (see Entertainment below).
   - **A Rooftop Garden**, on the top floor only. It cheers up residents on
     the floors below, and nobody has to travel to it.
   - **A Makers' Market**, a weekend event in the lobby that brings a crowd
@@ -130,6 +130,13 @@ Somewhere to have fun, decided on 2026-12-31:
     button for the tower too, and the tower's messages still show. The best
     score is kept with the tower's save, and the best finished quilt hangs
     on the arcade's wall.
+- **The dungeon adventure**, a second cabinet for the arcade (decided on
+  2026-12-31). Explore a small dungeon one room at a time, rolling dice to
+  fight, dodge or grab treasure, then push on or escape with the loot.
+  Every dungeon is different. It's turn-based, so it waits while you look
+  after the tower. It's just for fun too, and all our own.
+  - Suggested: build it after the quilt game, in the same pop-up window,
+    and keep its best score beside the quilt's.
 
 **Where it goes:** in a basement, or on the first two floors above a lobby.
 That's 2F and 3F above the ground lobby, and 16F and 17F above a sky lobby
