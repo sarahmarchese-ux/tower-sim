@@ -29,6 +29,12 @@ Tools for understanding and managing a big tower:
 To decide when it's scoped: which graphs and over what period, what the
 overview panel shows, and how a tower's name is shown and saved.
 
+## Amenities for residents (drafted, not yet placed)
+
+A Residents' Lounge, and parking that condo owners come to expect. The
+draft is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
+which milestone it belongs to.
+
 ## After the mechanics (intended, not yet scoped)
 
 Once Milestones 16 and 17 have shipped, the game has the mechanics we
