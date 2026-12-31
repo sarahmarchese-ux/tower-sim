@@ -29,6 +29,16 @@
 // the queue, and a shopper who reaches a shop after it has closed buys
 // nothing.
 //
+// Visitors know how far it is. Before one sets off, the trip is planned
+// (from a lobby, or from the car park a driver would use), queues and all,
+// and if it's longer than MAX_VISITOR_TRIP_COST they don't come. They take
+// no seat or space and the shop's reputation is left alone; the day's count
+// of them is on the shop's tooltip. It isn't saved. So a place can be too
+// far at rush hour and fine later. (One who sets off can still give up, if
+// the queue turns out longer than expected.) A shop with no way to it at
+// all still gets walk-ins, as ever. Shoppers stopping at a Snack Bar after
+// a shop have their own limit (snackbars.js).
+//
 // Word gets around. Each shop keeps a reputation (`room.reputation`, 0 to
 // 1) from how its recent visits went, and a shop that keeps letting
 // shoppers down draws fewer of them, down to a quarter of the usual
@@ -54,6 +64,9 @@
 // Each storefront's visitor hours, rushes, stay, spend and quiet line are
 // its `visitors` in rooms.js.
 const EVENING_FROM_HOUR = 17; // the evening rush starts here
+// Further than this, visitors stay away: the route planner's "tiles of
+// walking" (routing.js), the same as MAX_DINNER_TRIP_COST. To be tuned.
+const MAX_VISITOR_TRIP_COST = 100;
 const NO_SALE_TRIP_MINUTES = 60; // a trip that felt this long: no sale
 const WORD_OF_MOUTH = 0.2; // how much each visit moves a shop's reputation
 const MIN_REPUTATION = 0.25; // even a shop with a bad name sees some shoppers
@@ -61,6 +74,7 @@ const MIN_DAYS_JUDGED = 3; // full days of trading before a shop can be judged q
 
 const Shops = {
   _open: new Set(), // shops whose shopkeeper is in right now; see update()
+  _stayedAway: new WeakMap(), // shop -> { day, count } of visitors it was too far for; not saved
 
   isOpen(room) {
     return this._open.has(room);
@@ -96,17 +110,39 @@ const Shops = {
       if (room.nextShopperAt == null) {
         room.nextShopperAt = now + this.gapMinutes(room);
       } else if (now >= room.nextShopperAt) {
-        if (!this.isFull(room, false)) People.addShopper(room, randomBetween(visitors.spend));
+        if (!this.isFull(room, false)) {
+          // With no way there at all there's no route to judge: they set
+          // off as before.
+          const route = Routing.plan(Routing.lobbyPoints(), [this.middle(room)]);
+          if (route && route.cost > MAX_VISITOR_TRIP_COST) this.recordStayedAway(room);
+          else People.addShopper(room, randomBetween(visitors.spend));
+        }
         room.nextShopperAt = now + this.gapMinutes(room);
       }
       if (room.nextDriverAt == null) {
         room.nextDriverAt = now + this.gapMinutes(room) / DRIVER_SHARE;
       } else if (now >= room.nextDriverAt) {
         const parked = this.isFull(room, true) ? null : Parking.pickFor(room);
-        if (parked) People.addShopper(room, randomBetween(visitors.spend), parked);
+        if (parked && parked.cost > MAX_VISITOR_TRIP_COST) this.recordStayedAway(room);
+        else if (parked) People.addShopper(room, randomBetween(visitors.spend), parked);
         room.nextDriverAt = now + this.gapMinutes(room) / DRIVER_SHARE;
       }
     }
+  },
+
+  // The middle of a storefront, where trips to it are costed.
+  middle(room) {
+    return { floor: room.floor, x: room.tileStart + roomWidth(room) / 2 };
+  },
+
+  recordStayedAway(room) {
+    this._stayedAway.set(room, { day: Clock.day, count: this.stayedAwayToday(room) + 1 });
+  },
+
+  // Visitors who haven't come today because it was too far.
+  stayedAwayToday(room) {
+    const away = this._stayedAway.get(room);
+    return away && away.day === Clock.day ? away.count : 0;
   },
 
   // No room for another visitor, walking in or (`byCar`) driving: its
@@ -241,6 +277,7 @@ const Shops = {
   // A shop changing hands starts afresh.
   onMovedOut(room) {
     room.reputation = 1;
+    this._stayedAway.delete(room);
     room.weekSales = 0;
     room.weekDays = 0;
   },

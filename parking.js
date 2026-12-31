@@ -12,7 +12,9 @@
 // sends them), and come on top of them: every shop, café, restaurant and
 // Snack Bar gets DRIVER_SHARE as many again by car, with the same rushes. A driver
 // comes only if a car park has a free space and a way through to where
-// they're going; with several, they use the one with the easiest trip.
+// they're going; with several, they use the one with the easiest trip,
+// and if even that's too far they don't come (MAX_VISITOR_TRIP_COST,
+// shops.js).
 // They park, walk (or climb, or ride) from the car park, and go back to
 // their car when they're done, so `parking` on a person is their car park
 // and `space` the space their car is in. The space is theirs from the
@@ -52,11 +54,12 @@ const Parking = {
   },
 
   // A driver for this storefront: the car park with a free space that's
-  // the easiest trip from, and the space they'll take there; null if none.
+  // the easiest trip from, the space they'll take there and what the trip
+  // costs (routing.js); null if none.
   // One plan from every car park with a space at once finds it: a plan
   // per car park was most of the game's time in a tower with twenty.
   pickFor(room) {
-    const goal = [{ floor: room.floor, x: room.tileStart + roomWidth(room) / 2 }];
+    const goal = [Shops.middle(room)];
     const free = [];
     for (const carPark of World.rooms) {
       if (carPark.type !== "parking") continue;
@@ -69,7 +72,7 @@ const Parking = {
     const { carPark, taken } = free.find((f) => f.start.floor === route.start.floor && f.start.x === route.start.x);
     let space = 0;
     while (taken.has(space)) space++;
-    return { carPark, space };
+    return { carPark, space, cost: route.cost };
   },
 
   // Called by people.js when a driver arrives at their shop, café,

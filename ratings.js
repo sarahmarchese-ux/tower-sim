@@ -8,14 +8,16 @@
 // Housekeeping and the Security office; 3★ at 300 people, with a
 // Housekeeping room and a Security office whose staff are hired, unlocks
 // basements, Parking and the Snack Bar (rooms.js: `unlocksAt`,
-// BASEMENTS_AT_STARS); 4★ at 1,000 people in a tower 25 floors high is for
+// BASEMENTS_AT_STARS); 4★ at 600 people in a tower 15 floors high is for
 // express elevators and sky lobbies (docs/milestone-15-plan.md).
 
 const STAR_TARGETS = [
   { stars: 2, population: 100, unlocks: "Shops, hotel rooms, the Restaurant and service rooms unlock." },
   { stars: 3, population: 300, needs: ["housekeeping", "security"], unlocks: "Basements, Parking and the Snack Bar unlock." },
-  // Both numbers were looked at in milestone 15's playtest, and kept.
-  { stars: 4, population: 1000, height: 25, unlocks: "Express elevators and sky lobbies unlock." },
+  // Was 1,000 people and 25 floors, but a tower that tall needs the very
+  // express elevators this unlocks. At 15 floors, 15F can be the first sky
+  // lobby.
+  { stars: 4, population: 600, height: 15, unlocks: "Express elevators and sky lobbies unlock." },
 ];
 
 // Rooms a star can need, and how the checklist names them. "Staffed" means
@@ -33,7 +35,7 @@ function starTarget(stars) {
 
 // What it takes to reach a target, for a locked button's reason:
 // "grow the tower to 300 people, with Housekeeping and a Security office",
-// or "grow the tower to 1,000 people, 25 floors high".
+// or "grow the tower to 600 people, 15 floors high".
 function howToReach(target) {
   const needs = (target.needs || []).map((need) => (need === "security" ? "a Security office" : STAR_NEEDS[need]));
   const extras = [];
@@ -61,7 +63,7 @@ const Ratings = {
 
   // What a target needs besides people, whether the tower has it, and how
   // the top bar words it: "Housekeeping ✓" for a room (there once it's
-  // staffed), "Height: 18 / 25 floors" for a height.
+  // staffed), "Height: 12 / 15 floors" for a height.
   checklist(target) {
     const items = (target.needs || []).map((need) => {
       const done = World.rooms.some((room) => room.type === need && room.status === "occupied");

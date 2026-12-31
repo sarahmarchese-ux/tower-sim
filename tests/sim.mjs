@@ -608,6 +608,79 @@ test("a car park nobody can get anywhere from says so", () => {
   check(G.Parking.warning(carPark) === null, `connected, the car park still warns: ${G.Parking.warning(carPark)}`);
 });
 
+// A wide ground floor: a lobby at the left, a car park under it, a shop a
+// short walk along, and another about 180 tiles from the lobby and from
+// the car park, past the limit of 100.
+function wideTower() {
+  const G = newGame();
+  G.money(1e8);
+  G.Ratings.stars = 3;
+  for (let f = -1; f <= 0; f++) G.World.buildFloorRun(f, 0, 239);
+  build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
+  build(G, G.World.placeTransit("stairs", 24, -1, 0), "stairs to B1");
+  build(G, G.World.placeRoom("parking", -1, 30), "a car park");
+  build(G, G.World.placeRoom("shop", 0, 36), "a near shop");
+  build(G, G.World.placeRoom("shop", 0, 200), "a far shop");
+  const [near, far] = G.World.rooms.filter((r) => r.type === "shop");
+  return { G, near, far };
+}
+
+test("visitors don't set off for a place that's too far", () => {
+  const { G, near, far } = wideTower();
+  const came = { near: { walkIn: 0, driver: 0 }, far: { walkIn: 0, driver: 0 } };
+  let farSpaces = 0;
+  const addShopper = G.People.addShopper.bind(G.People);
+  G.People.addShopper = (shop, budget, parked) => {
+    came[shop === far ? "far" : "near"][parked ? "driver" : "walkIn"]++;
+    return addShopper(shop, budget, parked);
+  };
+  G.runTo(1, 0);
+  for (const kind of [came.near, came.far]) kind.walkIn = kind.driver = 0;
+  const carPark = room(G, "parking");
+  for (let minute = 0; minute < 19 * 60; minute += 5) {
+    G.run(5);
+    farSpaces += G.Parking.drivers(carPark).filter((p) => p.room === far).length;
+  }
+  check(G.Shops.isOpen(near) && G.Shops.isOpen(far), "the shops aren't both open at 7pm on Tuesday");
+  check(came.near.walkIn > 0 && came.near.driver > 0, `the near shop got ${came.near.walkIn} walk-ins and ${came.near.driver} drivers`);
+  check(came.far.walkIn === 0 && came.far.driver === 0, `the far shop got ${came.far.walkIn} walk-ins and ${came.far.driver} drivers`);
+  check(farSpaces === 0, "a driver for the far shop took a space");
+  check(G.Shops.shoppersFor(far) === 0, "the far shop has shoppers");
+  check(G.Shops.reputation(far) === 1, `staying away moved the far shop's reputation to ${G.Shops.reputation(far)}`);
+  const stayed = G.Shops.stayedAwayToday(far);
+  check(stayed > 0, "nobody was counted as staying away from the far shop");
+  check(G.Shops.stayedAwayToday(near) === 0, `${G.Shops.stayedAwayToday(near)} stayed away from the near shop`);
+  // The count is today's, and isn't saved.
+  const H = newGame();
+  check(H.SaveGame.load(G.SaveGame.exportText()), "the save didn't load");
+  check(H.World.rooms.every((r) => H.Shops.stayedAwayToday(r) === 0), "the count of who stayed away was saved");
+  G.runTo(2, 1);
+  check(G.Shops.stayedAwayToday(far) === 0, "yesterday's count of who stayed away is still showing");
+});
+
+test("an elevator queue can put a place too far for the time being", () => {
+  const G = shopTower();
+  const shop = room(G, "shop");
+  G.runTo(1, 13);
+  check(G.Shops.isOpen(shop), "the shop isn't open at 1pm");
+  const car = G.Elevators.cars.get(G.World.transit[0].id);
+  // One walk-in is due now, with the queue as given.
+  const due = (waiting) => {
+    G.People.list = G.People.list.filter((p) => p.role !== "shopper");
+    car.riders = [];
+    car.waiting = [];
+    for (let i = 0; i < waiting; i++) car.waiting.push({ person: { id: -1 }, floor: 0, dest: 6, direction: 1, since: 0 });
+    shop.nextShopperAt = G.Clock.totalMinutes;
+    shop.nextDriverAt = Infinity;
+    G.Shops.update();
+    return G.Shops.shoppersFor(shop);
+  };
+  const before = G.Shops.stayedAwayToday(shop);
+  check(due(60) === 0 && G.Shops.stayedAwayToday(shop) === before + 1, "with 60 waiting for the elevator, a walk-in still set off");
+  check(shop.nextShopperAt > G.Clock.totalMinutes, "the next walk-in isn't timed as usual");
+  check(due(0) === 1, "with the queue gone, nobody set off");
+});
+
 // --- The Snack Bar (milestone 14) -------------------------------------------
 
 // The plan's test tower: a lobby, two shops with a Snack Bar between them,
@@ -1332,41 +1405,41 @@ test("a save that won't load is kept, and tabs can tell their saves apart", () =
 
 // --- Stars ------------------------------------------------------------------
 
-test("4★ needs both 1,000 people and 25 floors, and is never lost", () => {
+test("4★ needs both 600 people and 15 floors, and is never lost", () => {
   const G = newGame();
   G.money(1e9);
   G.Ratings.stars = 3;
   const banners = [];
   G.ctx.UI.announce = (message) => banners.push(message);
-  // Growing a tower to 1,000 people would take too long here, so the head
+  // Growing a tower to 600 people would take too long here, so the head
   // count is faked.
-  let people = 1000;
+  let people = 600;
   G.People.population = () => people;
   const target = G.STAR_TARGETS.find((t) => t.stars === 4);
   const heightText = () => G.Ratings.checklist(target).map((item) => item.text).join(",");
   check(G.World.height() === 0, `an empty plot is ${G.World.height()} floors high`);
 
-  // Basements don't count, and 24 floors (up to 24F) isn't enough.
-  for (let f = -5; f <= 23; f++) build(G, G.World.buildFloorRun(f, 0, 9), `floor ${f}`);
+  // Basements don't count, and 14 floors (up to 14F) isn't enough.
+  for (let f = -5; f <= 13; f++) build(G, G.World.buildFloorRun(f, 0, 9), `floor ${f}`);
   G.Ratings.update();
-  check(heightText() === "Height: 24 / 25 floors", `a tower up to 24F reads "${heightText()}"`);
-  check(G.Ratings.stars === 3, "1,000 people in 24 floors made 4★");
+  check(heightText() === "Height: 14 / 15 floors", `a tower up to 14F reads "${heightText()}"`);
+  check(G.Ratings.stars === 3, "600 people in 14 floors made 4★");
 
-  // 25 floors with 999 people isn't either; a 25F demolished again doesn't count.
-  people = 999;
-  build(G, G.World.buildFloorRun(24, 0, 0), "a tile of 25F");
+  // 15 floors with 599 people isn't either; a 15F demolished again doesn't count.
+  people = 599;
+  build(G, G.World.buildFloorRun(14, 0, 0), "a tile of 15F");
   G.Ratings.update();
-  check(G.Ratings.stars === 3, "999 people in 25 floors made 4★");
-  G.World.demolishAt(24, 0);
-  check(!G.World.isFloorBuilt(24, 0) && G.World.height() === 24, `with 25F demolished the tower is ${G.World.height()} floors high`);
-  people = 1000;
+  check(G.Ratings.stars === 3, "599 people in 15 floors made 4★");
+  G.World.demolishAt(14, 0);
+  check(!G.World.isFloorBuilt(14, 0) && G.World.height() === 14, `with 15F demolished the tower is ${G.World.height()} floors high`);
+  people = 600;
   G.Ratings.update();
-  check(G.Ratings.stars === 3, "a demolished 25F still counted towards 4★");
+  check(G.Ratings.stars === 3, "a demolished 15F still counted towards 4★");
 
-  build(G, G.World.buildFloorRun(24, 0, 9), "25F");
+  build(G, G.World.buildFloorRun(14, 0, 9), "15F");
   G.Ratings.update();
-  check(G.Ratings.stars === 4, `1,000 people in 25 floors made ${G.Ratings.stars}★, not 4★`);
-  check(banners.length === 1 && /4-star! 1,000 people live and work here, 25 floors high\. Express elevators and sky lobbies unlock\./.test(banners[0]),
+  check(G.Ratings.stars === 4, `600 people in 15 floors made ${G.Ratings.stars}★, not 4★`);
+  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators and sky lobbies unlock\./.test(banners[0]),
     `the 4★ banner: ${JSON.stringify(banners)}`);
   check(G.Ratings.nextTarget() === null, "there's a target after 4★");
 
@@ -1384,7 +1457,7 @@ test("sky lobbies: 4★, every 15th floor, tile by tile, and saved", () => {
   G.Ratings.stars = 3;
   for (let f = -1; f <= 45; f++) build(G, G.World.buildFloorRun(f, 0, 39), `floor ${f}`);
   const locked = G.World.placeRoom("skyLobby", 14, 0, 10);
-  check(locked.reason === "Sky lobbies unlock at 4★: grow the tower to 1,000 people, 25 floors high", `at 3★: ${JSON.stringify(locked)}`);
+  check(locked.reason === "Sky lobbies unlock at 4★: grow the tower to 600 people, 15 floors high", `at 3★: ${JSON.stringify(locked)}`);
   G.Ratings.stars = 4;
 
   // 15F, 30F and 45F as labelled are floors 14, 29 and 44; not B1, 1F or 16F.
@@ -1474,7 +1547,7 @@ test("express elevators: 4★, $40,000 + $2,000 a floor, $2,500 a day, 6 tiles, 
   const G = expressTower();
   G.Ratings.stars = 3;
   const locked = G.World.placeTransit("expressElevator", 0, 0, 29);
-  check(locked.reason === "Express elevators unlock at 4★: grow the tower to 1,000 people, 25 floors high", `at 3★: ${JSON.stringify(locked)}`);
+  check(locked.reason === "Express elevators unlock at 4★: grow the tower to 600 people, 15 floors high", `at 3★: ${JSON.stringify(locked)}`);
   G.Ratings.stars = 4;
   let money = G.World.money;
   build(G, G.World.placeTransit("expressElevator", 0, 0, 29), "an express elevator, 1F–30F");
@@ -1727,7 +1800,7 @@ test("a locked button's reason says how to reach each star", () => {
   const expected = [
     "grow the tower to 100 people first",
     "grow the tower to 300 people, with Housekeeping and a Security office",
-    "grow the tower to 1,000 people, 25 floors high",
+    "grow the tower to 600 people, 15 floors high",
   ];
   expected.forEach((text, i) => check(reasons[i] === text, `the reason for ${i + 2}★ reads "${reasons[i]}"`));
 });

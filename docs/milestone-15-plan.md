@@ -17,7 +17,7 @@ everyone queueing for the same local elevators.
 
 | Question | Decision |
 | --- | --- |
-| What 4★ asks for | 1,000 people and a tower at least 25 floors high |
+| What 4★ asks for | 1,000 people and a tower at least 25 floors high (since 2026-12-31: 600 people and 15 floors, see below) |
 | Where sky lobbies go | Only on every 15th floor: 15, 30, 45 and so on |
 | The express elevator | Big and fast (below) |
 
@@ -32,6 +32,11 @@ everyone queueing for the same local elevators.
 - Code: a new entry in `STAR_TARGETS` (`ratings.js`), with a new kind of
   need, a height, beside the room needs. `howToReach` learns to word it:
   "grow the tower to 1,000 people, 25 floors high".
+
+**Changed on 2026-12-31, after a playtest:** 4★ now asks for 600 people and
+15 floors. A tower of 25 floors needs express elevators, which only 4★
+unlocks, so the old target asked for the hardest climb without the tool
+for it. The rest of this plan is as it was built.
 
 ## Sky lobby
 

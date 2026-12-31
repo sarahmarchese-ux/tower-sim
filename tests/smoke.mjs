@@ -447,7 +447,7 @@ try {
     await page.waitForFunction(() => document.getElementById("population").textContent.startsWith("4★"), null, { timeout: 2000 }).catch(() => {});
     const bar4 = await page.textContent("#population");
     const height = await page.evaluate(() => Math.max(...[...World.floors].filter(([, tiles]) => tiles.size).map(([floor]) => floor)) + 1);
-    check(new RegExp(`^4★: \\d+ / 1,000 people · Height: ${height} / 25 floors$`).test(bar4), `the 4★ checklist reads "${bar4}"`);
+    check(new RegExp(`^4★: \\d+ / 600 people · Height: ${height} / 15 floors$`).test(bar4), `the 4★ checklist reads "${bar4}"`);
 
     // Dig B1 at $400 a tile, and run the elevator down to it.
     const dug = await page.evaluate(() => World.money);
@@ -688,6 +688,19 @@ try {
     check(/^Elevator B1–5F · car at (B1|\dF)( going (up|down))?, \d of 8 aboard/.test(shaft), `the shaft's tooltip reads "${shaft}"`);
     check(/(Waiting now: \d+|Nobody waiting now)/.test(shaft) && /Last hour: /.test(shaft), `the shaft's tooltip has no queue or last hour: "${shaft}"`);
     check(!/NaN|undefined/.test(shaft), `bad shaft tooltip: "${shaft}"`);
+    await page.mouse.move(5, 5);
+
+    // A shop that visitors have stayed away from says so.
+    const shop = await page.evaluate(() => {
+      const room = World.rooms.find((r) => r.type === "shop" && r.status === "occupied");
+      if (!room) return null;
+      Shops.recordStayedAway(room);
+      return { floor: room.floor, tile: room.tileStart };
+    });
+    if (!shop) return fail("no occupied shop to hover");
+    const s = await spot(shop.tile + 1, shop.floor);
+    await page.mouse.move(s.x, s.y);
+    await page.waitForFunction(() => /stayed away today: too far/.test(document.getElementById("tooltip").textContent), null, { timeout: 2000 });
     await page.mouse.move(5, 5);
   });
 

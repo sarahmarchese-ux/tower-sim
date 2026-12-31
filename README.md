@@ -67,12 +67,14 @@ through them, none in a basement, half back); staff lifts (housekeepers and
 guards ride one and nobody else does, staff still take a public elevator
 when it's quicker, at most 4 aboard, 2★, prices and upkeep, and the warning
 when no staff can reach one); car parks by the bay, and an old one keeping
-its 20 spaces and $10,000 refund; rent levels (a studio at Low pays 80% and
+its 20 spaces and $10,000 refund; visitors staying away from a place that's
+too far, or behind a long elevator queue, without taking a seat or space
+or denting its reputation; rent levels (a studio at Low pays 80% and
 keeps makers at stress 70, at High loses them at 60, a condo sells and
 refunds at its level and its owners keep their line, a Very low hotel room
 books more often, earns less and keeps its guests at 70); a studio whose
 makers left stressed sitting empty for days, and a rebuilt one re-letting in
-hours; 4★ needing both 1,000 people and 25 floors (basements and
+hours; 4★ needing both 600 people and 15 floors (basements and
 demolished floors don't count), and never being lost; sky lobbies (4★,
 only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
 no way in or out, but a place to change elevators); express elevators
@@ -115,7 +117,8 @@ only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
 where it goes) and an express elevator from it (checking its price, its
 stops and its warnings), clicks a studio with no tool to open its rent panel and sets its
 floor to Low, demolishes the bench and staff lift for half back, hovers every room with people in it
-and the elevator shaft, and tries the controls: Space, 1 and 3, WASD and
+and the elevator shaft, checks a shop's tooltip says when visitors stayed
+away, and tries the controls: Space, 1 and 3, WASD and
 the arrows, a right-drag, the wheel, Esc and a right-click to put a tool
 down, losing focus mid-drag, and the Save file panel and New game question
 (keys off behind them, Space and Esc). It saves and reloads (checking the
@@ -141,11 +144,17 @@ npm run smoke
 **Milestone 15: height and 4★.** A new star to aim for, and a way to make
 a very tall tower bearable.
 
-- **4★ asks for 1,000 people and a tower 25 floors high.** From 3★ on, the
-  top bar shows both: "4★: 640 / 1,000 people · Height: 18 / 25 floors".
+- **4★ asks for 600 people and a tower 15 floors high.** From 3★ on, the
+  top bar shows both: "4★: 480 / 600 people · Height: 12 / 15 floors".
   Height is the label of the highest floor with anything built on it, so
   basements don't count. The star is never lost. It unlocks sky lobbies
   and express elevators.
+- **4★ used to ask for 1,000 people and 25 floors**, which meant climbing
+  that high without the express elevators it unlocks. In a playtester's
+  day-72 tower, taken straight up to 25 floors with every ordinary elevator
+  running to the top, 993 people fell to 245 at the first weekly review, in
+  each of two runs. With a sky lobby on 15F, two or four expresses and
+  separate elevators above it, 955 fell to 613–641, over three runs.
 - **The Sky Lobby** is a hall partway up where people change elevators.
   It's free, and it's drawn, joined and demolished tile by tile like the
   ground-floor lobby, but only on 15F, 30F, 45F and every 15th floor after
@@ -178,6 +187,21 @@ a very tall tower bearable.
 - **A big tower runs faster again.** The route planner keeps its map of
   the building between trips. A game day in the day-61 tower takes about a
   third of the time it did to work out, and people take the same routes.
+- **Visitors don't set off for a place that's too far.** Before a shopper,
+  diner or driver sets off for a shop, café, restaurant or Snack Bar, they
+  size up the trip from a lobby or their car park, elevator queues and all.
+  Past 100 tiles of walking's worth (about half an hour; stairs and queues
+  count for more) they don't come. They take no seat or parking space, and
+  the place's reputation is left alone, so somewhere too far at rush hour
+  can be busy later. Hover it to see how many stayed away today: bring it
+  closer to a lobby, elevator or car park. People who do set off can still
+  give up if the queue turns out longer than expected.
+- On the day-61 tower over five days, with four different sets of dice,
+  visitors turning back fell from 89–96 a day to 20–22, and about 165 a day
+  stayed away instead. Visitor spending rose from about $27,700 to $31,500
+  a day, and the average elevator wait fell from 6.2 to 5.8 minutes.
+  Drivers fell from about 280 a day to 177. The day-85 tower, which is more
+  compact, didn't change at all.
 - **The ground floor is for the lobby and storefronts.** Shops, cafés,
   restaurants and Snack Bars can go on 1F beside the lobby, and so can
   decorations. Studios, condos, hotel rooms, Housekeeping and Security
@@ -813,8 +837,9 @@ or visiting a GitHub Pages link.
   weekly rent, nightly shop takings, hotel nights, upkeep and wages, and
   bankruptcy; rent levels, and rooms that are hard to let.
 - `shops.js` — shops, cafés, restaurants and Snack Bars: when they're open, sending
-  shoppers (and the lunch crowd, and diners, and drivers) in, what each spends (less
-  after a long trip), the day's takings, and closing quiet ones.
+  shoppers (and the lunch crowd, and diners, and drivers) in unless it's too far,
+  what each spends (less after a long trip), the day's takings, and closing quiet
+  ones.
 - `cafes.js` — makers' lunch: which café (if any) each maker eats at, what
   they pay, and when a café is serving lunch (and noisy).
 - `restaurants.js` — residents' and guests' dinners: who eats out tonight,
@@ -836,7 +861,7 @@ or visiting a GitHub Pages link.
 - `ratings.js` — the star rating, its population targets and the rooms
   or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
   rooms; 3★ unlocks basements, Parking and the Snack Bar; 4★ asks for a tower
-  25 floors high).
+  15 floors high).
 - `stress.js` — each person's stress: trips (and what an express ride
   takes off one), noise, break-ins, rest, what
   caused it over the last week, and the weekly review that decides who
