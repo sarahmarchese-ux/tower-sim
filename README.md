@@ -101,7 +101,8 @@ going by express and short ones not, a basement stop that moves, and a
 trip with an express ride feeling 20 minutes shorter); the
 route planner noticing each shaft built or demolished; a save reloading to
 the very same game,
-which then plays on the same; and a save that won't load being kept. It also loads a real player's
+which then plays on the same; a save loading after a shaft someone had
+already ridden is demolished; and a save that won't load being kept. It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
 and plays it for a day: drivers come, shops sell, money goes up, and it
@@ -208,7 +209,9 @@ it hurts.
   28 minutes. Over three weeks and four runs of each, the average wait for an
   elevator hardly moved: 7.3–7.4 minutes before and after in the first, and
   7.7 before against 7.6–7.8 after in the second.
-- Older saves load and save back unchanged.
+- Older saves load and save back unchanged. A save made just after
+  demolishing an elevator or stairs, with someone still on a trip that had
+  used it, sometimes wouldn't load. It does now.
 
 <details>
 <summary>After Milestone 15: parking for residents</summary>

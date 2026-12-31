@@ -354,12 +354,13 @@ const SaveGame = {
         check(person.hurtUntil === undefined || Number.isFinite(person.hurtUntil), "when a person recovers is damaged");
         check(person.role === "guard" || (person.state !== "atIncident" && person.target !== "incident"), "someone who isn't a guard is at an incident");
         // Someone on their way somewhere needs a route, along shafts and
-        // stairs that exist.
+        // stairs that exist. (Any they've already been on may have been
+        // demolished since.)
         const legs = person.route && person.route.legs;
         if (person.route != null || TRAVELLING_STATES.includes(person.state)) {
           check(Array.isArray(legs) && isInt(person.legIndex) && person.legIndex >= 0 &&
             person.legIndex <= legs.length, "a person's route is damaged");
-          check(legs.every((leg) => leg && (leg.type === "walk" || transitById.has(leg.transitId))), "a person's route uses a missing shaft or stairway");
+          check(legs.slice(person.legIndex).every((leg) => leg && (leg.type === "walk" || transitById.has(leg.transitId))), "a person's route uses a missing shaft or stairway");
         }
         // A driver's car park (saves from before parking have none).
         if (person.role === "shopper") {

@@ -2233,6 +2233,25 @@ test("a save with damaged rent, size or staff-lift notes won't load", () => {
   }
 });
 
+test("a save loads after a shaft someone has already ridden is demolished", () => {
+  const { G, kitchen } = fireTower();
+  G.runTo(TUESDAY, 19);
+  G.Incidents.start("kitchenFire", kitchen);
+  const { guard } = G.Incidents.current;
+  let steps = 0;
+  while (guard.floor !== kitchen.floor && steps++ < 200) G.run(0.25);
+  const ridden = guard.route.legs.find((l) => l.type === "elevator");
+  const lift = G.World.transit.find((t) => t.id === ridden.transitId);
+  G.World.demolishAt(lift.floorBottom, lift.tileStart);
+  check(G.Incidents.current.guard === guard && guard.route.legs.includes(ridden), "the guard, off the elevator already, didn't carry on");
+  const text = G.SaveGame.exportText();
+  const H = newGame();
+  check(H.SaveGame.load(text), "the save didn't load");
+  H.Incidents.roll = G.Incidents.roll;
+  H.run(30);
+  check(!H.Incidents.current && kitchen.floor === 1, "the guard never put the fire out once it was loaded");
+});
+
 test("a save that won't load is kept, and tabs can tell their saves apart", () => {
   const G = newGame();
   const future = JSON.stringify({ version: 99, from: "a newer game" });
