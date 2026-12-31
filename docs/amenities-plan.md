@@ -21,6 +21,7 @@ stays the main puzzle.
 | --- | --- |
 | The first amenity | A Residents' Lounge |
 | Resident parking | Once parking is introduced, residents expect it: no space is a stress, a space is a small bonus |
+| Whose spaces | Residents get their own reserved spaces, apart from visitors' |
 | Parking and elevators | Kept apart. A space doesn't change how residents travel, and gives nobody a shortcut past a queue |
 
 Every number below is a proposal, to tune in playtests.
@@ -66,6 +67,9 @@ in that tower.
 ## Resident parking
 
 - Each condo wants one space, shared by its household.
+- Spaces are reserved. The player marks a car park "Residents" or
+  "Visitors", and only those people use it, so it's clear who is short.
+  A new car park, and every one in an older save, starts as "Visitors".
 - **Without a space**, its residents gain a little stress each day, named
   in the tooltip as "nowhere to park".
 - **With a space**, they get a small daily bonus.
@@ -82,13 +86,10 @@ of them at the busiest times.
 
 ## Still to decide
 
-1. Do residents get their own reserved spaces, or share with visitors?
-   Suggested: reserved. The player marks a car park "Residents" or
-   "Visitors", so it's clear who is short of spaces.
-2. When does the demand start: at 3★, when parking unlocks, or when the
+1. When does the demand start: at 3★, when parking unlocks, or when the
    first car park is built? Suggested: at 3★, after the week's grace.
    Starting it at the first car park would punish building one.
-3. Does a content condo pay anything back beyond fewer refunds, such as a
+2. Does a content condo pay anything back beyond fewer refunds, such as a
    small weekly fee? Suggested: not at first.
 
 ## Build slices
