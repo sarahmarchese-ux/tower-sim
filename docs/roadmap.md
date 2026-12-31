@@ -50,11 +50,12 @@ tower's people), whether offices in older saves switch over with the
 notice, and how it all fits with today's break-ins.
 
 It also brings a **clinic** (decided on 2026-12-31): a small urgent care
-clinic, not a full hospital. It looks after people hurt in an incident,
-and perhaps people who are badly stressed. It shouldn't rescue everyone
-before the weekly review, or elevators would stop mattering. Still to
-decide: who goes there and from how far, what a visit does, its staff,
-size, cost and star, and where it can be built.
+clinic, not a full hospital, unlocked at 3★ so it's ready when incidents
+start. It looks after people hurt in an incident, and perhaps people who
+are badly stressed. It shouldn't rescue everyone before the weekly review,
+or elevators would stop mattering. Still to decide: who goes there and from
+how far, what a visit does, its staff, size and cost, and where it can be
+built.
 
 ## Milestone 17: tools and polish (intended, not yet scoped)
 
