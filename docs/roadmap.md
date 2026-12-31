@@ -153,16 +153,17 @@ Decided on 2026-12-31:
   tiles, so 4 people can sit, and the rest of the line stands.
 - **Bench:** a wait for the elevator feels 10% shorter to the people sitting
   on it. Nobody jumps the queue.
+- **Planter and Planter Strip:** one person for each tile, in the homes,
+  studios and hotel rooms touching it, rests faster.
+- **Mural:** up to 6 extra visitors a day come to the shops, cafés,
+  restaurants and Snack Bars on its floor, if it isn't too far.
+- **Fountain:** in a lobby, up to 8 people at a time come in through it a
+  little calmer.
 
 Suggested, not yet decided:
 
 - **Bench:** the seats go to whoever has waited longest, and two benches at
   one elevator count once.
-- **Planter and Planter Strip:** people in the rooms touching it rest a
-  little faster.
-- **Mural:** shops and cafés on its floor draw a few more visitors.
-- **Fountain:** in a lobby, some of the people coming in start a little
-  calmer.
 - **"Beautifully balanced":** a badge, only for show, for a floor whose
   decorations match on the left and right.
 
@@ -180,6 +181,23 @@ each of its 10 public elevators (8 days, two runs each):
 Elevator queues are mostly short, so 4 seats took in 87% of all the waiting
 when every floor had them. 10% was chosen as a comfort; 25% and up starts to
 do the elevators' job for them.
+
+A trial of the other three in the same tower (8 days, two runs each):
+
+| | Average stress | In the red each morning, on average | Visitor spending a day |
+| --- | --- | --- | --- |
+| As now | 25–26 | 76–77 | $63,500–63,600 |
+| Its 36 planters and strips, rest 10% faster | 25–26 | 75–77 | the same |
+| The same, rest 50% faster | 25–26 | 75–76 | the same |
+| Its 4 murals (15–17 extra visitors a day) | 25–26 | 74–77 | $63,800–64,700 |
+| A fountain in the widest lobby, 1 stress off (51 people a day) | 25–26 | 75–76 | the same |
+| A fountain in all 10 lobbies (about 400 people a day) | 24–25 | 72–73 | $63,600 |
+
+None of them moved the average elevator wait of 8.6–8.7 minutes. They're
+all small enough to be safe. A planter at 10% can't be noticed, even by the
+person it helps: someone resting all day loses 12 stress, and would lose
+about 13. At 50% they'd lose 18, and the tower as a whole hardly changes,
+so 50% is suggested.
 
 A fountain in the lobby doesn't cost the tower an entrance: people come and
 go anywhere along any stretch of lobby, so one that's split in two still
