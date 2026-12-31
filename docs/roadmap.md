@@ -140,7 +140,7 @@ would cause more stress than it cures.
 To decide when it's scoped: sizes, hours and ticket prices, how much
 stress a visit takes off, and which milestone it belongs to.
 
-## Decorations with a small job (under discussion)
+## Decorations with a small job (intended, not yet placed)
 
 Decorations are for looks. Today they also stop noise, as any gap does, and
 let stairs and elevators through, and in Milestone 16 they stop a fire
@@ -154,11 +154,11 @@ Decided on 2026-12-31:
 - **Bench:** a wait for the elevator feels 10% shorter to the people sitting
   on it. Nobody jumps the queue.
 - **Planter and Planter Strip:** one person for each tile, in the homes,
-  studios and hotel rooms touching it, rests faster.
+  studios and hotel rooms touching it, rests 50% faster.
 - **Mural:** up to 6 extra visitors a day come to the shops, cafés,
   restaurants and Snack Bars on its floor, if it isn't too far.
 - **Fountain:** in a lobby, up to 8 people at a time come in through it a
-  little calmer.
+  little calmer (1 stress off).
 
 Suggested, not yet decided:
 
@@ -200,9 +200,9 @@ about 13.
 
 At 50% they'd lose up to 18. In four more pairs of runs, following only the
 people beside the planters, their average stress while resting went from
-31–32 to 29–31, and 21–26% of them were in the red instead of 21–27%. That
+31–32 to 29–31, and 20–25% of them were in the red instead of 21–27%. That
 is less than the numbers suggest, as nobody rests all day. The tower as a
-whole hardly changed, so 50% is suggested: gentle, but not nothing.
+whole hardly changed. So 50% was chosen: gentle, but not nothing.
 
 A fountain in the lobby doesn't cost the tower an entrance: people come and
 go anywhere along any stretch of lobby, so one that's split in two still
