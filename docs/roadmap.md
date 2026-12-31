@@ -90,9 +90,12 @@ paid every day. First guesses, to tune on real towers:
 | Arcade | $400,000 | $8,000, less what visitors pay |
 | Cinema | $1,500,000 | $25,000, less ticket sales |
 
-To decide when it's scoped: whether express elevators ($40,000 + $2,000 a
-floor, $2,500 a day) and sky lobbies (free) should cost more too, what the
-other 4★ perks are, whether there are
+**Express elevators cost double an ordinary elevator** (decided on
+2026-12-31). They already do to build: $40,000 + $2,000 a floor, against
+$20,000 + $1,000. They cost $2,500 a day to run, against $1,000.
+
+To decide when it's scoped: whether sky lobbies (free) should cost
+something, what the other 4★ perks are, whether there are
 smaller goals on the way, what time of day the happy goal is checked, what
 5★ unlocks, and which milestone this belongs to.
 
