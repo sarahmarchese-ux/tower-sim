@@ -49,13 +49,33 @@ the shifts work (how many guards, and whether they count towards the
 tower's people), whether offices in older saves switch over with the
 notice, and how it all fits with today's break-ins.
 
-It also brings a **clinic** (decided on 2026-12-31): a small urgent care
-clinic, not a full hospital, unlocked at 3★ so it's ready when incidents
-start. It looks after people hurt in an incident, and perhaps people who
-are badly stressed. It shouldn't rescue everyone before the weekly review,
-or elevators would stop mattering. Still to decide: who goes there and from
-how far, what a visit does, its staff, size and cost, and where it can be
-built.
+It also brings a **clinic**: a small urgent care clinic, not a full
+hospital. It looks after people hurt in an incident, and some who are badly
+stressed. Decided on 2026-12-31:
+
+- It unlocks at 3★, so it's ready when incidents start.
+- Its staff are 2 nurses and 1 doctor.
+- Makers, condo residents and hotel guests can travel to it. Visitors from
+  outside can't.
+- One of the three makes house calls to people nearby, within a reach both
+  up and down and along the floor.
+
+Suggested, not yet decided:
+
+- House calls reach 5 floors up and down, and 60 tiles either side.
+- The one on call can ride staff lifts, as housekeepers and guards do, so
+  house calls stay out of the public queues.
+- People only travel to it if it's a short trip, elevator queues and all,
+  and it sees a limited number a day. Anyone too far away or too badly hurt
+  gets a house call.
+- A badly stressed person can go once a week at most. It shouldn't rescue
+  everyone before the weekly review, or elevators would stop mattering.
+- A visitor who's hurt is seen to where they are, then goes home.
+- First numbers: 10 tiles, $60,000 to build, $2,000 a day to run, 2F or
+  higher.
+
+Still to decide: its hours, how much a visit takes off, and how long people
+take to recover with and without one.
 
 ## Milestone 17: tools and polish (intended, not yet scoped)
 
