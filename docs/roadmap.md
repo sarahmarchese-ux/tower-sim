@@ -140,6 +140,50 @@ would cause more stress than it cures.
 To decide when it's scoped: sizes, hours and ticket prices, how much
 stress a visit takes off, and which milestone it belongs to.
 
+## Decorations with a small job (under discussion)
+
+Decorations are for looks. Today they also stop noise, as any gap does, and
+let stairs and elevators through, and in Milestone 16 they stop a fire
+spreading. The idea is to give each a small job as well. Looks come first:
+a tower with none should still do fine.
+
+Decided on 2026-12-31:
+
+- A decoration only helps as many people as it has tiles. A bench is 4
+  tiles, so 4 people can sit, and the rest of the line stands.
+
+Suggested, not yet decided:
+
+- **Bench:** the 4 longest-waiting people beside it feel a shorter wait for
+  the elevator. Nobody jumps the queue. Two at one elevator count once.
+- **Planter and Planter Strip:** people in the rooms touching it rest a
+  little faster.
+- **Mural:** shops and cafés on its floor draw a few more visitors.
+- **Fountain:** in a lobby, some of the people coming in start a little
+  calmer.
+- **"Beautifully balanced":** a badge, only for show, for a floor whose
+  decorations match on the left and right.
+
+A trial of benches in the day-72 tower, with one 4-seat bench right beside
+each of its 10 public elevators (8 days, two runs each):
+
+| Seated waits feel | Benches | Average stress | In the red each morning, on average |
+| --- | --- | --- | --- |
+| As now | none | 25–26 | 76 |
+| 10% shorter | every floor, 130 | 21 | 62–64 |
+| 25% shorter | lobby only, 10 | 19 | 56–59 |
+| 25% shorter | every floor, 130 | 16 | 46–47 |
+| 50% shorter | every floor, 130 | 10 | 24–25 |
+
+Elevator queues are mostly short, so 4 seats took in 87% of all the waiting
+when every floor had them. 10% is a comfort; 25% and up starts to do the
+elevators' job for them.
+
+A fountain in the lobby doesn't cost the tower an entrance: people come and
+go anywhere along any stretch of lobby, so one that's split in two still
+works from end to end, less the fountain's 8 tiles. An express elevator
+does need lobby under its whole shaft, so a fountain can't go there.
+
 ## After the mechanics (intended, not yet scoped)
 
 Once Milestones 16 and 17 have shipped, the game has the mechanics we
