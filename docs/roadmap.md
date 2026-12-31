@@ -18,6 +18,13 @@ an incident costs or does to the people nearby, how guards get there (the
 staff lift, elevators, stairs), how it fits with today's break-ins, and
 whether incidents start in towers from older saves.
 
+It also brings a **clinic** (decided on 2026-12-31): a small urgent care
+clinic, not a full hospital. It looks after people hurt in an incident,
+and perhaps people who are badly stressed. It shouldn't rescue everyone
+before the weekly review, or elevators would stop mattering. Still to
+decide: who goes there and from how far, what a visit does, its staff,
+size, cost and star, and where it can be built.
+
 ## Milestone 17: tools and polish (intended, not yet scoped)
 
 Tools for understanding and managing a big tower:
@@ -42,11 +49,40 @@ Reaching 4★ should feel like a reward. Today it unlocks sky lobbies and
 express elevators, and nothing comes after it. Decided on 2026-12-31:
 
 - 4★ also unlocks the Residents' Lounge, and a few more special perks.
+  Entertainment (below) is one of them.
 - 4★ brings more goals to work towards, leading to a 5★.
 
 To decide when it's scoped: what the other perks are, what the goals are
 and how they're shown, what 5★ asks for and unlocks, and which milestone
 this belongs to.
+
+## Entertainment (intended, not yet scoped)
+
+Somewhere to have fun, decided on 2026-12-31:
+
+- **An arcade**, first, as a 4★ perk. Residents and hotel guests drop in
+  and go home less stressed; visitors from outside pay to play. It may be
+  noisy, as a woodshop is.
+- **A cinema**, later, as a 4★ perk or a 5★ goal. It's big, perhaps two
+  floors tall, with a couple of showings a night, so its crowd arrives
+  and leaves all at once.
+- **A playable cabinet**, a possible bonus once the arcade works: click it
+  to play a small falling-patches quilt game. Its name, look and rules are
+  our own, like the rest of the game.
+
+**Where it goes:** in a basement, or on the first two floors above a lobby.
+That's 2F and 3F above the ground lobby, and 16F and 17F above a sky lobby
+on 15F. This keeps the crowds close to where they come in. It's meant for
+most entertainment, if not all of it.
+
+People do travel to these, unlike the lounge. So residents and guests
+should only go when it's a short trip, as with Snack Bars, or a night out
+would cause more stress than it cures.
+
+To decide when it's scoped: sizes, costs, hours and prices, how much
+stress a visit takes off, whether "above a lobby" means directly over
+lobby tiles or anywhere on those floors, and which milestone it belongs
+to.
 
 ## After the mechanics (intended, not yet scoped)
 
