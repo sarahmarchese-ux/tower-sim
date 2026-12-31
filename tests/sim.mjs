@@ -16,16 +16,16 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "grid", "clock", "rooms", "world", "routing", "elevators", "people", "economy", "stress",
-  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "parking", "ratings", "save",
+  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "parking", "incidents", "fires", "ratings", "save",
 ];
 const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf8")).join("\n;\n");
 // The game's objects are top-level `const`s, which a sandbox doesn't expose
 // as properties, so the script hands them over itself.
 const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
-  SnackBars, Hotels, Housekeeping, Security, Parking, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
+  SnackBars, Hotels, Housekeeping, Security, Parking, Incidents, KitchenFires, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
   RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, howToReach, parkingSpaces, roomWidth, roomCost,
-  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT };`;
+  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, PACES };`;
 
 // A new game, with `seed` for its dice.
 function newGame(seed = 1) {
@@ -79,6 +79,7 @@ function newGame(seed = 1) {
       G.Economy.update();
       G.Ratings.update();
       G.Parking.update(step);
+      G.Incidents.update();
     }
   };
   // Run until the clock reads this hour (0–24) on day `day` (0 = the first Monday).
@@ -1340,7 +1341,8 @@ test("a studio whose makers left stressed sits empty for days; a rebuilt one re-
 
 // A 3★ tower with two condos just sold, a shop, and two one-bay car parks
 // (5 spaces each) on B1, joined by stairs and an elevator. `notices` holds
-// what the game announces, other than break-ins.
+// what the game announces, other than break-ins and the notice about
+// incidents (which has tests of its own).
 function condoTower(stars = 3) {
   const G = newGame();
   G.money(1e8);
@@ -1356,7 +1358,7 @@ function condoTower(stars = 3) {
   build(G, G.World.placeRoom("parking", -1, 30, 4), "another car park");
   G.Ratings.stars = stars;
   const notices = [];
-  G.ctx.UI.announce = (text) => /^Break-in/.test(text) || notices.push(text);
+  G.ctx.UI.announce = (text) => /^Break-in|^In two weeks, fires/.test(text) || notices.push(text);
   const condos = G.World.rooms.filter((r) => r.type === "condo");
   const carParks = G.World.rooms.filter((r) => r.type === "parking");
   return { G, notices, condos, carParks };
@@ -1547,7 +1549,7 @@ test("who a car park is for, and the week's grace, are saved", () => {
   const spots = (g) => [...g.Parking.residentSpaces()].map(([c, s]) => `${c.id}:${s.carPark.id}:${s.space}`).join();
   check(spots(H) === spots(G) && H.Parking.residentSpaces().size === condos.length, "condos have different spaces once loaded");
   const heard = [];
-  H.ctx.UI.announce = (t) => /^Break-in/.test(t) || heard.push(t);
+  H.ctx.UI.announce = (t) => /^Break-in|^In two weeks, fires/.test(t) || heard.push(t);
   G.reseed(9);
   H.reseed(9);
   G.run(3 * 1440);
@@ -1586,6 +1588,596 @@ test("an older 3★ save gets the notice and the week's grace once it's played",
   for (const r of G.World.rooms.filter((r) => r.type === "parking").slice(0, 2)) G.Parking.setForResidents(r, true);
   G.run(30); // drivers parked overnight, if any, are gone
   check(G.Parking.shortage().short === 0, "two car parks of 20 aren't enough for 29 condos");
+});
+
+// --- Incidents: kitchen fires, and guards who respond (milestone 16) --------
+
+// A 3★ tower of five floors with a public elevator in the middle and
+// another at the right: two restaurants on 2F (the first touching a sewing studio,
+// the second with a planter on each side), a café on 3F, condos on 4F and,
+// unless `offices` is 0, a Security office on 5F. Everyone's moved in, and
+// incidents have begun, but none comes unless a test starts it. `notices`
+// holds what the game announces, break-ins aside.
+function fireTower({ offices = 1, begun = true, dice = false } = {}) {
+  const G = newGame();
+  G.money(1e8);
+  G.Ratings.stars = 3;
+  for (let f = 0; f <= 4; f++) build(G, G.World.buildFloorRun(f, 0, 99), `floor ${f}`);
+  build(G, G.World.placeRoom("lobby", 0, 0, 99), "a lobby");
+  build(G, G.World.placeTransit("elevator", 36, 0, 4), "an elevator");
+  build(G, G.World.placeTransit("elevator", 90, 0, 4), "another elevator");
+  build(G, G.World.placeRoom("restaurant", 1, 10), "a restaurant");
+  build(G, G.World.placeRoom("sewing", 1, 26), "a studio touching it");
+  build(G, G.World.placeRoom("planter", 1, 40), "a planter");
+  build(G, G.World.placeRoom("restaurant", 1, 42), "another restaurant");
+  build(G, G.World.placeRoom("planter", 1, 58), "a planter");
+  build(G, G.World.placeRoom("sewing", 1, 60), "a studio past the planter");
+  build(G, G.World.placeRoom("cafe", 2, 20), "a café");
+  build(G, G.World.placeRoom("condo", 3, 20), "a condo");
+  build(G, G.World.placeRoom("condo", 3, 40), "another condo");
+  if (offices) build(G, G.World.placeRoom("security", 4, 10), "a Security office");
+  const notices = [];
+  G.ctx.UI.announce = (text) => /^Break-in/.test(text) || notices.push(text);
+  G.Security.isValuable = () => false; // no break-ins
+  G.Parking.residentsFrom = 1e8; // parking has its own tests
+  if (begun) G.Incidents.startsAt = TUESDAY * 1440 + 9 * 60;
+  if (!dice) G.Incidents.roll = () => null;
+  const [kitchen, apart] = G.World.rooms.filter((r) => r.type === "restaurant");
+  const [touching, beyond] = G.World.rooms.filter((r) => r.type === "sewing");
+  return { G, notices, kitchen, apart, touching, beyond, cafe: room(G, "cafe"), office: room(G, "security") };
+}
+const guardsOf = (G, office) => G.People.list.filter((p) => p.role === "guard" && p.room === office);
+const TUESDAY = 1; // the day incidents have begun by, and most fires here start
+
+test("incidents begin two weeks after 3★, at 9am, after a notice that says what changes", () => {
+  const { G, notices, office } = fireTower({ begun: false });
+  G.Ratings.stars = 2;
+  G.Parking.residentsFrom = null;
+  G.runTo(2, 12);
+  check(G.Incidents.startsAt === null && !notices.length, "a 2★ tower heard about incidents");
+  check(guardsOf(G, office).length === 2 && G.Security.wagesPerDay() === 800, `a 2★ office has ${guardsOf(G, office).length} guards at ${G.Security.wagesPerDay()} a day`);
+  check(!("incidents" in JSON.parse(G.SaveGame.exportText())), "a 2★ save mentions incidents");
+  G.Ratings.stars = 3;
+  G.run(3 * 60);
+  check(notices.length === 1 && /parking space/.test(notices[0]), `just after 3★, it announced ${JSON.stringify(notices)}`);
+  G.run(2 * 60);
+  check(notices.length === 2 && /^In two weeks, fires can start.*within 30 minutes.*by day as well as by night, and costs \$1,600 a day instead of \$800/.test(notices[1]), `the notice reads "${notices[1]}"`);
+  check(!/30 minutes or more/.test(notices[1]), "the notice names floors in a tower guards can cross in minutes");
+  check(G.Incidents.startsAt === 16 * 1440 + 9 * 60, `incidents begin at ${G.Incidents.startsAt / 1440}, not 9am two weeks on`);
+
+  // An office built during the two weeks starts like the rest: two night
+  // guards, at $800.
+  build(G, G.World.placeRoom("security", 4, 20), "a second office");
+  G.runTo(16, 8.9);
+  const both = G.World.rooms.filter((r) => r.type === "security");
+  check(both.every((o) => o.status === "occupied" && guardsOf(G, o).length === 2 && guardsOf(G, o).every((g) => g.arriveAt > g.leaveAt)), "an office had more than its two night guards during the two weeks");
+  check(!G.Incidents.begun() && !notices.slice(2).some((n) => /fire/i.test(n)), "incidents began, or were announced, early");
+  G.runTo(16, 10);
+  check(G.Incidents.begun() && /^Security guards now work around the clock.*\$1,600 a day/.test(notices.at(-1)), `when they began, it announced "${notices.at(-1)}"`);
+  check(both.every((o) => guardsOf(G, o).length === 4 && G.Security.onDuty(o)), "an office isn't staffed by day an hour after incidents begin");
+  check(both.every((o) => guardsOf(G, o).every((g) => (g.slot < 2) === (g.state === "offsite"))), "the night guards were called in on the morning incidents began");
+  // One built afterwards has all four from the start.
+  build(G, G.World.placeRoom("security", 4, 50), "a third office");
+  G.runTo(17, 12);
+  const third = G.World.rooms.filter((r) => r.type === "security")[2];
+  check(guardsOf(G, third).length === 4 && G.Security.onDuty(third), `a new office has ${guardsOf(G, third).length} guards`);
+});
+
+test("guards work around the clock, two by day and two by night, for $1,600 a day", () => {
+  const { G, office } = fireTower();
+  const wages = [];
+  const popup = G.Economy.popupOverRoom;
+  G.Economy.popupOverRoom = (r, text, color) => {
+    if (r === office && /^Wages/.test(text)) wages.push(text);
+    return popup(r, text, color);
+  };
+  G.runTo(TUESDAY + 1, 1);
+  check(wages.join() === "Wages -$800,Wages -$1,600", `the office's wages were ${wages}: expected $800 on Monday, before incidents began, and $1,600 on Tuesday`);
+  let gaps = 0;
+  for (let quarter = 0; quarter < 3 * 96; quarter++) {
+    G.run(15);
+    if (!G.Security.onDuty(office)) gaps++;
+  }
+  check(gaps === 0, `nobody was in the office at ${gaps} of 288 looks over three days`);
+  G.runTo(5, 12);
+  const inside = () => guardsOf(G, office).filter((g) => g.state === "inRoom").map((g) => g.slot).sort().join();
+  check(inside() === "2,3", `at noon the guards in are ${inside()}, expected the two day guards`);
+  G.runTo(6, 2);
+  check(inside() === "0,1", `at 2am the guards in are ${inside()}, expected the two night guards`);
+});
+
+test("about one incident a week for 480 people, two at most, one a day at most", () => {
+  const { G } = fireTower({ dice: true });
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const { perWeek } = G.Incidents;
+  check(near(perWeek(480), 1) && near(perWeek(240), 0.5) && near(perWeek(960), 2) && near(perWeek(1000), 2) && near(perWeek(5000), 2), "the rate isn't 1 a week at 480 people, less below, and 2 at 1,000 or more");
+
+  // 400 weeks of dice at 480 people. A day has one incident or none.
+  G.runTo(1, 0.1);
+  G.People.population = () => 480;
+  let rolled = 0;
+  for (let day = 0; day < 2800; day++) {
+    G.Clock.totalMinutes += 1440;
+    G.Incidents.newDay();
+    if (G.Incidents.due) rolled++;
+  }
+  check(rolled > 340 && rolled < 460, `400 weeks at 480 people had ${rolled} incidents, expected about 400`);
+  // One due while another's happening waits for it to end.
+  const F = fireTower();
+  F.G.runTo(TUESDAY, 19);
+  F.G.Incidents.start("kitchenFire", F.kitchen);
+  F.G.Incidents.due = { kind: "kitchenFire", at: F.G.Clock.totalMinutes };
+  F.G.run(2);
+  check(F.G.Incidents.current.room === F.kitchen && F.G.Incidents.due, "a second fire started during the first");
+});
+
+test("a guard in time: $10,000, closed for the day, and the message says so", () => {
+  const { G, notices, kitchen, touching, office } = fireTower();
+  G.runTo(TUESDAY, 19.5); // 7:30pm: dinner
+  check(G.Restaurants.isServingDinner(kitchen), "the restaurant isn't serving on Tuesday evening");
+  const diners = () => G.People.list.filter((p) => p.role === "shopper" && p.room === kitchen);
+  check(diners().length > 0, "nobody's dining, so there's nobody to send home");
+  const before = notices.length;
+  const till = kitchen.till;
+  const reputation = G.Shops.reputation(kitchen);
+  G.Incidents.start("kitchenFire", kitchen);
+  const started = G.Clock.totalMinutes;
+  check(/^Fire in the kitchen of the Restaurant on 2F! A guard from 5F is on the way, about \d+ minutes? away\.$/.test(notices[before]), `the fire was announced as "${notices[before]}"`);
+  check(!G.Shops.isOpen(kitchen) && G.KitchenFires.isBurning(kitchen), "a burning kitchen is still open");
+  const guard = G.Incidents.current.guard;
+  check(guard && guard.room === office && guard.target === "incident", "no guard set off");
+  check(guardsOf(G, office).filter((g) => g !== guard && g.state === "inRoom").length > 0 && G.Security.onDuty(office), "nobody stayed in the office");
+  const helping = G.Incidents.peopleIn(kitchen);
+  check(helping.filter((p) => p.role === "shopkeeper").length === 1 && helping.length <= 3, `${helping.length} people stayed to fight the fire: expected the keeper and up to two more`);
+
+  let steps = 0;
+  const money = G.World.money;
+  while (G.Incidents.current && steps++ < 400) G.run(0.25);
+  const took = Math.round(G.Clock.totalMinutes - started);
+  check(took < 30 && guard.state === "atIncident" && guard.floor === kitchen.floor, `the guard took ${took} minutes and is ${guard.state} on floor ${guard.floor}`);
+  check(G.World.money === money - 10000, `the fire cost ${money - G.World.money}`);
+  check(notices.at(-1) === `Kitchen fire at the Restaurant on 2F: a guard put it out in ${took} minutes. $10,000 of repairs, open again tomorrow.`, `it ended with "${notices.at(-1)}"`);
+  check(!G.People.list.some((p) => G.Stress.isHurt(p)) && !touching.closed, "someone was hurt, or it spread, with a guard in time");
+  check(kitchen.till === till && G.Shops.reputation(kitchen) === reputation, "diners sent home paid, or blamed the restaurant");
+  check(G.Incidents.describeClosed(kitchen) === "closed after a fire, opens again tomorrow", `the kitchen says "${G.Incidents.describeClosed(kitchen)}"`);
+
+  // The guard goes back to work, everyone's gone, and it stays shut.
+  G.run(60);
+  check(guard.state === "inRoom", `an hour on, the guard is ${guard.state}`);
+  check(G.Incidents.peopleIn(kitchen).length === 0 && !diners().length, "people are still in a closed restaurant");
+  G.runTo(TUESDAY + 1, 19);
+  check(G.Shops.isOpen(kitchen) && !kitchen.closed, "the restaurant isn't open again the next evening");
+});
+
+test("too slow: $50,000 in all, closed 3 days, smoke next door, and people hurt", () => {
+  const { G, notices, kitchen, touching, beyond, office } = fireTower({ offices: 0 });
+  check(office === undefined, "there's an office");
+  // The makers next door are working late.
+  G.runTo(TUESDAY, 19.5);
+  const maker = G.People.list.find((p) => p.room === touching);
+  for (const p of G.People.list.filter((p) => p.room === touching)) Object.assign(p, { state: "inRoom", route: null, idleUntil: 1e9, floor: 1 });
+  G.Incidents.start("kitchenFire", kitchen);
+  check(/^Fire in the kitchen of the Restaurant on 2F! No guard can go: the tower has no Security office\. Build one/.test(notices.at(-1)), `with no office it said "${notices.at(-1)}"`);
+  const inKitchen = G.Incidents.peopleIn(kitchen);
+  const keeper = inKitchen.find((p) => p.role === "shopkeeper");
+  const visitors = inKitchen.filter((p) => p.role === "shopper");
+  const money = G.World.money;
+  const stress = maker.stress;
+  G.run(29);
+  check(!G.People.list.some((p) => G.Stress.isHurt(p)) && G.World.money === money, "it got out of hand before 30 minutes were up");
+  G.run(2);
+  check(G.Incidents.current.spreadTo === touching && G.KitchenFires.isBurning(touching), "the fire didn't spread to the studio touching the kitchen");
+  check(G.Stress.isHurt(keeper) && G.Stress.isHurt(maker) && Math.abs(maker.stress - stress - 25) < 0.5, "the keeper and the maker next door weren't hurt, at 25 stress");
+  check(visitors.every((v) => !G.Stress.isHurt(v) && v.movingOut), "hurt visitors didn't just go home");
+  check(G.Incidents.isClosed(touching) && touching.closed.until === (TUESDAY + 1) * 1440, "the studio next door isn't closed for the day");
+  check(!beyond.closed, "a room that isn't touching was affected");
+  const hurt = inKitchen.length + 2;
+  check(G.Incidents.current.hurt === hurt, `${G.Incidents.current.hurt} hurt, expected ${hurt}`);
+  G.run(30);
+  check(!G.Incidents.current, "a fire nobody came to is still burning after an hour");
+  check(G.World.money === money - 50000, `the whole bill was ${money - G.World.money}, expected $50,000`);
+  check(new RegExp(`no guard could get there: the tower has no Security office.*After 30 minutes it spread to the Sewing Studio next door and ${hurt} people were hurt\\. \\$50,000 of repairs in all, open again on Friday\\.$`).test(notices.at(-1)), `it ended with "${notices.at(-1)}"`);
+  check(maker.stressCauses.at(-1).injuries === 25 && /injuries/.test(G.Stress.causeSummary(touching)), "injuries aren't named as a cause of stress");
+  for (const p of G.People.list.filter((p) => p.room === touching)) p.idleUntil = 0;
+
+  // Tuesday, Wednesday and Thursday shut; open on Friday. Next door was only
+  // shut on Tuesday.
+  G.runTo(TUESDAY + 1, 11);
+  check(!G.Incidents.isClosed(touching) && G.People.list.some((p) => p.room === touching && p.state === "inRoom"), "the studio's makers aren't back at work on Wednesday");
+  for (const day of [2, 3]) {
+    G.runTo(day, 20);
+    check(!G.Shops.isOpen(kitchen) && G.Shops.shoppersFor(kitchen) === 0, `the restaurant was open on day ${day}`);
+  }
+  G.runTo(4, 20);
+  check(G.Shops.isOpen(kitchen) && G.Shops.shoppersFor(kitchen) > 0, "the restaurant didn't open again on Friday");
+});
+
+test("hurt people can't rest off being hurt for 3 days, but do rest off the rest", () => {
+  const { G } = fireTower();
+  G.runTo(5, 20);
+  const [resident, other] = G.People.list.filter((p) => p.role === "resident");
+  for (const p of [resident, other]) Object.assign(p, { stress: 4, weekendOuting: false, dinnerDay: 5, dinnerRoom: null, snackDay: 5 });
+  G.Incidents.current = { hurt: 0 };
+  G.Incidents.hurt(resident);
+  G.Incidents.current = null;
+  check(resident.stress === 29, `being hurt took stress from 4 to ${resident.stress}`);
+  G.run(24 * 60);
+  check(resident.stress >= G.HURT_STRESS && resident.stress < 29 && other.stress === 0, `after a day at home, stress is ${resident.stress} for the one hurt and ${other.stress} for the other`);
+  G.run(47 * 60);
+  check(resident.stress >= G.HURT_STRESS && resident.hurtUntil !== undefined, "they recovered before 3 days were up");
+  G.run(12 * 60);
+  check(resident.hurtUntil === undefined && resident.stress < G.HURT_STRESS, `after 3 days, stress is still ${resident.stress}`);
+});
+
+test("fire spreads only to a room touching the kitchen, and closes only workplaces", () => {
+  const { G, kitchen, apart, touching, cafe } = fireTower();
+  const next = (r) => G.KitchenFires.roomsNextDoor(r).map((n) => n.id).join();
+  check(next(kitchen) === String(touching.id), "the first restaurant's fire doesn't reach just the studio touching it");
+  check(next(apart) === "", "a planter on each side didn't stop a fire spreading");
+  check(next(cafe) === "", "a fire spread to the rooms above or below");
+  build(G, G.World.placeRoom("condo", 2, 4), "a condo touching the café");
+  const condo = G.World.rooms.at(-1);
+  G.runTo(TUESDAY + 1, 12);
+  G.Security.canRespond = () => false;
+  G.Incidents.start("kitchenFire", cafe);
+  G.run(61);
+  check(condo.type === "condo" && condo.status === "occupied" && !condo.closed, "smoke closed a condo");
+  check(!G.Incidents.current && cafe.closed.until === (TUESDAY + 4) * 1440, "the café isn't closed for 3 days");
+  check(G.People.list.filter((p) => G.Stress.isHurt(p) && p.room === condo).length <= 2, "more than two people next door were hurt");
+});
+
+test("fires start only in a kitchen that's serving", () => {
+  const { G, kitchen, apart, cafe } = fireTower();
+  G.runTo(TUESDAY, 9);
+  G.Incidents.due = { kind: "kitchenFire", at: G.Clock.totalMinutes };
+  G.runTo(TUESDAY, 11.4);
+  check(!G.Incidents.current && G.Incidents.due, "a fire started before anyone was serving");
+  G.runTo(TUESDAY, 11.6);
+  check(G.Incidents.current && G.Incidents.current.room === cafe, "a fire that was due didn't start at the café once lunch began");
+  G.runTo(TUESDAY, 16);
+
+  // Not at a café at the weekend, nor in a closed or empty kitchen; and one
+  // that couldn't happen is forgotten by midnight.
+  G.runTo(5, 12.5);
+  check(G.Shops.isOpen(cafe) && !G.KitchenFires.places().length, "a café could catch fire at the weekend");
+  G.Incidents.closeRoom(kitchen, 3, "fire");
+  G.runTo(5, 19);
+  check(G.KitchenFires.places().join() === [apart].join() && G.KitchenFires.places().length === 1, "a closed restaurant could catch fire");
+  G.Economy.moveOut(apart);
+  G.Incidents.due = { kind: "kitchenFire", at: G.Clock.totalMinutes };
+  G.run(60);
+  check(!G.Incidents.current, "a fire started with no kitchen serving");
+  G.runTo(6, 1);
+  check(!G.Incidents.due, "yesterday's fire is still waiting to happen");
+  // The time picked is always while something's serving.
+  for (let i = 0; i < 200; i++) {
+    const hour = (G.KitchenFires.timeToday() - 6 * 1440) / 60;
+    check(hour === -144 || (hour >= 11.5 && hour < 23), `a fire was timed for ${hour}h`);
+  }
+});
+
+test("a guard whose way is cut off, or whose shift ends, or who leaves", () => {
+  // The elevator the guard is riding is demolished: they take the other.
+  const A = fireTower();
+  A.G.runTo(TUESDAY, 19);
+  A.G.Incidents.start("kitchenFire", A.kitchen);
+  const first = A.G.Incidents.current.guard;
+  const lift = A.G.World.transit.find((t) => t.id === first.route.legs.find((l) => l.type === "elevator").transitId);
+  const other = A.G.World.transit.find((t) => t !== lift);
+  let steps = 0;
+  while (first.state !== "riding" && steps++ < 200) A.G.run(0.25);
+  A.G.World.demolishAt(lift.floorBottom, lift.tileStart);
+  check(A.G.Incidents.current.guard === first && first.route.legs.some((l) => l.transitId === other.id), "a guard whose elevator was demolished didn't take the other one");
+  A.G.run(62);
+  check(/a guard took \d+ minutes to get there/.test(A.notices.at(-1)), `sent the long way round, it ended with "${A.notices.at(-1)}"`);
+
+  // Both go: nobody can get there, and the message says why.
+  const B = fireTower();
+  B.G.runTo(TUESDAY, 19);
+  B.G.Incidents.start("kitchenFire", B.kitchen);
+  B.G.run(1);
+  for (const t of [...B.G.World.transit]) B.G.World.demolishAt(t.floorBottom, t.tileStart);
+  check(B.G.Incidents.current.guard === null, "a guard with no way there is still on the way");
+  B.G.run(62);
+  check(/no guard could get there: the guards at work have no way to get to it\. Connect it/.test(B.notices.at(-1)), `cut off, it ended with "${B.notices.at(-1)}"`);
+  check(B.G.People.list.every((p) => p.target !== "incident" || !p.route), "someone is still on their way to a fire that's over");
+
+  // Their shift ends on the way: they finish the job, then go home.
+  const C = fireTower();
+  C.G.runTo(TUESDAY, 19);
+  const day = guardsOf(C.G, C.office).filter((g) => g.slot >= 2);
+  const night = guardsOf(C.G, C.office).filter((g) => g.slot < 2);
+  for (const g of night) g.arriveAt = 23 * 60;
+  C.G.Incidents.start("kitchenFire", C.kitchen);
+  const going = C.G.Incidents.current.guard;
+  check(day.includes(going), "a day guard didn't go");
+  for (const g of day) g.leaveAt = 19 * 60 + 1;
+  C.G.run(40);
+  check(/a guard put it out/.test(C.notices.at(-1)), `a guard whose shift ended on the way: "${C.notices.at(-1)}"`);
+  C.G.run(60);
+  check(going.state === "offsite", `an hour after their shift, the guard is ${going.state}`);
+
+  // Their office is demolished, or empties, on the way: another office's
+  // guard goes instead.
+  for (const how of ["demolished", "emptied"]) {
+    const D = fireTower();
+    build(D.G, D.G.World.placeRoom("security", 4, 70), "a second office");
+    D.G.runTo(TUESDAY, 18.5);
+    D.G.Incidents.start("kitchenFire", D.kitchen);
+    const gone = D.G.Incidents.current.guard;
+    D.G.run(1);
+    if (how === "demolished") D.G.World.demolishAt(gone.room.floor, gone.room.tileStart);
+    else D.G.Economy.moveOut(gone.room);
+    D.G.run(0.5);
+    const now = D.G.Incidents.current.guard;
+    check(now && now !== gone && now.room !== gone.room, `with the first guard's office ${how}, nobody else was sent`);
+    D.G.run(45);
+    check(/a guard put it out/.test(D.notices.at(-1)), `with an office ${how}: "${D.notices.at(-1)}"`);
+  }
+});
+
+test("the kitchen demolished, or its keeper gone, while it's burning", () => {
+  const A = fireTower();
+  A.G.runTo(TUESDAY, 19.5);
+  A.G.Incidents.start("kitchenFire", A.kitchen);
+  const guard = A.G.Incidents.current.guard;
+  A.G.run(2);
+  let money = A.G.World.money;
+  A.G.World.demolishAt(A.kitchen.floor, A.kitchen.tileStart);
+  check(!A.G.Incidents.current && A.G.World.money === money + 15000 - 10000, `demolishing a burning restaurant moved money by ${A.G.World.money - money}: expected half its $30,000 back, less $10,000`);
+  check(/^The Restaurant on 2F was demolished while it was on fire/.test(A.notices.at(-1)), `it said "${A.notices.at(-1)}"`);
+  check(guard.target !== "incident", "the guard is still going to a restaurant that isn't there");
+  A.G.run(40);
+  check(guard.state === "inRoom", `the guard is ${guard.state}, not back in the office`);
+  check(A.G.People.list.every((p) => A.G.World.rooms.includes(p.room)), "someone from the demolished restaurant is still about");
+
+  // Once it's out of hand, the whole bill is due; and the room next door
+  // can go too.
+  const B = fireTower({ offices: 0 });
+  B.G.runTo(TUESDAY, 19.5);
+  B.G.Incidents.start("kitchenFire", B.kitchen);
+  B.G.run(31);
+  B.G.World.demolishAt(B.touching.floor, B.touching.tileStart);
+  check(B.G.Incidents.current && B.G.Incidents.current.spreadTo === null, "a demolished room is still full of smoke");
+  money = B.G.World.money;
+  B.G.World.demolishAt(B.kitchen.floor, B.kitchen.tileStart);
+  check(B.G.World.money === money + 15000 - 50000, "demolishing a kitchen after its fire got out of hand dodged the bill");
+
+  // The keeper leaves: the guard still comes, and the next keeper waits
+  // until it opens again.
+  const C = fireTower();
+  C.G.runTo(TUESDAY, 19.5);
+  C.G.Incidents.start("kitchenFire", C.kitchen);
+  C.G.run(1);
+  C.G.Economy.moveOut(C.kitchen);
+  C.G.run(40);
+  check(/a guard put it out/.test(C.notices.at(-1)) && C.kitchen.status === "vacant", `with the keeper gone: "${C.notices.at(-1)}", ${C.kitchen.status}`);
+  C.G.runTo(TUESDAY, 23.9);
+  check(C.kitchen.status === "vacant", "a new keeper moved into a closed kitchen");
+  C.G.runTo(TUESDAY + 1, 20);
+  check(C.kitchen.status === "occupied", "no new keeper came once it could open");
+});
+
+test("closed days don't count towards the quiet-shop review, and debt has its usual grace", () => {
+  const { G, kitchen, apart } = fireTower();
+  G.runTo(7, 1); // a new week
+  G.runTo(8, 19);
+  G.World.money = 5000;
+  G.Security.canRespond = () => false;
+  G.Incidents.start("kitchenFire", kitchen);
+  G.run(62);
+  check(G.World.money < 0 && G.Economy.debtSince !== null && !G.Economy.bankrupt, `a $50,000 fire with $5,000 in the bank left ${G.World.money}`);
+  check(G.Economy.minutesUntilBankrupt() > 6.9 * 1440, "a fire that puts the tower in debt doesn't leave a week");
+  G.World.money = 1e8;
+  G.runTo(12, 1); // closed Tuesday to Thursday; Friday's a full day
+  check(apart.weekDays === 5 && kitchen.weekDays === 2, `by Friday night the open restaurant has ${apart.weekDays} full days and the closed one ${kitchen.weekDays}: expected 5, and Monday and Friday`);
+  // Judged on the days it was open only: busy ones keep it.
+  G.runTo(13, 23.9);
+  check(kitchen.weekDays === 3, `${kitchen.weekDays} days count, not 3`);
+  G.runTo(14, 1);
+  check(kitchen.status === "occupied", "a restaurant closed for repairs was closed as too quiet");
+});
+
+test("people on their way when a kitchen closes turn back, and lose nothing", () => {
+  const { G, cafe, kitchen } = fireTower();
+  G.runTo(TUESDAY, 12.5);
+  // Everyone in the tower who makes or lives in it, on the way or sat down.
+  const [eating, coming] = G.People.list.filter((p) => p.role === "maker").slice(0, 2);
+  for (const p of [eating, coming]) {
+    Object.assign(p, { lunchAt: 12 * 60, lunchMinutes: 45, lunchDay: TUESDAY, lunchCafe: cafe, lunchDoneAt: null, seatX: 24, route: null, idleUntil: 0 });
+  }
+  Object.assign(eating, { state: "eating", floor: 2, x: 24 });
+  Object.assign(coming, { state: "inRoom", floor: 1 });
+  G.run(1);
+  check(coming.route && coming.target === "cafe", "the second maker isn't on the way to lunch");
+  const walkIns = G.People.list.filter((p) => p.role === "shopper" && p.room === cafe && p.route && p.target === "room");
+  G.Incidents.start("kitchenFire", cafe);
+  check(coming.target === "offsite" && coming.lunchCafe === null, "a maker on the way to a burning café kept going");
+  const stayed = G.Incidents.peopleIn(cafe);
+  check(stayed.length <= 3 && (stayed.includes(eating) || eating.target === "offsite"), "a maker eating there neither helped nor left");
+  check(walkIns.every((p) => p.movingOut), "visitors on their way in didn't turn back");
+  G.run(45);
+  check(!G.Incidents.current && G.Incidents.peopleIn(cafe).length === 0, "someone's still in the café");
+  G.run(60);
+  check(eating.state !== "eating" && coming.state !== "eating", "a maker is still at lunch");
+  check(!G.People.list.some((p) => p.role === "shopper" && p.room === cafe), "a visitor never got out");
+  check(G.Incidents.current === null && !kitchen.closed, "another kitchen was closed");
+});
+
+test("the guard who can get there soonest goes, queueing like anyone else", () => {
+  const { G, apart } = fireTower();
+  build(G, G.World.placeRoom("security", 1, 74), "an office on the same floor");
+  G.runTo(TUESDAY, 18.5);
+  const near = G.World.rooms.find((r) => r.type === "security" && r.floor === 1);
+  G.Incidents.start("kitchenFire", apart);
+  const guard = G.Incidents.current.guard;
+  check(guard.room === near, "a guard from three floors up was sent, not the one along the floor");
+  check(guard.route.legs.every((l) => l.type === "walk"), "they didn't simply walk");
+  G.run(60);
+
+  // By the clock, not by how it feels: four flights (8 minutes) beat a car
+  // with a queue; and a guard in a queue gets no place ahead of others.
+  const H = fireTower();
+  H.G.runTo(TUESDAY, 18.5);
+  for (const car of H.G.Elevators.cars.values()) {
+    for (let i = 0; i < 12; i++) car.waiting.push({ person: { id: -1, role: "nobody" }, floor: 4, dest: 0, direction: -1, since: 0 });
+  }
+  const guardsAhead = [];
+  const call = H.G.Elevators.call.bind(H.G.Elevators);
+  H.G.Elevators.call = (person, leg) => {
+    const ahead = H.G.Elevators.cars.get(leg.transitId).waiting.length;
+    call(person, leg);
+    if (person.target === "incident") guardsAhead.push([ahead, H.G.Elevators.cars.get(leg.transitId).waiting.findIndex((w) => w.person === person)]);
+  };
+  H.G.Incidents.start("kitchenFire", H.kitchen);
+  const queued = H.G.Incidents.current.guard;
+  for (let i = 0; i < 40 && queued.state === "walking"; i++) H.G.People.update(0.25);
+  check(guardsAhead.length === 1 && guardsAhead[0][0] >= 12 && guardsAhead[0][1] === guardsAhead[0][0], `the guard joined a queue of ${guardsAhead[0]?.[0]} at place ${guardsAhead[0]?.[1]}, not at the back`);
+  for (const car of H.G.Elevators.cars.values()) car.waiting = [];
+});
+
+// Ten floors up to a Security office, with a public elevator at the left,
+// a staff lift by the office unless `staffLift` is false, stairs from 9F to
+// 10F, and a restaurant on 1F near the elevator, with another out at tile
+// `farAt` if it's given.
+function tallTower({ staffLift = true, farAt = null } = {}) {
+  const G = newGame();
+  G.money(1e8);
+  G.Ratings.stars = 3;
+  for (let f = 0; f <= 10; f++) G.World.buildFloorRun(f, 0, f <= 1 ? 179 : 79);
+  build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
+  build(G, G.World.placeTransit("elevator", 10, 0, 10), "an elevator");
+  if (staffLift) build(G, G.World.placeTransit("staffLift", 32, 0, 10), "a staff lift");
+  build(G, G.World.placeTransit("stairs", 60, 8, 9), "stairs");
+  build(G, G.World.placeRoom("security", 10, 14), "a Security office");
+  build(G, G.World.placeRoom("restaurant", 0, 34), "a restaurant");
+  if (farAt !== null) build(G, G.World.placeRoom("restaurant", 0, farAt), "a restaurant a long way off");
+  const notices = [];
+  G.ctx.UI.announce = (text) => /^Break-in/.test(text) || notices.push(text);
+  G.Incidents.roll = () => null;
+  G.Parking.residentsFrom = 1e8;
+  return { G, notices };
+}
+
+test("guards take a staff lift or the stairs when that's quicker", () => {
+  const { G } = tallTower();
+  G.Incidents.startsAt = TUESDAY * 1440 + 9 * 60;
+  G.runTo(TUESDAY, 19);
+  const kitchen = room(G, "restaurant");
+  G.Incidents.start("kitchenFire", kitchen);
+  const legs = G.Incidents.current.guard.route.legs;
+  const lift = G.World.transit.find((t) => t.kind === "staffLift");
+  check(legs.some((l) => l.transitId === lift.id), "the guard didn't take the staff lift beside the office");
+  // One flight down: the stairs, at 2 minutes.
+  const hurried = G.Routing.plan([{ floor: 9, x: 63.5 }], [{ floor: 8, x: 60.5 }], { staff: true, pace: G.PACES.hurry });
+  check(hurried.legs.length === 1 && hurried.legs[0].type === "stairs" && nearly(G.Routing.costMinutes(hurried.cost), 2), `a flight down takes ${G.Routing.costMinutes(hurried.cost)} minutes, expected 2`);
+});
+
+test("a save made mid-fire, or during the two weeks, carries on the same", () => {
+  const same = (G, minutes, what) => {
+    const text = G.SaveGame.exportText();
+    const H = newGame();
+    check(H.SaveGame.load(text), `a save made ${what} didn't load`);
+    check(unsaved(H.SaveGame.exportText()) === unsaved(text), `a save made ${what} saves differently once loaded`);
+    G.reseed(9);
+    H.reseed(9);
+    H.Security.isValuable = G.Security.isValuable;
+    H.Incidents.roll = G.Incidents.roll;
+    G.run(minutes);
+    H.run(minutes);
+    check(unsaved(H.SaveGame.exportText()) === unsaved(G.SaveGame.exportText()), `a game reloaded from a save made ${what} drifted from the original`);
+    return { text, H };
+  };
+  const { G, kitchen } = fireTower();
+  G.runTo(TUESDAY, 19.5);
+  G.Incidents.start("kitchenFire", kitchen);
+  G.run(3);
+  check(G.Incidents.current && G.Incidents.current.guard.route, "the guard isn't on the way");
+  const { text } = same(G, 26 * 60, "with a guard on the way to a fire");
+  const { G: B, kitchen: burnt } = fireTower({ offices: 0 });
+  B.runTo(TUESDAY, 19.5);
+  B.Incidents.start("kitchenFire", burnt);
+  B.run(35);
+  same(B, 4 * 1440, "with a fire out of hand");
+  const { G: C } = fireTower({ begun: false });
+  C.Parking.residentsFrom = null;
+  C.runTo(1, 12);
+  check(C.Incidents.startsAt !== null && !C.Incidents.begun(), "the two weeks haven't started");
+  const { H } = same(C, 15 * 1440, "during the two weeks");
+  check(H.Incidents.begun(), "the two weeks started over");
+
+  const damaged = {
+    "a fire in a room that isn't there": (d) => (d.incidents.current.roomId = 9999),
+    "a fire of an unknown kind": (d) => (d.incidents.current.kind = "toString"),
+    "a maker sent to a fire": (d) => (d.incidents.current.guardId = d.people.list.find((p) => p.role === "maker").id),
+    "incidents beginning at a word": (d) => (d.incidents.startsAt = "soon"),
+    "a roll for a day to come": (d) => (d.incidents.rolledDay = 99),
+    "a room closed for no reason": (d) => (d.world.rooms.find((r) => r.closed).closed.why = "cats"),
+    "a room closed until a word": (d) => (d.world.rooms.find((r) => r.closed).closed.until = "Friday"),
+    "someone hurt until a word": (d) => (d.people.list[0].hurtUntil = "better"),
+    "a resident at the scene": (d) => (d.people.list.find((p) => p.role === "resident" && p.state === "inRoom").state = "atIncident"),
+    "nothing where incidents should be": (d) => (d.incidents = null),
+  };
+  for (const [what, damage] of Object.entries(damaged)) {
+    const d = JSON.parse(text);
+    damage(d);
+    check(!newGame().SaveGame.parse(JSON.stringify(d), true), `a save with ${what} loaded`);
+  }
+});
+
+test("the notices and a kitchen's tooltip name floors guards can't reach in 30 minutes", () => {
+  // A restaurant 140 tiles from the only elevator, 10 floors down from the
+  // office: with a usual wait of 9 minutes and 5 of riding, the walk is too long.
+  const { G, notices } = tallTower({ staffLift: false, farAt: 150 });
+  G.runTo(2, 12);
+  G.Incidents.giveNotice();
+  check(/Guards would take 30 minutes or more to reach the kitchens on 1F: a Security office or a staff lift nearer would help\.$/.test(notices.at(-1)), `the notice reads "${notices.at(-1)}"`);
+  const [near, far] = G.World.rooms.filter((r) => r.type === "restaurant").sort((a, b) => a.tileStart - b.tileStart);
+  check(G.Incidents.reachWarning(near) === null && /^guards about \d+ minutes away$/.test(G.Incidents.describeReach(near)), `the near one says "${G.Incidents.describeReach(near)}", "${G.Incidents.reachWarning(near)}"`);
+  check(/^Guards would usually take about \d\d minutes to get here.*Fires can start in 14 days\./.test(G.Incidents.reachWarning(far)), `the far one warns "${G.Incidents.reachWarning(far)}"`);
+  // It's worked out once, not every frame, and again when the building changes.
+  let plans = 0;
+  const plan = G.Routing.plan.bind(G.Routing);
+  G.Routing.plan = (...args) => (plans++, plan(...args));
+  for (let i = 0; i < 50; i++) G.Incidents.reachWarning(far);
+  check(plans === 0, `50 looks at a tooltip planned ${plans} routes`);
+  build(G, G.World.placeRoom("security", 1, 150), "an office by the far restaurant");
+  G.World.rooms.at(-1).status = "occupied";
+  build(G, G.World.placeTransit("stairs", 170, 0, 1), "stairs down from it");
+  check(G.Incidents.reachWarning(far) === null && plans >= 1, "an office nearer didn't clear the warning");
+  for (const r of G.World.rooms.filter((r) => r.type === "security")) G.World.demolishAt(r.floor, r.tileStart);
+  check(/^No guard could get here/.test(G.Incidents.reachWarning(near)), "with no office, a kitchen doesn't warn");
+});
+
+// The day-85 and day-61 towers, from before incidents: loading changes
+// nothing, and once played they get the notice, then day guards at the
+// higher cost two weeks later, and their fires.
+test("an older 3★ save gets the notice, two weeks, then day guards", () => {
+  const G = newGame(3);
+  const notices = [];
+  G.ctx.UI.announce = (t) => notices.push(t);
+  const text = fs.readFileSync(path.join(ROOT, "tests", "saves", "day-85.json"), "utf8");
+  check(G.SaveGame.load(text), "the day-85 save didn't load");
+  check(unsaved(G.SaveGame.exportText()) === unsaved(text), "loading an old save changed it");
+  const guards = () => G.People.list.filter((p) => p.role === "guard").length;
+  check(guards() === 4 && G.Security.wagesPerDay() === 800, "loading an old save hired day guards");
+  G.run(5 * 60);
+  check(notices.filter((n) => /^In two weeks, fires/.test(n)).length === 1, `playing on announced ${JSON.stringify(notices)}`);
+  check(guards() === 4 && G.Security.wagesPerDay() === 800, "an old save paid for day guards during the two weeks");
+  // Skip to the last hours of the two weeks.
+  const wait = G.Incidents.startsAt - G.Clock.totalMinutes;
+  check(wait > 13 * 1440 && wait < 14.5 * 1440, `incidents begin in ${wait / 1440} days`);
+  G.Incidents.startsAt = G.Clock.day * 1440 + 11 * 60;
+  G.runTo(G.Clock.day, 12.5);
+  const offices = G.World.rooms.filter((r) => r.type === "security");
+  check(guards() === 8 && G.Security.wagesPerDay() === 1600, `after the two weeks there are ${guards()} guards at ${G.Security.wagesPerDay()} an office`);
+  check(offices.every((o) => G.Security.onDuty(o)), "the day guards aren't in");
+  // A fire at lunch.
+  const cafe = G.KitchenFires.places()[0];
+  const money = G.World.money;
+  G.Incidents.start("kitchenFire", cafe);
+  G.run(61);
+  check(!G.Incidents.current && [10000, 50000].includes(money - G.World.money), `the fire cost ${money - G.World.money}`);
 });
 
 // --- Saving -----------------------------------------------------------------

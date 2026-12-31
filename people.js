@@ -43,6 +43,11 @@
 //     cleaning, one of them goes and cleans it (housekeeping.js).
 //   - Security guards (milestone 12) work nights, 8pm to 6am, in their
 //     Security office, and commute in and out like makers (security.js).
+//     Once incidents begin in a 3★ tower (milestone 16), two more work days,
+//     so someone is there around the clock, and one of them goes to each
+//     incident (incidents.js).
+//   - The keeper of a storefront closed after an incident, and the makers of
+//     a studio, stay at home until it opens again.
 //   - Housekeepers and guards can ride staff lifts (milestone 14b), and
 //     take whichever way is quickest; nobody else can (`staff` in
 //     routing.js's plan).
@@ -51,8 +56,8 @@
 // they're standing still: "given the time right now, where should I be — in
 // my room, out of the building, (a maker at lunch) at a café or Snack
 // Bar, (a resident or guest at dinner) at a restaurant, (a resident or
-// guest at lunchtime) at a Snack Bar, or (a housekeeper) in the hotel room
-// they're cleaning?" If the answer differs
+// guest at lunchtime) at a Snack Bar, (a housekeeper) in the hotel room
+// they're cleaning, or (a guard) at an incident?" If the answer differs
 // from where they are, they set off. That one question handles everything:
 // a studio placed at 2pm, a maker who got stuck in a queue past quitting
 // time, a weekend.
@@ -65,6 +70,7 @@
 //                        (`lunchCafe`), a resident or guest at dinner
 //                        (`dinnerRoom`), or at a Snack Bar (`snackRoom`)
 //   cleaning           — a housekeeper cleaning a hotel room (`job`)
+//   atIncident         — a guard at the scene of an incident
 //   walking            — walking along a floor
 //   onStairs           — climbing or descending one flight
 //   waitingForElevator — queueing at a shaft (elevators.js takes over)
@@ -96,11 +102,12 @@ const People = {
   nextId: 1,
 
   // A room's tenants arrive: they start out of the building and head in
-  // one after another, from the lobby.
-  moveIn(room) {
+  // one after another, from the lobby. `slots` is which of its places they
+  // take: all of them, but for a Security office (security.js).
+  moveIn(room, slots = room.type === "security" ? Security.guardSlots() : [...Array(ROOM_TYPES[room.type].tenants).keys()]) {
     const type = ROOM_TYPES[room.type];
     let showUpAt = Clock.totalMinutes;
-    for (let slot = 0; slot < type.tenants; slot++) {
+    for (const slot of slots) {
       // Everyone gets their own times, so the morning rush is a stream of
       // people rather than a whole building teleporting at 8:00 sharp.
       const person = {
@@ -123,7 +130,7 @@ const People = {
         tripWaitMinutes: 0,
         tripStairsMinutes: 0,
         lastTripWaitMinutes: 0,
-        ...this.dailyTimes(room),
+        ...this.dailyTimes(room, slot),
       };
       this.list.push(person);
       showUpAt += randomBetween(MOVER_GAP_MINUTES);
@@ -131,7 +138,7 @@ const People = {
   },
 
   // Each tenant's own times of day, in minutes after midnight.
-  dailyTimes(room) {
+  dailyTimes(room, slot) {
     const type = ROOM_TYPES[room.type];
     const between = (fromHour, toHour) => randomBetween([fromHour * 60, toHour * 60]);
     if (type.role === "maker") return { arriveAt: between(8, 9.5), leaveAt: between(16.5, 18), ...this.lunchTimes() };
@@ -140,7 +147,7 @@ const People = {
       return { arriveAt: between(...arrive), leaveAt: between(...leave) };
     }
     if (type.role === "housekeeper" || type.role === "guard") {
-      const [arrive, leave] = type.shiftHours;
+      const [arrive, leave] = type.role === "guard" ? Security.shiftHours(slot) : type.shiftHours;
       const times = { arriveAt: between(...arrive), leaveAt: between(...leave) };
       return type.role === "housekeeper" ? { ...times, job: null, cleaningAt: null, jobDoneAt: 0, workX: 0, lookAt: 0 } : times;
     }
@@ -292,15 +299,19 @@ const People = {
   // visitors on their way in turn back now (or, mid-ride or mid-climb, at
   // the next floor; see finishTrip).
   moveOut(room) {
-    for (const person of this.list.filter((p) => p.room === room)) {
-      person.movingOut = true;
-      if (person.job) Housekeeping.dropJob(person); // a housekeeper leaving doesn't go and clean first
-      if (person.state === "offsite") this.remove(person);
-      else if (person.state === "inRoom" || person.state === "cleaning") person.idleUntil = Clock.totalMinutes + randomBetween(MOVER_GAP_MINUTES);
-      else if (person.role === "shopper" && person.target === "room" && (person.state === "walking" || person.state === "waitingForElevator")) {
-        person.target = "offsite";
-        this.reroute(person);
-      }
+    for (const person of this.list.filter((p) => p.room === room)) this.sendAway(person);
+  },
+
+  // One person leaves the building for good.
+  sendAway(person) {
+    person.movingOut = true;
+    if (person.job) Housekeeping.dropJob(person); // a housekeeper leaving doesn't go and clean first
+    if (Incidents.isResponder(person)) Incidents.releaseGuard(); // nor a guard to an incident
+    if (person.state === "offsite") this.remove(person);
+    else if (person.state === "inRoom" || person.state === "cleaning") person.idleUntil = Clock.totalMinutes + randomBetween(MOVER_GAP_MINUTES);
+    else if (person.role === "shopper" && person.target === "room" && (person.state === "walking" || person.state === "waitingForElevator")) {
+      person.target = "offsite";
+      this.reroute(person);
     }
   },
 
@@ -322,14 +333,16 @@ const People = {
   },
 
   // Where someone is when standing still: "room", "cafe", "restaurant",
-  // "snack", "cleaning" or "offsite". Makers eat lunch (at a café or Snack
+  // "snack", "cleaning", "incident" or "offsite". Makers eat lunch (at a café or Snack
   // Bar); everyone else who eats here, dinner, or a snack at lunchtime
   // (the trip that brought them says which). A housekeeper who has finished the room they're in
-  // (`cleaningAt`) and taken another job isn't where they want to be yet.
+  // (`cleaningAt`) and taken another job isn't where they want to be yet,
+  // nor is a guard still at the scene of an incident that's over.
   whereIs(person) {
     if (person.state === "inRoom") return "room";
     if (person.state === "eating") return person.role === "maker" ? "cafe" : person.target === "snack" ? "snack" : "restaurant";
     if (person.state === "cleaning") return person.job && person.cleaningAt === person.job ? "cleaning" : "cleaned";
+    if (person.state === "atIncident") return Incidents.isResponder(person) ? "incident" : "dealtWith";
     return "offsite";
   },
 
@@ -341,6 +354,7 @@ const People = {
     if (place === "restaurant") return person.dinnerRoom ? [{ floor: person.dinnerRoom.floor, x: person.seatX }] : [];
     if (place === "snack") return person.snackRoom ? [{ floor: person.snackRoom.floor, x: person.seatX }] : [];
     if (place === "cleaning") return person.job ? [{ floor: person.job.floor, x: person.workX }] : [];
+    if (place === "incident") return Incidents.isResponder(person) ? [Incidents.scene()] : [];
     if (person.parking) return [Parking.carPoint(person)]; // a driver comes and goes by car
     return Routing.lobbyPoints();
   },
@@ -366,6 +380,8 @@ const People = {
       return outing && t >= outing[0] && t < outing[1] ? "offsite" : "room";
     }
     const weekend = day % 7 >= 5;
+    // Closed after an incident: its keeper or makers go home until it opens.
+    if ((person.role === "maker" || person.role === "shopkeeper") && Incidents.isClosed(person.room, t)) return "offsite";
     if (person.role === "maker") {
       if (weekend || minute < person.arriveAt || minute >= person.leaveAt) return "offsite";
       if (minute >= person.lunchAt && minute < person.lunchAt + person.lunchMinutes) {
@@ -388,8 +404,9 @@ const People = {
       return person.job ? "cleaning" : "room";
     }
     if (person.role === "guard") {
-      // The night shift runs past midnight: on from the evening, off in the morning.
-      return minute >= person.arriveAt || minute < person.leaveAt ? "room" : "offsite";
+      // Someone sent to an incident goes, even past the end of their shift.
+      if (Incidents.isResponder(person)) return "incident";
+      return Security.onShift(person, minute) ? "room" : "offsite";
     }
     if (!weekend) {
       return minute >= person.leaveAt && minute < person.returnAt ? "offsite" : "room";
@@ -400,7 +417,7 @@ const People = {
   update(minutes) {
     const now = Clock.totalMinutes;
     for (const person of this.list) {
-      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating" || person.state === "cleaning") {
+      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating" || person.state === "cleaning" || person.state === "atIncident") {
         if (now < person.idleUntil) continue;
         // A maker at work whose lunch break has come round decides where
         // to eat.
@@ -424,10 +441,11 @@ const People = {
         if (person.role === "housekeeper" && !person.movingIn && !person.movingOut) Housekeeping.planWork(person, now);
         const here = this.whereIs(person);
         const want = this.desiredLocation(person, now);
-        // From a hotel room that's been cleaned, the next trip starts where
-        // they're standing (the job they were on is done).
+        // From a hotel room that's been cleaned (or an incident dealt with),
+        // the next trip starts where they're standing: the job they were on
+        // is done.
         if (want !== here) {
-          if (person.state === "cleaning") this.startTrip(person, want, { floor: person.floor, x: person.x }, true);
+          if (person.state === "cleaning" || person.state === "atIncident") this.startTrip(person, want, { floor: person.floor, x: person.x }, true);
           else this.startTrip(person, want);
         }
       } else {
@@ -457,12 +475,12 @@ const People = {
 
   // Plan a route and set off, from where they are (or `from`, when
   // re-routing mid-trip) to `target`: "room", "cafe", "restaurant",
-  // "snack", "cleaning" or "offsite". Coming in, you appear at a lobby; going out, you head for
+  // "snack", "cleaning", "incident" or "offsite". Coming in, you appear at a lobby; going out, you head for
   // one and vanish when you reach it.
   startTrip(person, target, from, freshTrip = false) {
     const starts = from ? [from] : this.pointsFor(person, this.whereIs(person));
     const goals = this.pointsFor(person, target);
-    const route = starts.length && goals.length ? Routing.plan(starts, goals, this.planFor(person)) : null;
+    const route = starts.length && goals.length ? Routing.plan(starts, goals, this.planFor(person, target)) : null;
 
     if (!route) {
       // No way through (no lobby, a missing elevator, a gap in the floor...).
@@ -477,6 +495,7 @@ const People = {
       if (from) person.state = "offsite";
       // A housekeeper who can't get to a room leaves it to whoever can.
       if (target === "cleaning") Housekeeping.dropJob(person, false);
+      else if (target === "incident") Incidents.onGuardCutOff(person); // so does a guard
       else if (!person.movingIn) Stress.onNoRoute(person);
       person.route = null;
       person.idleUntil = Clock.totalMinutes + RETRY_MINUTES;
@@ -558,7 +577,7 @@ const People = {
   },
 
   finishTrip(person) {
-    const states = { room: "inRoom", cafe: "eating", restaurant: "eating", snack: "eating", cleaning: "cleaning" };
+    const states = { room: "inRoom", cafe: "eating", restaurant: "eating", snack: "eating", cleaning: "cleaning", incident: "atIncident" };
     person.state = states[person.target] || "offsite";
     person.route = null;
     person.lastTripWaitMinutes = person.tripWaitMinutes;
@@ -611,6 +630,7 @@ const People = {
       person.x = person.workX;
       Housekeeping.onArrived(person);
     }
+    if (person.target === "incident") Incidents.onGuardArrived(person);
   },
 
   onBoard(person) {
@@ -702,6 +722,7 @@ const People = {
     if (spot < 0) return;
     const goals = this.pointsFor(person, person.target);
     if (goals.length === 0) return;
+    const plan = this.planFor(person);
     const here = { floor: leg.fromFloor, x: Routing.stopX(car.transit, leg.fromFloor) };
     const direction = Math.sign(leg.toFloor - leg.fromFloor);
     // Planned from their real place in the queue: they step out, and so
@@ -710,31 +731,35 @@ const People = {
     // staying would be costed as if they'd just joined at the back.)
     const kept = car.waiting;
     car.waiting = kept.filter((w, i) => i < spot || w.floor !== leg.fromFloor || w.direction !== direction);
-    const route = Routing.plan([here], goals, this.planFor(person));
+    const route = Routing.plan([here], goals, plan);
     const first = route && route.legs.find((l) => l.type !== "walk");
     let switchTo = route && !(first && first.transitId === leg.transitId);
     if (switchTo) {
       // Another way looks quicker: is it quicker than waiting on by enough
       // to be worth giving up their place?
       const exit = { floor: leg.toFloor, x: Routing.stopX(car.transit, leg.toFloor) };
-      const rest = Routing.plan([exit], goals, this.planFor(person));
-      const stay = rest ? Routing.boardCost(car.transit, leg.fromFloor, direction) +
+      const rest = Routing.plan([exit], goals, plan);
+      const stay = rest ? Routing.waitCost(car.transit, leg.fromFloor, direction, plan.pace) +
         Routing.rideCost(car.transit, Math.abs(leg.toFloor - leg.fromFloor)) + rest.cost : Infinity;
-      switchTo = route.cost + SWITCH_MARGIN < stay;
+      switchTo = route.cost + SWITCH_MARGIN * plan.pace.weight < stay;
     }
     car.waiting = kept;
     if (switchTo) this.reroute(person);
   },
 
-  // How this person plans a trip: housekeepers and guards can ride staff
-  // lifts.
-  planFor(person) {
-    return { staff: isStaffRole(person.role) };
+  // How this person plans a trip to `target`: housekeepers and guards can
+  // ride staff lifts, and a guard on the way to an incident goes by the
+  // clock, not by how the trip feels (routing.js: PACES).
+  planFor(person, target = person.target) {
+    return { staff: isStaffRole(person.role), pace: target === "incident" ? PACES.hurry : PACES.felt };
   },
 
+  // Where someone on a trip could set off again from: the floor they're
+  // nearest, and the shaft's door if they're riding or queueing for one.
   // An express rider gets off at the nearest floor it stops at: the floors
-  // it passes may have no other way on.
-  reroute(person, removed) {
+  // it passes may have no other way on. (Someone standing still is simply
+  // where they are.)
+  standingPoint(person, removed) {
     let floor = Math.round(person.floor);
     let x = person.x;
     if (person.state === "waitingForElevator" || person.state === "riding") {
@@ -747,8 +772,13 @@ const People = {
       }
       if (transit) x = Routing.stopX(transit, floor);
     }
+    return { floor, x };
+  },
+
+  reroute(person, removed) {
+    const from = this.standingPoint(person, removed);
     Elevators.forget(person);
-    this.startTrip(person, person.target, { floor, x });
+    this.startTrip(person, person.target, from);
   },
 
   // Everyone who lives or works here: not movers still on their way in,

@@ -1,7 +1,8 @@
 # Milestone 16 plan: incidents, Security and the clinic
 
-Scoped on 2026-12-31. Nothing here is built yet. Milestone 17 is tools and
-polish (see [roadmap.md](roadmap.md)).
+Scoped on 2026-12-31. Slice 1, kitchen fires and the guards who respond, is
+built (see [What slice 1 built](#what-slice-1-built)). Milestone 17 is tools
+and polish (see [roadmap.md](roadmap.md)).
 
 ## Goal
 
@@ -131,7 +132,7 @@ A small urgent care clinic, not a full hospital. First numbers, to tune:
 Each slice is built, tested and reviewed before the next starts. Each has a
 trial on real towers, with several runs.
 
-1. **Kitchen fires, and guards who respond.** The notice and grace, how
+1. **Kitchen fires, and guards who respond.** Done. The notice and grace, how
    often, guards around the clock at the new cost, one guard going to the
    scene, the two results, closed kitchens, spreading, and hurt people.
 2. **The clinic.** The room, its staff and hours, visits, house calls and
@@ -144,3 +145,102 @@ trial on real towers, with several runs.
    placed, but a well-placed one should keep it to a little stress.
 6. **Playtest and tune.** Costs, how often, and 30 minutes, on real towers.
    Update the README.
+
+## What slice 1 built
+
+`incidents.js` is what every kind of incident shares, and `fires.js` is
+kitchen fires. The decisions above are built as they stand. This is what was
+settled on the way:
+
+- **When.** The notice comes four hours after the one about resident
+  parking, which starts at 3★ too, so each can be read. Incidents begin at
+  9am, two weeks after the notice, with a second message.
+- **How often.** Population ÷ 480 a week, up to 2. The dice are rolled once a
+  day, so there's never more than one a day. An incident that can't happen
+  when its time comes waits, and is forgotten at midnight. At weekends cafés
+  don't serve the tower's lunch, so only restaurants can catch fire.
+- **Which guards, and what they cost.** Until incidents begin, every office
+  has its two night guards at $800 a day, whether the tower is below 3★, the
+  save is an old one or the office was built during the two weeks. That
+  morning they all hire two day guards and cost $1,600. An office built later
+  has all four from the start.
+- **Shifts overlap by a few minutes,** so somebody is always in. Guards set
+  off at about 7:30am or 7:30pm, and leave between 8 and 8:30.
+- **Who goes.** Any guard at work in the building, even one still on the way
+  to their office. "Quickest" is by the clock: a guard going to an incident
+  counts stairs and queues once, where everyone else counts them twice for
+  how they feel. They get no place ahead of anyone.
+- **What a fire does.** The kitchen closes at once, and its diners leave
+  without paying. The keeper and up to two diners stay to fight it, and
+  they're the ones hurt if nobody comes in 30 minutes. It burns on until a
+  guard arrives or, after an hour, a crew comes from outside.
+- **Next door.** It spreads to one touching room at most, and not to a lobby
+  or car park. That room gets the smoke: up to two people in it are hurt, and
+  a studio or storefront closes for the rest of the day. The $50,000 covers
+  it.
+- **Hurt people** gain 25 stress. Rest can still take off their other stress,
+  but not that 25 until they've recovered.
+- **Demolishing a burning kitchen** ends the fire, and the bill as it stands
+  is due: $10,000, or $50,000 once it's out of hand. Otherwise knocking a café
+  down and rebuilding it would be cheaper than a fire.
+- **A keeper who leaves** during a fire or the closed days isn't replaced
+  until the kitchen can open.
+- **Floors named in the notice** are those with a kitchen. A layout's
+  estimate allows 9 minutes' wait for a public elevator and 4 for a staff
+  lift, as above.
+
+### Measured
+
+A fire at every kitchen, at three times over lunch or four over dinner, two
+runs each:
+
+| Tower | Offices | Test fires | In time | Median | Slowest | Estimated / taken, on average |
+| --- | --- | --- | --- | --- | --- | --- |
+| Day-61 | 3, and a staff lift | 110 | 92 | 18 min | 50 min | 19 / 19 min |
+| Day-85 | 2, both at the left end | 70 | 44 | 28 min | 54 min | 29 / 27 min |
+
+Every late one was at a kitchen the notice names. Guards still got to 2 of
+the 20 fires at those kitchens in time in the day-61 tower, and 12 of 38 in the
+day-85 one, so it's a fair warning. A late fire hurt 1–5 people, about 3 on
+average.
+
+Ordinary play, over three weeks once incidents had begun (skipping the two
+weeks' wait), four runs each:
+
+| | Day-61 before | Day-61 after | Day-85 before | Day-85 after |
+| --- | --- | --- | --- | --- |
+| Fires a week | – | 0.5 | – | 0.75 |
+| In time | – | 6 of 6 | – | 4 of 9 |
+| Cost of fires a week | – | $5,000 | – | $24,000 |
+| People hurt, in 12 weeks | – | 0 | – | 18 |
+| Rooms that emptied, a run | 19–20 | 15–20 | 10–16 | 13–16 |
+| Average public elevator wait | 7.3–7.4 min | 7.3–7.4 min | 7.7 min | 7.6–7.8 min |
+| Average stress, makers and residents | 14–15 | 14–15 | 22–23 | 22–24 |
+| Money made a week | $1.21–1.23 million | $1.19–1.21 million | $1.62–1.64 million | $1.57–1.62 million |
+
+One room in the day-85 runs left with someone hurt in it. With a fire every
+day, far more than the game ever has, waits (7.3 and 7.6 minutes) and rooms
+emptying (17–18 and 15–18) stayed about the same.
+
+### For later slices
+
+- **A new kind of incident** goes in a file of its own and adds itself to
+  `Incidents.kinds`; the list of what it needs is at the top of
+  `incidents.js`. The notice, dice, guards, closed rooms, hurt people and
+  saving are shared. If several kinds could happen on a day, one is picked,
+  each as likely as the next.
+- **The two messages** name kitchen fires only (`giveNotice` and `begin`), so
+  each slice should add its own kind. A tower whose incidents have already
+  begun won't get another notice, so decide whether a new kind needs one.
+- **The clinic** shortens `hurtUntil` on a person (`stress.js`). A fire that
+  gets out of hand hurts about 3 people.
+- **Burst pipes** can close the rooms below with `Incidents.closeRoom`, which
+  closes studios and storefronts. Condos and hotel rooms have no "closed" yet.
+- **Workshop accidents** can use `closeRoom` as it is.
+- **Stuck elevators** happen in a shaft, not a room. An incident has a `room`,
+  which is saved by its id, and `Incidents.scene` is its middle, so those two
+  need a shaft as well.
+- **At night** an office has two guards, and break-ins are only stopped while
+  one of them is in. One incident at a time never takes both.
+- **For the playtest:** the bills are small beside what these towers make, and
+  at 3× speed a fire can be over in a couple of seconds.

@@ -89,7 +89,7 @@ const Hotels = {
       } else if (now >= room.checkoutAt) {
         this.endStay(room, guests, "Checked out");
       } else if (guests.some((g) => g.stress >= Stress.moveOutLine(room))) {
-        const why = Stress.noiseAt(room) > 0 ? "too noisy" : "too far to get to";
+        const why = guests.some((g) => Stress.isHurt(g)) ? "someone was hurt" : Stress.noiseAt(room) > 0 ? "too noisy" : "too far to get to";
         this.endStay(room, guests, `Checked out early: ${why}`);
       }
     }

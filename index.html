@@ -186,6 +186,8 @@
       font-size: 16px;
       cursor: pointer;
       z-index: 15;
+      max-width: min(720px, 90vw); /* a long notice wraps rather than running edge to edge */
+      box-sizing: border-box;
     }
     #banner.shown {
       display: block;
@@ -454,7 +456,7 @@
     <button data-tool="restaurant" class="locked" title="Residents and hotel guests eat here some evenings, and diners come in from outside, most on Fridays and Saturdays. Noisy while it serves dinner, when people are home: keep it away from condos and hotel rooms.">Restaurant<small>$30,000 · dinner 6–11 · 2★</small></button>
     <button data-tool="snackbar" class="locked" title="Cheap, quick food all day, every day, 10am–9pm. Shoppers stop on their way out of a shop next door or a floor away, makers come when there's no café seat, and residents and guests come down for lunch some days. Noisy all the time it serves: keep it beside shops, not condos or hotel rooms.">Snack Bar<small>$10,000 · 10am–9pm · 3★</small></button>
     <button data-tool="housekeeping" class="locked" title="Two housekeepers clean hotel rooms after guests check out, 9am–5pm every day. A room can't be booked again until it's cleaned, so keep Housekeeping near the hotel rooms. Wages are paid every midnight.">Housekeeping<small>$12,000 · $500/day · 2★</small></button>
-    <button data-tool="security" class="locked" title="Two guards on duty 8pm–6am stop night-time break-ins at shops, jewellery studios and hotel rooms on its floor and 5 floors above and below. Wages are paid every midnight.">Security<small>$20,000 · $800/day · 2★</small></button>
+    <button data-tool="security" class="locked" title="Two guards on duty 8pm–6am stop night-time break-ins at shops, jewellery studios and hotel rooms on its floor and 5 floors above and below. Two weeks after 3★, two more work by day, and one goes to any incident in the tower, such as a kitchen fire. It then costs $1,600 a day. Wages are paid every midnight.">Security<small>$20,000 · $800/day, later $1,600 · 2★</small></button>
     <button data-tool="parking" class="locked" title="A car park for the basement, dragged along the floor in bays of 4 tiles and 5 spaces. Drivers come to the shops, café and restaurant on top of the walk-ins, half as many again, while it has free spaces. They park and ride or climb up from here, so shops and food near it do best. Or keep it for residents: each sold condo wants a space from 3★, so click a car park with nothing picked to choose. Free to use and to run.">Parking<small>drag · $25k per 5 spaces · 3★</small></button>
     <button id="decor-btn" title="Planters, benches, murals and fountains: just for looks. Rooms either side of one don't hear each other's noise, as with any gap, and stairs and elevators can go through them. Not in basements.">Decor<small>from $5,000</small></button>
     <button data-tool="stairs">Stairs<small>$5,000</small></button>
@@ -482,6 +484,8 @@
   <script src="housekeeping.js"></script>
   <script src="security.js"></script>
   <script src="parking.js"></script>
+  <script src="incidents.js"></script>
+  <script src="fires.js"></script>
   <script src="ratings.js"></script>
   <script src="save.js"></script>
   <script src="input.js"></script>

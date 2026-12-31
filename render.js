@@ -10,7 +10,8 @@
 // which floors they cover (milestone 12), and the cars parked in each car
 // park (milestone 13), and decorations, staff lifts and the rent level of
 // each room not at Normal (milestone 14b), and which car parks are kept for
-// residents.
+// residents, and kitchen fires, rooms closed after one, and the guard on
+// the way (milestone 16).
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -40,6 +41,7 @@ function draw() {
   drawRooms(w, h);
   drawTransit(w, h);
   drawPeople(w, h);
+  drawFires(w, h);
   drawSecurityCoverage(w, h);
   drawMoneyPopups(w, h);
   drawHoverPreview(w, h);
@@ -219,6 +221,8 @@ function drawRooms(w, h) {
         : room.needsCleaning ? "Needs cleaning" : room.hardToLet ? "Hard to let" : vacantLabel(type);
       ctx.font = "italic 10px sans-serif";
       ctx.fillText(sign, box.left + box.width / 2, box.top + 21, box.width - 6);
+    } else if (Incidents.isClosed(room)) {
+      if (!KitchenFires.isBurning(room)) drawClosedRoom(room, box);
     } else if (isStorefront(room)) {
       // In the corner, clear of the shopkeeper standing in the middle.
       ctx.font = "italic 10px sans-serif";
@@ -262,6 +266,85 @@ function drawRooms(w, h) {
       ctx.font = "bold 10px sans-serif";
       ctx.fillText("!", box.right - 9, box.top + 9.5);
     }
+  }
+}
+
+// A room closed after an incident: dimmed, with striped tape across it and
+// a sign saying why and when it opens again.
+function drawClosedRoom(room, box) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(box.left, box.top, box.width, box.height);
+  ctx.clip();
+  ctx.fillStyle = "rgba(40, 40, 40, 0.45)";
+  ctx.fillRect(box.left, box.top, box.width, box.height);
+  const tapeTop = box.bottom - 9;
+  ctx.fillStyle = "#f2c230";
+  ctx.fillRect(box.left, tapeTop, box.width, 6);
+  ctx.fillStyle = "#2b2b2b";
+  for (let x = box.left - 6; x < box.right; x += 12) {
+    ctx.beginPath();
+    ctx.moveTo(x, tapeTop + 6);
+    ctx.lineTo(x + 6, tapeTop);
+    ctx.lineTo(x + 12, tapeTop);
+    ctx.lineTo(x + 6, tapeTop + 6);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 10px sans-serif";
+  ctx.fillText(`${CLOSED_FOR[room.closed.why].sign}, opens ${Incidents.opensWhen(room)}`, box.left + box.width / 2, box.top + 21, box.width - 6);
+  ctx.restore();
+}
+
+// A burning kitchen: an orange glow, a row of flickering flames along its
+// floor, smoke rising past its ceiling and a red outline, so it stands out
+// from the far side of the tower. Next door gets the smoke. Drawn over the
+// people, who are in the thick of it.
+function drawFires(w, h) {
+  const incident = Incidents.current;
+  if (!incident || incident.kind !== "kitchenFire") return;
+  const t = performance.now() / 1000;
+  for (const room of [incident.spreadTo, incident.room]) {
+    if (!room) continue;
+    const box = roomScreenBox(room);
+    if (box.right < 0 || box.left > w || box.bottom < -40 || box.top > h) continue;
+    const kitchen = room === incident.room;
+    ctx.fillStyle = kitchen ? `rgba(255, 110, 20, ${0.3 + 0.08 * Math.sin(t * 7)})` : "rgba(70, 70, 70, 0.4)";
+    ctx.fillRect(box.left, box.top, box.width, box.height);
+    for (let i = 0; i < roomWidth(room); i++) {
+      const x = box.left + (i + 0.5) * Grid.TILE_SIZE;
+      // Smoke drifts up and fades, each puff in its own time.
+      const rise = (t * 0.6 + i * 0.37) % 1;
+      ctx.fillStyle = `rgba(60, 60, 60, ${0.45 * (1 - rise)})`;
+      ctx.beginPath();
+      ctx.arc(x + 5 * Math.sin(t + i * 2), box.top + 8 - rise * 34, 5 + rise * 7, 0, Math.PI * 2);
+      ctx.fill();
+      if (kitchen) drawFlame(x, box.bottom - 1, 13 + 6 * Math.sin(t * 9 + i * 1.7), Grid.TILE_SIZE * 0.42);
+    }
+    ctx.strokeStyle = kitchen ? "#e02b1f" : "#5a5a5a";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(box.left, box.top, box.width, box.height);
+    const sign = kitchen ? "FIRE" : "Smoke";
+    ctx.font = "bold 11px sans-serif";
+    const width = ctx.measureText(sign).width + 10;
+    ctx.fillStyle = kitchen ? "#e02b1f" : "#5a5a5a";
+    ctx.fillRect(box.left, box.top, width, 15); // in the corner, clear of the room's name
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(sign, box.left + width / 2, box.top + 8);
+  }
+}
+
+// One flame, standing on `y`: orange, with a yellow heart.
+function drawFlame(x, y, height, halfWidth) {
+  for (const [color, scale] of [["#f2661b", 1], ["#ffd447", 0.55]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x - halfWidth * scale, y);
+    ctx.quadraticCurveTo(x - halfWidth * scale, y - height * scale * 0.6, x, y - height * scale);
+    ctx.quadraticCurveTo(x + halfWidth * scale, y - height * scale * 0.6, x + halfWidth * scale, y);
+    ctx.fill();
   }
 }
 
@@ -483,6 +566,29 @@ function drawPeople(w, h) {
     if (person.role === "housekeeper" && person.job) {
       ctx.fillStyle = "#3aa3c9";
       ctx.fillRect(x + 2, feet - 4, 4, 4);
+    }
+
+    // A guard on the way to an incident carries an extinguisher, under a
+    // blue light that flashes, so they can be found in a crowd or a car.
+    if (Incidents.isResponder(person)) {
+      ctx.fillStyle = "#d62828";
+      ctx.fillRect(x + 2, feet - 8, 4, 7);
+      const flash = Math.floor(performance.now() / 250) % 2 === 0;
+      ctx.fillStyle = flash ? "#2f7bff" : "#bcd6ff";
+      ctx.beginPath();
+      ctx.arc(x, feet - 19, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#2f7bff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, feet - 8, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Someone hurt has an arm in a sling.
+    if (Stress.isHurt(person)) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 3, feet - 7, 6, 3);
     }
 
     // A hotel guest wheels a suitcase in when they check in, and out again

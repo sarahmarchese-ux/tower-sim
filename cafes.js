@@ -110,12 +110,14 @@ const Cafes = {
     Economy.popupOverRoom(room, `+${World.formatMoney(spend)}`, "#c8f7d4");
   },
 
-  // A café (or Snack Bar) has closed (its owner moved out) or been knocked
-  // down: makers eating there or on their way eat out instead (or, if
-  // their break is over, go back to work). Those who've already eaten
-  // there and gone back to their studio stay put.
-  onClosed(room) {
+  // A café (or Snack Bar) has closed (its owner moved out, or there's been
+  // an incident) or been knocked down: makers eating there or on their way
+  // eat out instead (or, if their break is over, go back to work). Those
+  // who've already eaten there and gone back to their studio stay put, and
+  // so does anyone in `staying` (fires.js: those helping to fight a fire).
+  onClosed(room, staying = []) {
     for (const person of People.list) {
+      if (staying.includes(person)) continue;
       if (person.lunchCafe === room && (person.state === "eating" || (person.route && person.target === "cafe"))) {
         this.eatOut(person);
       }
