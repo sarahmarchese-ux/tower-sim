@@ -13,10 +13,35 @@ guards are on duty. Milestone 16 makes guards respond. New incidents, such
 as a fire, happen in the tower, and guards go to the scene. How the tower
 copes depends on how quickly they can get there.
 
-To decide when it's scoped: which incidents there are and how often, what
-an incident costs or does to the people nearby, how guards get there (the
-staff lift, elevators, stairs), how it fits with today's break-ins, and
-whether incidents start in towers from older saves.
+Decided on 2026-12-31, four kinds of incident:
+
+| Incident | Where | If guards are slow |
+| --- | --- | --- |
+| **Kitchen fire** | Restaurants and cafés | It spreads to the rooms next door, and people nearby are hurt or stressed |
+| **Burst pipe** | Condos and hotel rooms | Water drips to the floor below, closing rooms until they're cleaned up |
+| **Workshop accident** | Any studio | The studio loses stock and closes for a few days |
+| **Stuck elevator** | Any elevator | The people inside get more and more stressed |
+
+A workshop accident is told in the studio's own craft, so no one craft is
+picked on: a kiln mishap in pottery, a jammed machine in sewing, a sawdust
+fire in woodwork, a torch flare-up in jewellery.
+
+**When they start:** at 3★ (decided on 2026-12-31). Security offices unlock at 2★, and earning 3★
+takes one with its guards hired. A notice comes first, then about two
+weeks' grace, so they don't start in the same week that condo owners begin
+to expect parking.
+
+Suggested, not yet decided:
+
+- Older saves already at 3★ get the same notice and grace.
+- About one incident every week or two, so each is a story, not a nuisance.
+- Build the kitchen fire and burst pipe first, and the stuck elevator last
+  and gently: elevators are already the biggest cause of stress.
+
+To decide when it's scoped: what each incident costs, how guards get there
+(the staff lift, elevators, stairs) and whether they skip the queues, what
+happens by day, when no guards are on duty (they work 8pm–6am), and how it
+fits with today's break-ins.
 
 It also brings a **clinic** (decided on 2026-12-31): a small urgent care
 clinic, not a full hospital. It looks after people hurt in an incident,
@@ -42,6 +67,7 @@ A Residents' Lounge, a Makers' Common Room, and parking that condo owners
 come to expect. The draft is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
 which milestone it belongs to. Decided on 2026-12-31: condo owners expect
 parking from 3★, the lounge unlocks at 4★, and the common room at 3★.
+Resident parking is built; the other two aren't yet.
 
 ## 4★ rewards and the road to 5★ (intended, not yet scoped)
 

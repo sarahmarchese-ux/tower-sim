@@ -31,8 +31,10 @@
 //     times as much as by day. Makers and shopkeepers don't mind noise.
 //   - A break-in (security.js): a jewellery studio's makers lose their
 //     tools and stock.
+//   - Nowhere to park, for the residents of a sold condo, a little every
+//     night (parking.js), once a tower has been 3★ for a week.
 // What takes it away: resting, i.e. being at home in peace, or out of the
-// building.
+// building; and, a little every night, a parking space for the condo.
 //
 // Each person also keeps a running total of the stress they've gained by
 // cause over the last CAUSE_DAYS days (`stressCauses`: one entry per game
@@ -72,6 +74,7 @@ const STRESS_CAUSES = {
   eveningNoise: "noise in the evening",
   noRoute: "no route",
   breakIns: "break-ins",
+  parking: "nowhere to park",
 };
 
 const Stress = {
@@ -202,7 +205,7 @@ const Stress = {
     this.add(person, NO_ROUTE_STRESS, "noRoute");
   },
 
-  // Rest is a negative amount, with no cause.
+  // Rest is a negative amount, and a cause is only noted for a gain.
   add(person, amount, cause) {
     person.stress = Math.min(STRESS_MAX, Math.max(0, person.stress + amount));
     if (cause && amount > 0) this.noteCause(person, cause, amount);

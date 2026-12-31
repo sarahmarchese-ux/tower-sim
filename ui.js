@@ -37,6 +37,8 @@ const UI = {
       tip.textContent = Parking.describe(room);
       const warning = Parking.warning(room);
       if (warning) this.addWarning(tip, warning);
+      const wanted = Parking.residentsNote(room);
+      if (wanted) this.addLine(tip, wanted);
     } else if (tenanted && !Pointer.dragging) {
       tip.textContent = this.describeRoom(room);
       if (!Routing.isReachable(room)) this.addWarning(tip, "! " + this.unreachableAdvice(room));
@@ -68,6 +70,8 @@ const UI = {
       if (room.type === "condo" && room.status === "occupied" && Stress.noiseAt(room, "evening") >= 2) {
         this.addWarning(tip, "Noisy in the evening: residents are home to unwind, and a restaurant next door, above or below stresses them. Leave a floor between condos and restaurants.");
       }
+      const noSpace = room.type === "condo" && Parking.condoWarning(room);
+      if (noSpace) this.addWarning(tip, noSpace);
       if ((room.type === "condo" || isHotel(room)) && Stress.noisyNeighbours(room).some((n) => n.type === "snackbar" && n.status === "occupied")) {
         this.addWarning(tip, "A Snack Bar next door, above or below is noisy 10am–9pm, every day, evenings included. Leave a gap or a floor between them: residents and guests come down to eat there anyway.");
       }
@@ -97,6 +101,12 @@ const UI = {
     warn.className = "warn";
     warn.textContent = text;
     tip.appendChild(warn);
+  },
+
+  addLine(tip, text) {
+    const div = document.createElement("div");
+    div.textContent = text;
+    tip.appendChild(div);
   },
 
   placeTooltip(tip) {
@@ -142,11 +152,7 @@ const UI = {
     lines.push(r.boarded
       ? `Last hour: ${r.boarded} got on, waiting ${Math.round(r.averageWait)} min on average (longest ${Math.round(r.longestWait)})`
       : "Last hour: nobody got on");
-    for (const line of lines) {
-      const div = document.createElement("div");
-      div.textContent = line;
-      tip.appendChild(div);
-    }
+    for (const line of lines) this.addLine(tip, line);
     if (r.boarded && r.averageWait >= BUSY_WAIT_MINUTES) {
       this.addWarning(tip, type.lobbyStopsOnly
         ? "Busy: waiting counts double towards stress. Add another express elevator with the same stops."
@@ -217,6 +223,8 @@ const UI = {
       if (average !== null) parts.push(`this week ${World.formatMoney(average)}/day`);
     }
     parts.push(...this.describeRent(room));
+    const space = room.type === "condo" && Parking.describeCondo(room);
+    if (space) parts.push(space);
     if (type.role === "resident" || type.role === "guest") {
       // Studios are only noisy while their makers work, and restaurants
       // while they serve dinner, so show those too.
@@ -583,6 +591,8 @@ const UI = {
   // no tool picked (input.js). Picking a level sets it on this room at
   // once; "Set for this floor" gives every studio, condo and hotel room on
   // its floor the same level. The game keeps running behind it.
+  // A car park opens the same panel, with who parks there, visitors or
+  // residents (parking.js), in place of the rent levels.
   panelRoom: null,
 
   openRoomPanel(room) {
@@ -613,6 +623,10 @@ const UI = {
     const type = ROOM_TYPES[room.type];
     const role = type.role;
     document.getElementById("roompanel-title").textContent = `${type.name} on ${floorLabel(room.floor)}`;
+    if (room.type === "parking") {
+      this.updateParkingPanel(room, rebuild);
+      return;
+    }
     const terms = this.describeRent(room);
     const base = role === "maker" ? `rent ${World.formatMoney(type.rentPerWeek)}/wk, moves out`
       : role === "resident" ? `sells for ${World.formatMoney(type.salePrice)}, moves out`
@@ -624,23 +638,55 @@ const UI = {
       `At Normal: ${base} at stress ${RENT_LEVELS.normal.line}. ${terms.length ? `${terms.join(". ")}. ` : ""}${note}`;
     if (!rebuild && this._panelLevel === rentLevel(room)) return;
     this._panelLevel = rentLevel(room);
+    this.setPanelButtons("Every studio, condo and hotel room on this floor gets this room's level", Object.entries(RENT_LEVELS).map(([key, level]) => {
+      const fills = level.letSpeed === 1 ? "" : level.letSpeed > 1 ? ` · fills ${level.letSpeed}× as fast` : " · fills half as fast";
+      return {
+        key,
+        active: key === rentLevel(room),
+        text: `${level.name} · ${Math.round(level.factor * 100)}%`,
+        small: `${role === "guest" ? "leave early" : "moves out"} at ${level.line}${fills}`,
+        pick: () => Economy.setRentLevel(room, key),
+      };
+    }));
+  },
+
+  // The panel's choices, and what "Set for this floor" would do with the
+  // one picked.
+  setPanelButtons(floorTitle, choices) {
+    document.getElementById("roompanel-floor").title = floorTitle;
     const levels = document.querySelector("#roompanel .levels");
     levels.textContent = "";
-    for (const [key, level] of Object.entries(RENT_LEVELS)) {
+    for (const { key, active, text, small, pick } of choices) {
       const button = document.createElement("button");
       button.dataset.level = key;
-      button.classList.toggle("active", key === rentLevel(room));
-      button.textContent = `${level.name} · ${Math.round(level.factor * 100)}%`;
-      const small = document.createElement("small");
-      const fills = level.letSpeed === 1 ? "" : level.letSpeed > 1 ? ` · fills ${level.letSpeed}× as fast` : " · fills half as fast";
-      small.textContent = `${role === "guest" ? "leave early" : "moves out"} at ${level.line}${fills}`;
-      button.appendChild(small);
+      button.classList.toggle("active", active);
+      button.textContent = text;
+      const note = document.createElement("small");
+      note.textContent = small;
+      button.appendChild(note);
       button.addEventListener("click", () => {
-        Economy.setRentLevel(room, key);
+        pick();
         this.updateRoomPanel(true);
       });
       levels.appendChild(button);
     }
+  },
+
+  // The panel for a car park: who it's for.
+  updateParkingPanel(room, rebuild) {
+    const { condos, short } = Parking.shortage();
+    const need = !condos ? "No condos are sold yet." : short ? `${Parking.shortageLabel()}.` : "Every sold condo has one.";
+    const when = Parking.expected() ? "Owners expect one, and are a little more stressed each night without it."
+      : `Owners will expect one ${Parking.expectedWhen()}.`;
+    document.getElementById("roompanel-terms").textContent =
+      `${Parking.takenLabel(room)}. Each sold condo wants one space. ${need} ${when}`;
+    const use = room.forResidents ? "residents" : "visitors";
+    if (!rebuild && this._panelLevel === use) return;
+    this._panelLevel = use;
+    this.setPanelButtons("Every car park on this floor is for the same people as this one", [
+      { key: "visitors", active: use === "visitors", text: "Visitors", small: "drivers come to shop and eat", pick: () => Parking.setForResidents(room, false) },
+      { key: "residents", active: use === "residents", text: "Residents", small: "one space per sold condo, no drivers", pick: () => Parking.setForResidents(room, true) },
+    ]);
   },
 
   attachRoomPanel() {
@@ -648,6 +694,15 @@ const UI = {
     document.getElementById("roompanel-floor").addEventListener("click", () => {
       const room = this.panelRoom;
       if (!room) return;
+      if (room.type === "parking") {
+        const carParks = World.rooms.filter((r) => r.floor === room.floor && r.type === "parking");
+        for (const r of carParks) Parking.setForResidents(r, !!room.forResidents);
+        this.showHint(null);
+        document.getElementById("hint").textContent =
+          `${carParks.length} car park${carParks.length === 1 ? "" : "s"} on ${floorLabel(room.floor)} set to ${room.forResidents ? "Residents" : "Visitors"}`;
+        this.updateRoomPanel(true);
+        return;
+      }
       const level = rentLevel(room);
       const rooms = World.rooms.filter((r) => r.floor === room.floor && hasRentLevel(r));
       for (const r of rooms) Economy.setRentLevel(r, level);

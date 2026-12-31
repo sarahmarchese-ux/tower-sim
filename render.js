@@ -9,7 +9,8 @@
 // and which hotel rooms need cleaning, whether the guards are on duty and
 // which floors they cover (milestone 12), and the cars parked in each car
 // park (milestone 13), and decorations, staff lifts and the rent level of
-// each room not at Normal (milestone 14b).
+// each room not at Normal (milestone 14b), and which car parks are kept for
+// residents.
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -210,7 +211,9 @@ function drawRooms(w, h) {
     ctx.font = "10px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(type.name, box.left + box.width / 2, box.top + 9, box.width - 6);
+    // (A residents' car park says so here: its cars take up the rest.)
+    const label = room.forResidents ? `${type.name}: residents` : type.name;
+    ctx.fillText(label, box.left + box.width / 2, box.top + 9, box.width - 6);
     if (empty) {
       const sign = room.status === "movingIn" ? "Moving in" : room.status === "checkingIn" ? "Checking in"
         : room.needsCleaning ? "Needs cleaning" : room.hardToLet ? "Hard to let" : vacantLabel(type);
@@ -554,7 +557,8 @@ function drawSecurityCoverage(w, h) {
 }
 
 // A car park's spaces, marked along its floor, and a car in each one
-// that's taken, in one of a few colours (by driver, so it stays put).
+// that's taken, in one of a few colours (by driver, or by condo in a car
+// park for residents, so it stays put).
 const CAR_COLORS = ["#c94444", "#3b6fb6", "#e0c341", "#f4f4f4", "#3a3a3a", "#4f9a5b"];
 
 function drawParkedCars(room, box) {
@@ -569,10 +573,14 @@ function drawParkedCars(room, box) {
     ctx.lineTo(x, box.bottom);
     ctx.stroke();
   }
-  for (const driver of Parking.drivers(room)) {
-    const left = box.left + driver.space * spaceWidth + 2;
+  const cars = Parking.drivers(room).map((driver) => ({ space: driver.space, owner: driver.id }));
+  if (room.forResidents) {
+    for (const [condo, spot] of Parking.residentSpaces()) if (spot.carPark === room) cars.push({ space: spot.space, owner: condo.id });
+  }
+  for (const { space, owner } of cars) {
+    const left = box.left + space * spaceWidth + 2;
     const width = spaceWidth - 4;
-    ctx.fillStyle = CAR_COLORS[driver.id % CAR_COLORS.length];
+    ctx.fillStyle = CAR_COLORS[owner % CAR_COLORS.length];
     ctx.fillRect(left, box.bottom - 10, width, 6); // body
     ctx.fillRect(left + width * 0.2, box.bottom - 14, width * 0.6, 4); // cabin
     ctx.fillStyle = "#1e1e1e";

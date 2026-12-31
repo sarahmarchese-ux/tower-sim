@@ -21,7 +21,8 @@
 // at midnight at the end of Sunday, is payday: everything owed comes in at
 // once. Upkeep keeps coming every night whether or not anyone pays you, so
 // money can dip below zero between paydays. Stay in the red for a full game
-// week and the game is over.
+// week and the game is over. Midnight is also when a parking space, or
+// having none, tells on condo owners (parking.js).
 //
 // Rent levels (milestone 14b; rooms.js: RENT_LEVELS) set what a studio pays
 // and what a condo sells for, and how fast a new tenant turns up. A
@@ -215,6 +216,10 @@ const Economy = {
       Shops.weeklyReview();
       this.payday();
     }
+
+    // After the review, so residents have the whole day to rest it off
+    // before anyone judges them by it.
+    Parking.nightly();
   },
 
   // Too stressed (or, for a shop, too quiet; see shops.js): the tenants

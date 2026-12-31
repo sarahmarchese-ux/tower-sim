@@ -55,7 +55,7 @@
 // the cost of floor above ground. Studios, condos and hotel rooms need daylight
 // (`underground: false`); Parking (parking.js) goes nowhere else
 // (`basementOnly`). A car park has `spaces` for drivers' cars, and brings
-// them in on top of the walk-in visitors.
+// them in on top of the walk-in visitors, or is kept for condo owners'.
 //
 // From milestone 14b a car park is dragged along a basement floor in bays
 // of `bayWidth` tiles, `spacesPerBay` spaces and `costPerBay` each, so it

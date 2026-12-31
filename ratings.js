@@ -8,7 +8,8 @@
 // Housekeeping and the Security office; 3★ at 300 people, with a
 // Housekeeping room and a Security office whose staff are hired, unlocks
 // basements, Parking and the Snack Bar (rooms.js: `unlocksAt`,
-// BASEMENTS_AT_STARS); 4★ at 600 people in a tower 15 floors high is for
+// BASEMENTS_AT_STARS), and a week later condo owners expect a parking space
+// (parking.js); 4★ at 600 people in a tower 15 floors high is for
 // express elevators and sky lobbies (docs/milestone-15-plan.md).
 
 const STAR_TARGETS = [
@@ -53,7 +54,9 @@ const Ratings = {
     if (!next || People.population() < next.population) return;
     if (!this.checklist(next).every((item) => item.done)) return;
     this.stars = next.stars;
-    UI.announce(`${"★".repeat(this.stars)} Your tower is now ${this.stars}-star! ${next.population.toLocaleString()} people live and work here${next.height ? `, ${next.height} floors high` : ""}. ${next.unlocks}`);
+    // Condo owners' week of grace starts with 3★, and this banner says so.
+    const parking = Parking.residentsFrom === null && this.stars >= ROOM_TYPES.parking.unlocksAt ? ` ${Parking.startGrace()}` : "";
+    UI.announce(`${"★".repeat(this.stars)} Your tower is now ${this.stars}-star! ${next.population.toLocaleString()} people live and work here${next.height ? `, ${next.height} floors high` : ""}. ${next.unlocks}${parking}`);
   },
 
   // The next target to aim for, or null once every star is earned.
