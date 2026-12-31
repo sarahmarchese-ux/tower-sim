@@ -36,16 +36,21 @@ too, and today guards only work 8pm–6am. With Milestone 16 an office has
 guards on duty 24 hours, and costs twice as much to run: $1,600 a day, up
 from $800.
 
+**How guards get there** (decided on 2026-12-31): by whichever is quickest of
+the stairs, staff lifts and public elevators, and they queue for a public
+elevator like everyone else. So where the Security offices and staff lifts
+go matters, and nobody else's wait gets longer for being jumped.
+
 Suggested, not yet decided:
 
+- The notice before incidents start names any floors guards can't reach
+  quickly.
 - Older saves already at 3★ get the same notice and grace.
 - About one incident every week or two, so each is a story, not a nuisance.
 - Build the kitchen fire and burst pipe first, and the stuck elevator last
   and gently: elevators are already the biggest cause of stress.
 
-To decide when it's scoped: what each incident costs, how guards get there
-(the staff lift, elevators, stairs) and whether they skip the queues, how
-the shifts work (how many guards, and whether they count towards the
+To decide when it's scoped: what each incident costs, how the shifts work (how many guards, and whether they count towards the
 tower's people), whether offices in older saves switch over with the
 notice, and how it all fits with today's break-ins.
 
