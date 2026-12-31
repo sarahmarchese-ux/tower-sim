@@ -41,7 +41,8 @@ overview panel shows, and how a tower's name is shown and saved.
 A Residents' Lounge, and parking that condo owners come to expect. The
 draft is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
 which milestone it belongs to. Decided on 2026-12-31: condo owners expect
-parking from 3★, and the lounge unlocks at 4★.
+parking from 3★, and the lounge unlocks at 4★. Resident parking is built;
+the lounge isn't yet.
 
 ## 4★ rewards and the road to 5★ (intended, not yet scoped)
 

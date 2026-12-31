@@ -19,7 +19,8 @@
 // No tool is picked at the start. A right-click that doesn't drag (or Esc,
 // or clicking the picked tool's button again; see ui.js) puts the tool
 // down, so the mouse is back to just looking. With no tool, clicking (or
-// tapping) a studio, condo or hotel room opens its rent panel (ui.js).
+// tapping) a studio, condo or hotel room opens its rent panel (ui.js), and
+// a car park the same panel, to say who parks there.
 
 const Tool = {
   current: null, // "floor", "sewing", "stairs", ... or null for none
@@ -182,14 +183,14 @@ function cancelBuildDrag() {
 }
 
 // A plain click (no drag) handles everything except the drag tools. With
-// no tool, it opens the rent panel of the studio, condo or hotel room
+// no tool, it opens the panel of the studio, condo, hotel room or car park
 // clicked (or closes the panel, clicking anywhere else).
 function clickBuild() {
   if (isDragTool(Tool.current)) return;
   if (Pointer.tile === null || Pointer.floor === null) return;
   if (!Tool.current) {
     const room = World.roomAt(Pointer.floor, Pointer.tile);
-    if (room && hasRentLevel(room)) UI.openRoomPanel(room);
+    if (room && (hasRentLevel(room) || room.type === "parking")) UI.openRoomPanel(room);
     else UI.closeRoomPanel();
     return;
   }

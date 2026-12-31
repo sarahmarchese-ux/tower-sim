@@ -24,7 +24,8 @@ const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf
 const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
   SnackBars, Hotels, Housekeeping, Security, Parking, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
-  RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, howToReach, parkingSpaces, roomWidth, roomCost };`;
+  RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, howToReach, parkingSpaces, roomWidth, roomCost,
+  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT };`;
 
 // A new game, with `seed` for its dice.
 function newGame(seed = 1) {
@@ -77,6 +78,7 @@ function newGame(seed = 1) {
       G.Stress.update(step);
       G.Economy.update();
       G.Ratings.update();
+      G.Parking.update(step);
     }
   };
   // Run until the clock reads this hour (0–24) on day `day` (0 = the first Monday).
@@ -1332,6 +1334,258 @@ test("a studio whose makers left stressed sits empty for days; a rebuilt one re-
   const rebuilt = G.World.roomAt(1, 20);
   const hours = (rebuilt.moveInAt - G.Clock.totalMinutes) / 60;
   check(!rebuilt.hardToLet && hours >= 1 && hours <= 4, `a rebuilt studio re-lets in ${hours.toFixed(1)} hours`);
+});
+
+// --- Resident parking (docs/amenities-plan.md, slice 2) ---------------------
+
+// A 3★ tower with two condos just sold, a shop, and two one-bay car parks
+// (5 spaces each) on B1, joined by stairs and an elevator. `notices` holds
+// what the game announces, other than break-ins.
+function condoTower(stars = 3) {
+  const G = newGame();
+  G.money(1e8);
+  G.Ratings.stars = 3; // to dig the basement
+  for (let f = -1; f <= 3; f++) build(G, G.World.buildFloorRun(f, 0, 99), `floor ${f}`);
+  build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
+  build(G, G.World.placeTransit("stairs", 14, -1, 0), "stairs to B1");
+  build(G, G.World.placeTransit("elevator", 10, -1, 3), "an elevator");
+  build(G, G.World.placeRoom("shop", 0, 24), "a shop");
+  build(G, G.World.placeRoom("condo", 1, 20), "a condo");
+  build(G, G.World.placeRoom("condo", 2, 20), "another condo");
+  build(G, G.World.placeRoom("parking", -1, 20, 4), "a car park");
+  build(G, G.World.placeRoom("parking", -1, 30, 4), "another car park");
+  G.Ratings.stars = stars;
+  const notices = [];
+  G.ctx.UI.announce = (text) => /^Break-in/.test(text) || notices.push(text);
+  const condos = G.World.rooms.filter((r) => r.type === "condo");
+  const carParks = G.World.rooms.filter((r) => r.type === "parking");
+  return { G, notices, condos, carParks };
+}
+// A driver parked in this car park, browsing the shop.
+function parkDriver(G, carPark, space) {
+  const shop = room(G, "shop");
+  G.People.addShopper(shop, 100, { carPark, space });
+  const driver = G.People.list.at(-1);
+  Object.assign(driver, { state: "inRoom", target: "room", idleUntil: G.Clock.totalMinutes + 20 });
+  return driver;
+}
+const residentsOf = (G, condo) => G.People.list.filter((p) => p.role === "resident" && p.room === condo);
+const unsaved = (text) => {
+  const data = JSON.parse(text);
+  delete data.savedAt;
+  return JSON.stringify(data);
+};
+const nearly = (a, b) => Math.abs(a - b) < 1e-6;
+
+test("condo owners expect parking from 3★, after a notice and a week", () => {
+  const { G, notices, condos } = condoTower(2);
+  G.runTo(2, 12);
+  check(condos.every((c) => c.status === "occupied"), "the condos haven't sold by Wednesday noon");
+  check(G.Parking.residentsFrom === null && !notices.length, "a 2★ tower's condo owners asked for parking");
+  check(G.Parking.describeCondo(condos[0]) === null, "a 2★ condo's tooltip mentions parking");
+
+  // 3★ comes, through the game's own rules: the one banner says both.
+  G.World.placeRoom("housekeeping", 3, 40);
+  G.World.placeRoom("security", 3, 50);
+  for (const r of G.World.rooms) if (r.type === "housekeeping" || r.type === "security") r.status = "occupied";
+  const population = G.People.population;
+  G.People.population = () => 300;
+  G.run(0.25);
+  G.People.population = population;
+  const reached = G.Clock.totalMinutes;
+  check(G.Ratings.stars === 3, "the tower didn't reach 3★");
+  check(notices.length === 1 && /3-star/.test(notices[0]) && /In a week, each sold condo will expect a parking space/.test(notices[0]), `reaching 3★ announced ${JSON.stringify(notices)}`);
+  check(G.Parking.residentsFrom === reached + 7 * G.MINUTES_PER_DAY, "the week's grace isn't a week from 3★");
+  check(/no parking space \(owners will expect one in 7 days\)/.test(G.Parking.describeCondo(condos[0])), `in the grace week, the condo says "${G.Parking.describeCondo(condos[0])}"`);
+  check(G.Parking.condoWarning(condos[0]) === null, "a condo warned about parking in the grace week");
+
+  const parkingStress = () => G.Stress.causesFor(condos.flatMap((c) => residentsOf(G, c))).find((c) => c.cause === "parking");
+  G.run(7 * G.MINUTES_PER_DAY - 1);
+  check(!parkingStress(), "residents minded having no space during the grace week");
+  check(notices.length === 1, `the grace week had another notice: ${notices[1]}`);
+  G.run(2);
+  check(notices.length === 2 && /2 of 2 sold condos are short of a space/.test(notices[1]), `the end of the week announced ${JSON.stringify(notices.slice(1))}`);
+  check(G.Parking.describeCondo(condos[0]) === "nowhere to park", `after the week, the condo says "${G.Parking.describeCondo(condos[0])}"`);
+  check(/2 of 2 sold condos/.test(G.Parking.condoWarning(condos[0])), "the condo's warning doesn't say how many are short");
+  G.run(G.MINUTES_PER_DAY);
+  const felt = parkingStress();
+  check(felt && nearly(felt.amount, 6 * G.NO_SPACE_STRESS), `a night after the week, six residents gained ${felt && felt.amount} from parking`);
+  check(notices.length === 2, "the notices repeat");
+});
+
+test("a night without a space adds stress, a night with one takes some off, and only from sold condos", () => {
+  const { G, condos, carParks } = condoTower();
+  G.runTo(1, 12);
+  const [first, second] = condos;
+  const night = (stress) => {
+    for (const p of G.People.list) p.stress = stress;
+    G.Parking.nightly();
+  };
+  const all = (condo, stress) => residentsOf(G, condo).length === 3 && residentsOf(G, condo).every((p) => nearly(p.stress, stress));
+  night(50);
+  check(all(first, 50) && all(second, 50), "a night in the grace week changed residents' stress");
+  G.Parking.setForResidents(carParks[0], true);
+  night(50);
+  check(all(first, 50 - G.SPACE_COMFORT), "a space given in the grace week is no comfort");
+
+  G.Parking.setForResidents(carParks[0], false);
+  G.Parking.residentsFrom = G.Clock.totalMinutes;
+  night(50);
+  check(all(first, 50 + G.NO_SPACE_STRESS) && all(second, 50 + G.NO_SPACE_STRESS), "residents with no space didn't gain NO_SPACE_STRESS");
+  check(G.People.list.filter((p) => p.role !== "resident").every((p) => p.stress === 50), "a night without parking stressed someone who isn't a resident");
+  check(/^stress \d+ \(pink\): mostly nowhere to park$/.test(G.Stress.roomReadout(first)), `the condo's stress reads "${G.Stress.roomReadout(first)}"`);
+
+  // One space between two condos: it goes to the one sold first.
+  G.People.list = G.People.list.filter((p) => p.role !== "shopper");
+  for (let space = 1; space < 5; space++) parkDriver(G, carParks[0], space);
+  G.Parking.setForResidents(carParks[0], true);
+  const [older, newer] = first.occupiedAt < second.occupiedAt ? [first, second] : [second, first];
+  night(50);
+  check(all(older, 50 - G.SPACE_COMFORT) && all(newer, 50 + G.NO_SPACE_STRESS), "the one space didn't go to the condo sold first");
+  check(G.Parking.shortageLabel() === "1 of 2 sold condos is short of a space", `the shortage reads "${G.Parking.shortageLabel()}"`);
+  night(0);
+  check(all(older, 0), "a space took someone's stress below 0");
+
+  // The bonus is worth far less than a day's rest, so it can't make up for
+  // bad elevators.
+  check(G.SPACE_COMFORT <= 2 && G.NO_SPACE_STRESS < 12, "parking weighs as much as a day's rest");
+
+  // The condo changes hands: nobody there wants a space until it's sold again.
+  G.Economy.moveOut(older, "Moved out", { stressed: true });
+  check(!G.Parking.residentSpaces().has(older) && G.Parking.residentSpaces().has(newer), "a condo that emptied kept its space");
+  check(G.Parking.describeCondo(older) === null && G.Parking.shortageLabel() === null, "a vacant condo still wants a space");
+});
+
+test("a car park is for visitors or residents, never both", () => {
+  const { G, condos, carParks } = condoTower();
+  const [a, b] = carParks;
+  const shop = room(G, "shop");
+  G.runTo(1, 12);
+  G.People.list = G.People.list.filter((p) => p.role !== "shopper");
+  check(!a.forResidents && !b.forResidents, "a new car park isn't for visitors");
+  check(G.Parking.residentSpaces().size === 0, "condos took spaces in visitors' car parks");
+  check(/^Parking for visitors · 0 of 5 spaces taken · \d+ drivers? today$/.test(G.Parking.describe(a)), `a visitors' car park reads "${G.Parking.describe(a)}"`);
+  check(/^2 of 2 sold condos are short of a space \(owners will expect one in \d days\)/.test(G.Parking.residentsNote(a)), `its note reads "${G.Parking.residentsNote(a)}"`);
+
+  // Switched with two drivers parked: they stay, nobody new comes, and the
+  // condos take the other spaces.
+  const drivers = [parkDriver(G, a, 0), parkDriver(G, a, 2)];
+  G.Parking.setForResidents(a, true);
+  check(G.Parking.pickFor(shop).carPark === b, "a driver was sent to a residents' car park");
+  const spaces = [...G.Parking.residentSpaces().values()];
+  check(spaces.length === 2 && spaces.every((s) => s.carPark === a) && spaces.map((s) => s.space).join() === "1,3", `the condos got spaces ${JSON.stringify(spaces.map((s) => s.space))}, not 1 and 3`);
+  check(G.Parking.describe(a) === "Parking for residents · 4 of 5 spaces taken (2 by visitors still to leave) · every sold condo has a space", `it reads "${G.Parking.describe(a)}"`);
+  check(G.Parking.warning(a) === null && G.Parking.residentsNote(a) === null, "a residents' car park has a warning meant for visitors'");
+  G.Parking.setForResidents(b, true);
+  check(G.Parking.pickFor(shop) === null, "with every car park for residents, a driver still came");
+
+  // The parked drivers finish and drive off from their own spaces.
+  let walkedOut = 0;
+  const startTrip = G.People.startTrip.bind(G.People);
+  G.People.startTrip = (p, target, ...rest) => {
+    startTrip(p, target, ...rest);
+    if (drivers.includes(p) && target === "offsite" && p.route) {
+      const end = p.route.legs.at(-1);
+      if (p.parking !== a || (end.type === "walk" && !nearly(end.toX, G.Parking.spaceX(a, p.space)))) walkedOut++;
+    }
+  };
+  let stay = 0;
+  while (drivers.some((d) => G.People.list.includes(d)) && stay++ < 600) G.run(1);
+  check(stay < 600, "drivers parked when their car park was switched never left");
+  check(walkedOut === 0, "a driver didn't go back to their own car");
+  check(!G.People.list.some((p) => p.parking), "a new driver parked in a residents' car park");
+  check([...G.Parking.residentSpaces().values()].map((s) => s.space).join() === "0,1", "the drivers' spaces weren't freed");
+
+  // Switching back frees the condos' spaces, and drivers come again.
+  G.Parking.setForResidents(a, false);
+  G.Parking.setForResidents(b, false);
+  check(G.Parking.residentSpaces().size === 0 && !("forResidents" in a), "switching back didn't free the condos' spaces");
+  check(G.Parking.pickFor(shop) !== null, "drivers can't use a car park switched back to visitors");
+
+  // Demolished: its condos move to another residents' car park, or go without.
+  G.Parking.setForResidents(a, true);
+  G.Parking.setForResidents(b, true);
+  G.World.demolishAt(-1, a.tileStart);
+  check([...G.Parking.residentSpaces().values()].every((s) => s.carPark === b) && G.Parking.shortage().short === 0, "condos didn't move to the other car park");
+  G.World.demolishAt(-1, b.tileStart);
+  check(G.Parking.shortage().short === 2, "condos kept spaces in a demolished car park");
+  check(condos.every((c) => c.status === "occupied"), "demolishing a car park moved a condo out");
+});
+
+test("a parking space changes nothing about how residents travel", () => {
+  // The same tower and dice twice, with a residents' car park in one.
+  const trips = (forResidents) => {
+    const { G, carParks } = condoTower();
+    G.World.rooms = G.World.rooms.filter((r) => r.type !== "shop"); // no drivers, whose dice would differ
+    for (const c of carParks) G.Parking.setForResidents(c, forResidents);
+    const log = [];
+    const startTrip = G.People.startTrip.bind(G.People);
+    G.People.startTrip = (p, target, ...rest) => {
+      startTrip(p, target, ...rest);
+      if (p.role === "resident") log.push(`${p.id} ${G.Clock.totalMinutes} ${target} ${JSON.stringify(p.route)}`);
+    };
+    G.runTo(10, 12); // past the week's grace
+    return { log, G };
+  };
+  const without = trips(false);
+  const withSpace = trips(true);
+  check(without.log.length > 50, `only ${without.log.length} trips by residents in ten days`);
+  check(without.log.join("\n") === withSpace.log.join("\n"), "residents with a space travelled differently");
+  check(withSpace.log.every((line) => !/"floor":-1|"toFloor":-1/.test(line)), "a resident went to the basement");
+  check(withSpace.G.People.list.every((p) => p.role !== "resident" || !p.parking), "a resident was given a car to walk to");
+});
+
+test("who a car park is for, and the week's grace, are saved", () => {
+  const { G, condos, carParks } = condoTower();
+  G.Parking.setForResidents(carParks[1], true);
+  G.runTo(3, 10);
+  const text = G.SaveGame.exportText();
+  const H = newGame();
+  check(H.SaveGame.load(text), "the save didn't load");
+  check(unsaved(H.SaveGame.exportText()) === unsaved(text), "it saves differently once loaded");
+  check(H.Parking.residentsFrom === G.Parking.residentsFrom, "the week's grace started over");
+  const spots = (g) => [...g.Parking.residentSpaces()].map(([c, s]) => `${c.id}:${s.carPark.id}:${s.space}`).join();
+  check(spots(H) === spots(G) && H.Parking.residentSpaces().size === condos.length, "condos have different spaces once loaded");
+  const heard = [];
+  H.ctx.UI.announce = (t) => /^Break-in/.test(t) || heard.push(t);
+  G.reseed(9);
+  H.reseed(9);
+  G.run(3 * 1440);
+  H.run(3 * 1440);
+  check(!heard.length, `the notice came again after loading: ${heard}`);
+  check(unsaved(H.SaveGame.exportText()) === unsaved(G.SaveGame.exportText()), "the reloaded game drifted from the original");
+
+  const damaged = {
+    "a shop for residents": (d) => (d.world.rooms.find((r) => r.type === "shop").forResidents = true),
+    "a car park for a word": (d) => (d.world.rooms.find((r) => r.type === "parking").forResidents = "cats"),
+    "a grace week that isn't a time": (d) => (d.parking.residentsFrom = "soon"),
+    "a grace week that's missing": (d) => (d.parking = {}),
+  };
+  for (const [what, damage] of Object.entries(damaged)) {
+    const d = JSON.parse(text);
+    damage(d);
+    check(!newGame().SaveGame.parse(JSON.stringify(d), true), `a save with ${what} loaded`);
+  }
+});
+
+test("an older 3★ save gets the notice and the week's grace once it's played", () => {
+  const text = fs.readFileSync(path.join(ROOT, "tests", "saves", "day-85.json"), "utf8");
+  const G = newGame();
+  const notices = [];
+  G.ctx.UI.announce = (t) => notices.push(t);
+  check(G.SaveGame.load(text), "the day-85 save didn't load");
+  check(G.World.rooms.every((r) => !r.forResidents), "an old save's car park isn't for visitors");
+  check(G.Parking.residentsFrom === null && unsaved(G.SaveGame.exportText()) === unsaved(text), "loading an old save changed it before it was played");
+  const loadedAt = G.Clock.totalMinutes;
+  G.run(0.25);
+  check(notices.length === 1 && /^In a week, each sold condo will expect/.test(notices[0]), `playing on announced ${JSON.stringify(notices)}`);
+  check(G.Parking.residentsFrom >= loadedAt + 7 * 1440 && G.Parking.residentsFrom <= loadedAt + 7 * 1440 + 1, "the old save's grace isn't a week");
+  const { condos, short } = G.Parking.shortage();
+  check(condos === 29 && short === 29, `${short} of ${condos} condos are short, expected 29 of 29`);
+  // Two of its four car parks (20 spaces each) are enough.
+  for (const r of G.World.rooms.filter((r) => r.type === "parking").slice(0, 2)) G.Parking.setForResidents(r, true);
+  G.run(30); // drivers parked overnight, if any, are gone
+  check(G.Parking.shortage().short === 0, "two car parks of 20 aren't enough for 29 condos");
 });
 
 // --- Saving -----------------------------------------------------------------
