@@ -246,20 +246,21 @@ test("rent, payday, upkeep and wages at midnight", () => {
 test("a condo sells when its residents move in, and isn't refunded once sold", () => {
   const G = newGame();
   G.money(1e6);
-  G.World.buildFloorRun(0, 0, 59);
+  for (let f = 0; f <= 1; f++) G.World.buildFloorRun(f, 0, 59);
   build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
-  build(G, G.World.placeRoom("condo", 0, 20), "a condo");
-  build(G, G.World.placeRoom("condo", 0, 40), "another condo");
+  build(G, G.World.placeTransit("stairs", 10, 0, 1), "stairs to 2F");
+  build(G, G.World.placeRoom("condo", 1, 20), "a condo");
+  build(G, G.World.placeRoom("condo", 1, 40), "another condo");
   const [sold, unsold] = G.World.rooms.filter((r) => r.type === "condo");
   G.World.setRoomStatus(sold, "movingIn");
   let before = G.World.money;
   G.Economy.onArrived(sold);
   check(G.World.money - before === 30000, `a condo sale paid ${G.World.money - before}, expected $30,000`);
   before = G.World.money;
-  G.World.demolishAt(0, 45);
+  G.World.demolishAt(1, 45);
   check(G.World.money - before === 10000, `demolishing an unsold condo refunded ${G.World.money - before}, expected half its $20,000`);
   before = G.World.money;
-  G.World.demolishAt(0, 25);
+  G.World.demolishAt(1, 25);
   check(G.World.money === before, `demolishing a sold condo refunded ${G.World.money - before}, expected nothing`);
 });
 
@@ -267,11 +268,12 @@ test("the weekly review: red studios move out, quiet shops close", () => {
   const G = newGame();
   G.money(1e6);
   G.Ratings.stars = 2;
-  G.World.buildFloorRun(0, 0, 59);
+  for (let f = 0; f <= 1; f++) G.World.buildFloorRun(f, 0, 59);
   build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
-  build(G, G.World.placeRoom("sewing", 0, 20), "a studio");
+  build(G, G.World.placeTransit("stairs", 10, 0, 1), "stairs to 2F");
+  build(G, G.World.placeRoom("sewing", 1, 20), "a studio");
   build(G, G.World.placeRoom("shop", 0, 30), "a shop");
-  build(G, G.World.placeRoom("condo", 0, 40), "a condo");
+  build(G, G.World.placeRoom("condo", 1, 40), "a condo");
   G.runTo(1, 12); // Tuesday noon: everyone's moved in
   const studio = room(G, "sewing");
   const shop = room(G, "shop");
@@ -294,9 +296,10 @@ test("hotel guests stay 1–3 nights, 1–2 if they arrive on a Friday or Saturd
   const G = newGame();
   G.money(1e6);
   G.Ratings.stars = 2;
-  G.World.buildFloorRun(0, 0, 39);
+  for (let f = 0; f <= 1; f++) G.World.buildFloorRun(f, 0, 39);
   build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
-  build(G, G.World.placeRoom("single", 0, 20), "a Single");
+  build(G, G.World.placeTransit("stairs", 10, 0, 1), "stairs to 2F");
+  build(G, G.World.placeRoom("single", 1, 20), "a Single");
   const single = room(G, "single");
   const stays = (dayOfWeek) => {
     const nights = new Set();
@@ -321,7 +324,7 @@ test("break-ins come at night from 2★, and never under guard", () => {
   for (let f = 0; f <= 1; f++) G.World.buildFloorRun(f, 0, 59);
   build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
   build(G, G.World.placeTransit("stairs", 20, 0, 1), "stairs");
-  build(G, G.World.placeRoom("jewellery", 0, 30), "a jewellery studio");
+  build(G, G.World.placeRoom("jewellery", 1, 30), "a jewellery studio");
   const studio = room(G, "jewellery");
   let robbed = 0;
   const breakIn = G.Security.breakIn.bind(G.Security);
@@ -352,8 +355,8 @@ test("break-ins come at night from 2★, and never under guard", () => {
   G.ctx.Math.random = random;
   check(robbed === 1, `one loaded night at 2★ with no guards gave ${robbed} break-ins, expected 1`);
 
-  // A Security office upstairs, its guards in: loaded nights rob nothing.
-  build(G, G.World.placeRoom("security", 1, 30), "a Security office");
+  // A Security office along from it, its guards in: loaded nights rob nothing.
+  build(G, G.World.placeRoom("security", 1, 40), "a Security office");
   G.runTo(4, 23); // guards hired and on shift
   const office = room(G, "security");
   check(office.status === "occupied" && G.Security.onDuty(office), "the Security office's guards aren't on duty at 11pm");
@@ -558,6 +561,35 @@ test("basements: 3★, B10 at most, the right rooms, half back", () => {
   const before = G.World.money;
   G.World.demolishAt(-5, 3);
   check(G.World.money - before === 200, `demolishing a basement tile refunded ${G.World.money - before}, expected $200`);
+});
+
+test("the ground floor is for the lobby and storefronts", () => {
+  const G = newGame();
+  G.money(1e8);
+  G.Ratings.stars = 4;
+  for (let f = 0; f <= 1; f++) G.World.buildFloorRun(f, 0, 119);
+  for (const type of ["sewing", "pottery", "woodwork", "jewellery", "condo", "single", "twin", "housekeeping", "security"]) {
+    const refused = G.World.placeRoom(type, 0, 0);
+    check(!refused.ok && /ground floor is for the lobby, shops.* on 2F or higher$/.test(refused.reason), `a ${type} on the ground floor: ${JSON.stringify(refused)}`);
+    check(G.World.canPlaceRoom(type, 1, 0).ok, `a ${type} couldn't go on 2F`);
+  }
+  let x = 0;
+  for (const type of ["lobby", "shop", "cafe", "restaurant", "snackbar", "planter", "bench", "mural", "fountain", "planterStrip"]) {
+    build(G, G.World.placeRoom(type, 0, x), `a ${type} on the ground floor`);
+    x += G.ROOM_TYPES[type].width;
+  }
+
+  // A tower from before the rule keeps what it has down there, and lets it.
+  build(G, G.World.placeTransit("stairs", 0, 0, 1), "stairs");
+  const old = { id: G.World.nextId++, type: "sewing", floor: 0, tileStart: x, status: "vacant" };
+  G.World.rooms.push(old);
+  G.World.emit("roomAdded", old); // so its makers are on their way
+  const H = newGame();
+  check(H.SaveGame.load(G.SaveGame.exportText()), "a save with a studio on the ground floor didn't load");
+  const kept = H.World.rooms.find((r) => r.id === old.id);
+  check(kept && kept.floor === 0, "loading a save lost its ground-floor studio");
+  H.runTo(1, 12);
+  check(kept && kept.status === "occupied", `an old save's ground-floor studio is ${kept && kept.status} by Tuesday noon`);
 });
 
 test("a car park nobody can get anywhere from says so", () => {
@@ -1054,19 +1086,21 @@ test("car parks are priced per bay, and an old one keeps its size and price", ()
   check(G.World.money - money === 10000, `demolishing an old car park refunded ${G.World.money - money}, expected $10,000`);
 });
 
-// A row of studios, a condo and Singles by the lobby, everyone moved in.
+// A row of studios, a condo and Singles on 2F, up the stairs from the
+// lobby, everyone moved in.
 function rentTower() {
   const G = newGame();
   G.money(1e7);
   G.Ratings.stars = 2;
-  G.World.buildFloorRun(0, 0, 99);
+  for (let f = 0; f <= 1; f++) G.World.buildFloorRun(f, 0, 99);
   build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
-  build(G, G.World.placeRoom("sewing", 0, 20), "studio A");
-  build(G, G.World.placeRoom("sewing", 0, 28), "studio B");
-  build(G, G.World.placeRoom("sewing", 0, 36), "studio C");
-  build(G, G.World.placeRoom("condo", 0, 44), "a condo");
-  build(G, G.World.placeRoom("single", 0, 60), "a Single");
-  build(G, G.World.placeRoom("single", 0, 66), "another Single");
+  build(G, G.World.placeTransit("stairs", 10, 0, 1), "stairs to 2F");
+  build(G, G.World.placeRoom("sewing", 1, 20), "studio A");
+  build(G, G.World.placeRoom("sewing", 1, 28), "studio B");
+  build(G, G.World.placeRoom("sewing", 1, 36), "studio C");
+  build(G, G.World.placeRoom("condo", 1, 44), "a condo");
+  build(G, G.World.placeRoom("single", 1, 60), "a Single");
+  build(G, G.World.placeRoom("single", 1, 66), "another Single");
   G.runTo(1, 12); // Tuesday noon: everyone's moved in
   const [A, B, C] = G.World.rooms.filter((r) => r.type === "sewing");
   return { G, A, B, C, condo: room(G, "condo") };
@@ -1098,9 +1132,10 @@ test("rent levels: studios pay and put up with stress by their level", () => {
 test("a condo sells and refunds at its level, and keeps its owners' line", () => {
   const G = newGame();
   G.money(1e6);
-  G.World.buildFloorRun(0, 0, 59);
+  for (let f = 0; f <= 1; f++) G.World.buildFloorRun(f, 0, 59);
   build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
-  build(G, G.World.placeRoom("condo", 0, 20), "a condo");
+  build(G, G.World.placeTransit("stairs", 10, 0, 1), "stairs to 2F");
+  build(G, G.World.placeRoom("condo", 1, 20), "a condo");
   const condo = room(G, "condo");
   G.Economy.setRentLevel(condo, "low");
   G.World.setRoomStatus(condo, "movingIn");
@@ -1219,9 +1254,9 @@ test("a studio whose makers left stressed sits empty for days; a rebuilt one re-
   check(A.moveInAt === monday, "raising the rent put off new makers past Monday morning");
 
   // Knocked down and built again, it's a new room: hours, not days.
-  G.World.demolishAt(0, A.tileStart);
-  build(G, G.World.placeRoom("sewing", 0, 20), "the studio, rebuilt");
-  const rebuilt = G.World.roomAt(0, 20);
+  G.World.demolishAt(1, A.tileStart);
+  build(G, G.World.placeRoom("sewing", 1, 20), "the studio, rebuilt");
+  const rebuilt = G.World.roomAt(1, 20);
   const hours = (rebuilt.moveInAt - G.Clock.totalMinutes) / 60;
   check(!rebuilt.hardToLet && hours >= 1 && hours <= 4, `a rebuilt studio re-lets in ${hours.toFixed(1)} hours`);
 });

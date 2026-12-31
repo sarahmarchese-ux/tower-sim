@@ -65,6 +65,11 @@
 // and what was paid for them (`paid`), on the room: see roomWidth and
 // roomCost below.
 //
+// The ground floor is the tower's front door, kept for the lobby and for
+// storefronts: studios, condos, hotel rooms, Housekeeping and Security
+// offices (`ground: false`) go on any floor above it. Only building is
+// refused: one that an older save has down there stays, and works as ever.
+//
 // Decorations (milestone 14b) are just for looks: planters, benches, murals
 // and fountains, unlocked from the start, on any floor above ground. They
 // have no tenants, make no noise and pass none (noise on a floor only
@@ -94,11 +99,11 @@ const BASEMENTS_AT_STARS = 3;
 const ROOM_TYPES = {
   lobby: { name: "Lobby", width: 20, cost: 0, sized: true, joins: true, color: "#d8c9a3", groundOnly: true, allowsTransit: true, tenants: 0, noise: 0 },
   skyLobby: { name: "Sky Lobby", plural: "Sky lobbies", width: 20, cost: 0, sized: true, joins: true, color: "#e6dcc0", everyFloors: 15, unlocksAt: 4, allowsTransit: true, tenants: 0, noise: 0 },
-  sewing: { name: "Sewing Studio", width: 8, cost: 9000, color: "#c9a0dc", underground: false, tenants: 2, role: "maker", noise: 1, rentPerWeek: 11200 },
-  pottery: { name: "Pottery Studio", width: 10, cost: 11000, color: "#d2965a", underground: false, tenants: 2, role: "maker", noise: 2, rentPerWeek: 12600 },
-  woodwork: { name: "Woodwork Studio", width: 12, cost: 10000, color: "#8b5e34", underground: false, tenants: 3, role: "maker", noise: 3, rentPerWeek: 9100 },
-  jewellery: { name: "Jewellery Studio", width: 6, cost: 15000, color: "#f4d35e", underground: false, tenants: 1, role: "maker", noise: 0, rentPerWeek: 17500 },
-  condo: { name: "Condo", width: 16, cost: 20000, color: "#a3c9d8", underground: false, tenants: 3, role: "resident", noise: 0, salePrice: 30000 },
+  sewing: { name: "Sewing Studio", width: 8, cost: 9000, color: "#c9a0dc", underground: false, ground: false, tenants: 2, role: "maker", noise: 1, rentPerWeek: 11200 },
+  pottery: { name: "Pottery Studio", width: 10, cost: 11000, color: "#d2965a", underground: false, ground: false, tenants: 2, role: "maker", noise: 2, rentPerWeek: 12600 },
+  woodwork: { name: "Woodwork Studio", width: 12, cost: 10000, color: "#8b5e34", underground: false, ground: false, tenants: 3, role: "maker", noise: 3, rentPerWeek: 9100 },
+  jewellery: { name: "Jewellery Studio", width: 6, cost: 15000, color: "#f4d35e", underground: false, ground: false, tenants: 1, role: "maker", noise: 0, rentPerWeek: 17500 },
+  condo: { name: "Condo", width: 16, cost: 20000, color: "#a3c9d8", underground: false, ground: false, tenants: 3, role: "resident", noise: 0, salePrice: 30000 },
   shop: {
     name: "Craft Shop", width: 10, cost: 15000, color: "#8fd1a8", tenants: 1, role: "shopkeeper", noise: 0, unlocksAt: 2,
     keeperHours: [[9, 10], [20, 21]], // arrives 9–10am, leaves 8–9pm
@@ -134,15 +139,15 @@ const ROOM_TYPES = {
     },
     servingHours: [10, 21], // when it's busy (and noisy), every day
   },
-  single: { name: "Single Room", width: 6, cost: 10000, color: "#e9a6a6", underground: false, tenants: 1, role: "guest", noise: 0, ratePerNight: 2000, parties: ["buyer"], unlocksAt: 2 },
-  twin: { name: "Twin Room", width: 10, cost: 17000, color: "#e08f9a", underground: false, tenants: 2, role: "guest", noise: 0, ratePerNight: 2800, parties: ["tourists", "buyer"], unlocksAt: 2 },
+  single: { name: "Single Room", width: 6, cost: 10000, color: "#e9a6a6", underground: false, ground: false, tenants: 1, role: "guest", noise: 0, ratePerNight: 2000, parties: ["buyer"], unlocksAt: 2 },
+  twin: { name: "Twin Room", width: 10, cost: 17000, color: "#e08f9a", underground: false, ground: false, tenants: 2, role: "guest", noise: 0, ratePerNight: 2800, parties: ["tourists", "buyer"], unlocksAt: 2 },
   housekeeping: {
-    name: "Housekeeping", plural: "Housekeeping rooms", width: 8, cost: 12000, color: "#b8d8d0", tenants: 2, role: "housekeeper", noise: 0, unlocksAt: 2,
+    name: "Housekeeping", plural: "Housekeeping rooms", width: 8, cost: 12000, color: "#b8d8d0", tenants: 2, role: "housekeeper", noise: 0, unlocksAt: 2, ground: false,
     shiftHours: [[8.75, 9.25], [16.75, 17.25]], // 9am–5pm, every day
     wagesPerDay: 500,
   },
   security: {
-    name: "Security Office", width: 8, cost: 20000, color: "#9fb0c8", tenants: 2, role: "guard", noise: 0, unlocksAt: 2,
+    name: "Security Office", width: 8, cost: 20000, color: "#9fb0c8", tenants: 2, role: "guard", noise: 0, unlocksAt: 2, ground: false,
     shiftHours: [[19.5, 20.5], [5.5, 6.5]], // 8pm–6am, every night
     wagesPerDay: 800,
     reach: 5, // floors above and below it protects
