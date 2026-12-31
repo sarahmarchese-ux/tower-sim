@@ -196,8 +196,13 @@ A trial of the other three in the same tower (8 days, two runs each):
 None of them moved the average elevator wait of 8.6–8.7 minutes. They're
 all small enough to be safe. A planter at 10% can't be noticed, even by the
 person it helps: someone resting all day loses 12 stress, and would lose
-about 13. At 50% they'd lose 18, and the tower as a whole hardly changes,
-so 50% is suggested.
+about 13.
+
+At 50% they'd lose up to 18. In four more pairs of runs, following only the
+people beside the planters, their average stress while resting went from
+31–32 to 29–31, and 21–26% of them were in the red instead of 21–27%. That
+is less than the numbers suggest, as nobody rests all day. The tower as a
+whole hardly changed, so 50% is suggested: gentle, but not nothing.
 
 A fountain in the lobby doesn't cost the tower an entrance: people come and
 go anywhere along any stretch of lobby, so one that's split in two still
