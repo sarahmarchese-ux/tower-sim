@@ -48,6 +48,10 @@ const UI = {
         const Who = visitors.who[0].toUpperCase() + visitors.who.slice(1);
         this.addWarning(tip, `Too few ${visitors.who}: closes at the weekly review if takings stay under ${World.formatMoney(visitors.quietPerDay)} a day. ${Who} give up on long trips: bring it nearer the lobby or the elevators.`);
       }
+      const stayedAway = isStorefront(room) && room.status === "occupied" ? Shops.stayedAwayToday(room) : 0;
+      if (stayedAway > 0) {
+        this.addWarning(tip, `${stayedAway} visitor${stayedAway === 1 ? "" : "s"} stayed away today: too far. Bring it closer to a lobby, elevator or car park.`);
+      }
       if (isHotel(room)) {
         const loudByDay = Stress.noiseAt(room, "working") >= 2;
         const loudAtNight = Stress.noiseAt(room, "evening") >= 2;

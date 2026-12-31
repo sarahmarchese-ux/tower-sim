@@ -689,6 +689,19 @@ try {
     check(/(Waiting now: \d+|Nobody waiting now)/.test(shaft) && /Last hour: /.test(shaft), `the shaft's tooltip has no queue or last hour: "${shaft}"`);
     check(!/NaN|undefined/.test(shaft), `bad shaft tooltip: "${shaft}"`);
     await page.mouse.move(5, 5);
+
+    // A shop that visitors have stayed away from says so.
+    const shop = await page.evaluate(() => {
+      const room = World.rooms.find((r) => r.type === "shop" && r.status === "occupied");
+      if (!room) return null;
+      Shops.recordStayedAway(room);
+      return { floor: room.floor, tile: room.tileStart };
+    });
+    if (!shop) return fail("no occupied shop to hover");
+    const s = await spot(shop.tile + 1, shop.floor);
+    await page.mouse.move(s.x, s.y);
+    await page.waitForFunction(() => /stayed away today: too far/.test(document.getElementById("tooltip").textContent), null, { timeout: 2000 });
+    await page.mouse.move(5, 5);
   });
 
   await step("keys, mouse and dialogs", async () => {
