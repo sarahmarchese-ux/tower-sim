@@ -527,7 +527,51 @@ try {
     await page.mouse.move(p.x, p.y);
     await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
     const tip = await page.textContent("#tooltip");
-    check(/^Parking · \d+ of 20 spaces taken · \d+ drivers? today$/.test(tip), `the car park's tooltip reads "${tip}"`);
+    check(/^Parking for visitors · \d+ of 20 spaces taken · \d+ drivers? today/.test(tip), `the car park's tooltip reads "${tip}"`);
+    await page.mouse.move(5, 5);
+  });
+
+  await step("a car park for residents", async () => {
+    // 3★ gave condo owners a week's notice, and a condo is sold by now.
+    check(/In a week, each sold condo will expect a parking space/.test(await page.textContent("#banner")), "the 3★ banner didn't give notice of resident parking");
+    const condo = await page.evaluate(() => {
+      const r = World.rooms.find((r) => r.type === "condo" && r.status === "occupied");
+      return r && { floor: r.floor, tile: r.tileStart };
+    });
+    if (!condo) return fail("no sold condo to give a space to");
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const p = await spot(tile, floor);
+      await page.mouse.move(p.x, p.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      return page.textContent("#tooltip");
+    };
+    let tip = await tipAt(condo.tile + 1, condo.floor);
+    check(/no parking space \(owners will expect one in \d days\)/.test(tip), `the condo's tooltip reads "${tip}"`);
+    tip = await tipAt(22, -1);
+    check(/\d of \d sold condos? (is|are) short of a space/.test(tip), `the visitors' car park's tooltip reads "${tip}"`);
+
+    // With nothing in hand, clicking the car park says who it's for.
+    await clickAt(22, -1);
+    check(await page.isVisible("#roompanel"), "clicking a car park with no tool didn't open its panel");
+    check((await page.textContent("#roompanel-title")) === "Parking on B1", "the panel isn't the car park's");
+    check((await page.textContent("#roompanel button.active")).startsWith("Visitors"), "a new car park isn't set to Visitors");
+    await page.click('#roompanel button[data-level="residents"]');
+    check((await page.textContent("#roompanel button.active")).startsWith("Residents"), "picking Residents didn't light it up");
+    await page.click("#roompanel-floor");
+    check(/^1 car park on B1 set to Residents$/.test(await page.textContent("#hint")), "setting the floor didn't say so");
+    tip = await tipAt(22, -1);
+    check(/^Parking for residents · \d+ of 20 spaces taken.* · every sold condo has a space$/.test(tip), `the residents' car park's tooltip reads "${tip}"`);
+    tip = await tipAt(condo.tile + 1, condo.floor);
+    check(/has a parking space/.test(tip), `with a space, the condo's tooltip reads "${tip}"`);
+
+    // Back to visitors, for the drivers later on; a rent panel still opens after it.
+    await page.click('#roompanel button[data-level="visitors"]');
+    check(await page.evaluate(() => World.rooms.every((r) => !r.forResidents)), "picking Visitors didn't switch the car park back");
+    await clickAt(condo.tile + 1, condo.floor);
+    check((await page.locator("#roompanel .levels button").count()) === 4, "the condo's panel doesn't show the four rent levels");
+    await page.keyboard.press("Escape");
     await page.mouse.move(5, 5);
   });
 

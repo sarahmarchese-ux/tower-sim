@@ -25,12 +25,12 @@ for Floor, the Lobby, Sky Lobby and elevators). Esc, a right-click, or clicking 
 button again puts it down. Scroll around with a right-drag, the mouse wheel
 (or a trackpad), or the arrow keys / WASD. Hover a room or an elevator shaft
 for details. With nothing picked, click a studio, condo or hotel room to set
-its rent level. Space pauses, and 1 and 3 set the speed.
+its rent level, or a car park to choose who parks there. Space pauses, and 1 and 3 set the speed.
 
 On a touch screen, tap to build, and drag a finger to scroll (or, with
 Floor, Lobby, Sky Lobby or Elevator picked, to build along the drag; two fingers still
 scroll). Tap a room for its details (and, for a studio, condo or hotel room,
-its rent level).
+its rent level, or for a car park, who it's for).
 
 ## Tests
 
@@ -74,7 +74,13 @@ keeps makers at stress 70, at High loses them at 60, a condo sells and
 refunds at its level and its owners keep their line, a Very low hotel room
 books more often, earns less and keeps its guests at 70); a studio whose
 makers left stressed sitting empty for days, and a rebuilt one re-letting in
-hours; 4★ needing both 600 people and 15 floors (basements and
+hours; resident parking (nothing before 3★, one notice and a week's grace
+for a new 3★ tower and for the day-85 save, 2 stress a night without a space
+and 1 off with one, a single space going to the condo sold first, no
+drivers in a residents' car park and no condos in a visitors' one, a car
+park switched with drivers parked, a condo changing hands, demolition,
+residents making exactly the same trips either way, and saving and
+loading); 4★ needing both 600 people and 15 floors (basements and
 demolished floors don't count), and never being lost; sky lobbies (4★,
 only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
 no way in or out, but a place to change elevators); express elevators
@@ -110,7 +116,9 @@ money, the message and the stress tooltip), builds a Security office and
 runs three nights with every valuable room tried every night (nothing is
 taken), checks the 3★ and 4★ checklists and the basement, Parking and Snack Bar locks,
 digs a basement, builds a Snack Bar on B1, drags out a 4-bay car park
-($100,000, 20 spaces), runs it (and the Snack Bar) for 2 days, builds a
+($100,000, 20 spaces), runs it (and the Snack Bar) for 2 days, clicks it to
+keep it for residents and then for visitors again (checking its tooltip and
+a condo's), builds a
 bench and a planter strip from the Decor button (and not a fountain in the
 basement) and a staff lift (locked before 2★; hovering it says it's staff
 only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
@@ -140,6 +148,32 @@ npm run smoke
 (The game itself still needs no install; `package.json` is only for the tests.)
 
 ## Status
+
+**Since Milestone 15: parking for residents.** The first slice of the
+[amenities plan](docs/amenities-plan.md) to be built.
+
+- **From 3★, each sold condo wants one parking space**, shared by its
+  household. With no tool picked, click a car park and choose **Residents**
+  or **Visitors**, or set every car park on its floor at once. Only those
+  people use it. Every car park starts as Visitors.
+- **There's a week's notice.** It starts when a tower reaches 3★, or when
+  you first play on an older 3★ save. After that, residents without a space
+  gain 2 stress every night, shown as "nowhere to park". Those with one lose
+  1, from the first night. A full day's rest takes off 12, so elevators
+  still matter most.
+- **Spaces go to the condos sold longest ago first.** Residents still come
+  and go by the lobby: a space isn't a way in. A car park switched to
+  Residents takes no new drivers, and the ones already there finish their
+  visit.
+- **Hover a car park or a condo** to see how many condos are short of a
+  space.
+- In the day-85 test tower, over two weeks and four runs, residents'
+  average stress went from 20–24 to 23–27 with no spaces for them, and 1–2
+  of 29 condos moved out rather than 0–1. With two of its four car parks
+  for residents it was 19–23, but drivers fell from 206–209 a day to
+  159–162, which took visitor spending from $35,400–36,200 a day to
+  $33,800–34,400.
+- Older saves load and save back unchanged.
 
 **Milestone 15: height and 4★.** A new star to aim for, and a way to make
 a very tall tower bearable.
@@ -857,26 +891,28 @@ or visiting a GitHub Pages link.
 - `security.js` — night-time break-ins, and the Security offices whose
   guards stop them within 5 floors.
 - `parking.js` — car parks: which one a driver uses, their spaces (5 a
-  bay), and the car park's tooltip.
+  bay), which condos have a space in those kept for residents and what
+  that does to their stress, the week's grace, and the car park's tooltip.
 - `ratings.js` — the star rating, its population targets and the rooms
   or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
   rooms; 3★ unlocks basements, Parking and the Snack Bar; 4★ asks for a tower
   15 floors high).
 - `stress.js` — each person's stress: trips (and what an express ride
-  takes off one), noise, break-ins, rest, what
+  takes off one), noise, break-ins, nowhere to park, rest, what
   caused it over the last week, and the weekly review that decides who
   moves out (at the line their rent level sets).
 - `save.js` — saving the whole game to the browser and loading it back,
   turning pointers between objects into ids and back.
 - `input.js` — turns mouse events into grid coordinates and tool actions
   (left-click/drag builds; see camera.js for the right-click pan split;
-  with no tool, a click opens a room's rent panel).
+  with no tool, a click opens a room's rent panel, or a car park's).
 - `clock.js` — game time as one number (minutes elapsed), and the pause/speed
   controls on top of it.
 - `ui.js` — the HTML toolbar (and its Decor row), money display, clock
-  controls, status hint, tooltips and the rent panel.
+  controls, status hint, tooltips, the rent panel, and the same panel for
+  who a car park is for.
 - `render.js` — draws everything each frame: the sky (colored by time of
   day), the grid, built floors, rooms, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
-  people, shops, hotels, stress, economy, ratings), and redraw.
+  people, shops, hotels, stress, economy, ratings, parking), and redraw.

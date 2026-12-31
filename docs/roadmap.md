@@ -13,10 +13,42 @@ guards are on duty. Milestone 16 makes guards respond. New incidents, such
 as a fire, happen in the tower, and guards go to the scene. How the tower
 copes depends on how quickly they can get there.
 
-To decide when it's scoped: which incidents there are and how often, what
-an incident costs or does to the people nearby, how guards get there (the
-staff lift, elevators, stairs), how it fits with today's break-ins, and
-whether incidents start in towers from older saves.
+Decided on 2026-12-31, four kinds of incident:
+
+| Incident | Where | If guards are slow |
+| --- | --- | --- |
+| **Kitchen fire** | Restaurants and cafés | It spreads to the rooms next door, and people nearby are hurt or stressed |
+| **Burst pipe** | Condos and hotel rooms | Water drips to the floor below, closing rooms until they're cleaned up |
+| **Workshop accident** | Any studio | The studio loses stock and closes for a few days |
+| **Stuck elevator** | Any elevator | The people inside get more and more stressed |
+
+A workshop accident is told in the studio's own craft, so no one craft is
+picked on: a kiln mishap in pottery, a jammed machine in sewing, a sawdust
+fire in woodwork, a torch flare-up in jewellery.
+
+**When they start:** at 3★ (decided on 2026-12-31). Security offices unlock at 2★, and earning 3★
+takes one with its guards hired. A notice comes first, then about two
+weeks' grace, so they don't start in the same week that condo owners begin
+to expect parking.
+
+Suggested, not yet decided:
+
+- Older saves already at 3★ get the same notice and grace.
+- About one incident every week or two, so each is a story, not a nuisance.
+- Build the kitchen fire and burst pipe first, and the stuck elevator last
+  and gently: elevators are already the biggest cause of stress.
+
+To decide when it's scoped: what each incident costs, how guards get there
+(the staff lift, elevators, stairs) and whether they skip the queues, what
+happens by day, when no guards are on duty (they work 8pm–6am), and how it
+fits with today's break-ins.
+
+It also brings a **clinic** (decided on 2026-12-31): a small urgent care
+clinic, not a full hospital. It looks after people hurt in an incident,
+and perhaps people who are badly stressed. It shouldn't rescue everyone
+before the weekly review, or elevators would stop mattering. Still to
+decide: who goes there and from how far, what a visit does, its staff,
+size, cost and star, and where it can be built.
 
 ## Milestone 17: tools and polish (intended, not yet scoped)
 
@@ -31,9 +63,119 @@ overview panel shows, and how a tower's name is shown and saved.
 
 ## Amenities for residents (drafted, not yet placed)
 
-A Residents' Lounge, and parking that condo owners come to expect. The
-draft is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
-which milestone it belongs to.
+A Residents' Lounge, a Makers' Common Room, and parking that condo owners
+come to expect. The draft is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
+which milestone it belongs to. Decided on 2026-12-31: condo owners expect
+parking from 3★, the lounge unlocks at 4★, and the common room at 3★.
+Resident parking is built; the other two aren't yet.
+
+## 4★ rewards and the road to 5★ (intended, not yet scoped)
+
+Reaching 4★ should feel like a reward. Today it unlocks sky lobbies and
+express elevators, and nothing comes after it. Decided on 2026-12-31:
+
+- 4★ also unlocks these perks:
+  - **The Residents' Lounge** ([amenities-plan.md](amenities-plan.md)).
+  - **An arcade**, with a quilt game and a dungeon adventure to play in it
+    (see Entertainment below).
+  - **A Rooftop Garden**, on the top floor only. It cheers up residents on
+    the floors below, and nobody has to travel to it.
+  - **A Makers' Market**, a weekend event in the lobby that brings a crowd
+    of shoppers.
+- 4★ brings more goals to work towards, leading to a 5★.
+
+**5★ asks for three things.** The goals are decided; the numbers are first
+guesses, to tune in playtests:
+
+| Goal | Target |
+| --- | --- |
+| Busy | 1,000 people |
+| Tall | 30 floors, where the second sky lobby goes |
+| Happy | At least 3 in 4 makers and residents out of the red (stress under 65), every day for a week |
+
+The top bar counts the happy days, such as "Happy: 4 / 7 days". A bad day
+starts the count again. Like every star, 5★ is never lost.
+
+The happy goal comes after the things that make people happy: resident
+parking, the Residents' Lounge, the Makers' Common Room
+([amenities-plan.md](amenities-plan.md)) and entertainment (below). In the
+day-72 tower, 77–89% were out of the red each morning over eight days (three
+runs), so a tower of about 480 people would pass already. The test is
+keeping it up while growing: taken straight to 25 floors and 955 people,
+with a sky lobby and two or four expresses, only 52–55% were by the
+weekend (three runs). The target needs setting again once the amenities
+are in.
+
+A hotel "full house" isn't part of 5★, so nobody has to build a big hotel.
+It could be a smaller goal along the way.
+
+**Prices rise with the stars** (decided on 2026-12-31). Money is hardly a
+worry by 3★, so new things that unlock at 4★ or higher cost more, to build
+and to run. The day-72 tower, left alone, made about $55,000 on a weekday,
+$65,000–95,000 a day at weekends and $1.8 million on rent day: about $2.2
+million a week (two runs). Upkeep matters more than the price tag, as it's
+paid every day. First guesses, to tune on real towers:
+
+| | To build | To run, a day |
+| --- | --- | --- |
+| Residents' Lounge | $250,000 | $5,000 |
+| Arcade | $400,000 | $8,000, less what visitors pay |
+| Cinema | $1,500,000 | $25,000, less ticket sales |
+
+**Express elevators cost double an ordinary elevator** (decided on
+2026-12-31). They already do to build: $40,000 + $2,000 a floor, against
+$20,000 + $1,000. They cost $2,500 a day to run, against $1,000.
+
+To decide when it's scoped: whether sky lobbies (free) should cost
+something, how far down the garden reaches and what happens to it when
+the tower grows taller, what the market costs and how its crowd gets to
+the shops without swamping the elevators, whether there are
+smaller goals on the way, what time of day the happy goal is checked, what
+5★ unlocks, and which milestone this belongs to.
+
+## Entertainment (intended, not yet scoped)
+
+Somewhere to have fun, decided on 2026-12-31:
+
+- **An arcade**, first, as a 4★ perk. Residents and hotel guests drop in
+  and go home less stressed, and makers can stop in after work on their way
+  down to the lobby; visitors from outside pay to play. It may be
+  noisy, as a woodshop is.
+- **A cinema**, later, as a 4★ perk or a 5★ goal. It's big, perhaps two
+  floors tall, with a couple of showings a night, so its crowd arrives
+  and leaves all at once.
+- **The quilt game**, a little bonus for reaching 4★. Click a built arcade
+  to open it in a pop-up window: patches fall, and you fit them into a
+  quilt. The tower carries on running behind it. Its name, look and rules
+  are our own, like the rest of the game.
+  - It fits how the game works now: the tower's clock doesn't stop for a
+    pop-up, and the keys already belong to whichever one is open.
+  - It's just for fun (decided on 2026-12-31): it earns no money and takes
+    off no stress, so it's never a chore.
+  - Suggested: closing the window pauses the quilt, the pop-up has a pause
+    button for the tower too, and the tower's messages still show. The best
+    score is kept with the tower's save, and the best finished quilt hangs
+    on the arcade's wall.
+- **The dungeon adventure**, a second cabinet for the arcade (decided on
+  2026-12-31). Explore a small dungeon one room at a time, rolling dice to
+  fight, dodge or grab treasure, then push on or escape with the loot.
+  Every dungeon is different. It's turn-based, so it waits while you look
+  after the tower. It's just for fun too, and all our own.
+  - Suggested: build it after the quilt game, in the same pop-up window,
+    and keep its best score beside the quilt's.
+
+**Where it goes:** in a basement, or on the first two floors above a lobby.
+That's 2F and 3F above the ground lobby, and 16F and 17F above a sky lobby
+on 15F. It can go anywhere on those floors, not only directly over lobby
+tiles. This keeps the crowds close to where they come in. It's meant for
+most entertainment, if not all of it.
+
+People do travel to these, unlike the lounge. So residents and guests
+should only go when it's a short trip, as with Snack Bars, or a night out
+would cause more stress than it cures.
+
+To decide when it's scoped: sizes, hours and ticket prices, how much
+stress a visit takes off, and which milestone it belongs to.
 
 ## After the mechanics (intended, not yet scoped)
 

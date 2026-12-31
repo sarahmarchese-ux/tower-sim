@@ -30,6 +30,7 @@ function advanceSimulation(minutes) {
     Stress.update(step);
     Economy.update();
     Ratings.update();
+    Parking.update(step);
     if (Economy.bankrupt) {
       UI.showGameOver();
       return;

@@ -26,7 +26,10 @@
 // booking's `nextLevel` and stay's `stayLevel`, and `hardToLet` and
 // `hoursWait`), and a staff lift's `usedToday`. A save from before has none
 // of them, and loads (and saves back) as it was. Each is checked on load,
-// like everything else.
+// like everything else. Resident parking adds a car park's `forResidents`
+// the same way, and `parking.residentsFrom`, when condo owners start to
+// expect a space. A save without that (from below 3★, or from before
+// resident parking) starts the week's grace once it's played on at 3★.
 //
 // Hotel rooms used to come in one size, 8 tiles wide (type "hotel"). They
 // now come as Singles and Twins, so a save from before that has its old
@@ -182,6 +185,9 @@ const SaveGame = {
         debtSince: Economy.debtSince,
       },
       ratings: { stars: Ratings.stars },
+      // Left out until the week's grace has started, so an older save saves
+      // back exactly as it was.
+      parking: Parking.residentsFrom === null ? undefined : { residentsFrom: Parking.residentsFrom },
     };
   },
 
@@ -305,6 +311,7 @@ const SaveGame = {
         const level = (key) => key === undefined || known(RENT_LEVELS, key);
         check(level(room.rentLevel) && level(room.soldAtLevel) && level(room.stayLevel) && level(room.nextLevel), "a room's rent level is unknown");
         check(room.soldFor === undefined || (Number.isFinite(room.soldFor) && room.soldFor >= 0), "what a condo sold for is damaged");
+        check(room.forResidents === undefined || (room.forResidents === true && room.type === "parking"), "who a car park is for is damaged");
       }
       for (const transit of data.world.transit) {
         uniqueId(transit.id, "a shaft or stairway");
@@ -428,6 +435,8 @@ const SaveGame = {
       check(daysUntallied === 0 || daysUntallied === 1, "the clock and the books disagree");
       const stars = number(data.ratings.stars);
       check(isInt(stars) && stars >= 1 && stars <= STAR_TARGETS[STAR_TARGETS.length - 1].stars, "the star rating is out of range");
+      const residentsFrom = data.parking === undefined ? null : number(data.parking.residentsFrom);
+      check(residentsFrom === null || (residentsFrom >= 0 && residentsFrom <= 2 * MAX_SAVED_MINUTES), "when residents expect parking is out of range");
       const camera = { x: number(data.camera.x), y: number(data.camera.y) };
       // New rooms, shafts and people get ids past every one in use.
       const worldNextId = Math.max(number(data.world.nextId), Math.max(0, ...ids) + 1);
@@ -453,6 +462,7 @@ const SaveGame = {
         Economy.bankrupt = false;
         Economy.popups = [];
         Ratings.stars = stars;
+        Parking.residentsFrom = residentsFrom;
         Camera.x = camera.x;
         Camera.y = camera.y;
         Shops.refreshOpen(); // the game starts paused, so the shops' open/closed signs need this now...
