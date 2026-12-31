@@ -5,81 +5,13 @@ What's planned after Milestone 15. Milestones 16 and 17 were decided on
 described in the README's Status section; this file is for what comes
 next. Each milestone is scoped in its own plan before it's built.
 
-## Milestone 16: incidents and Security (intended, not yet scoped)
+## Milestone 16: incidents, Security and the clinic (scoped, not yet built)
 
-Today (since milestone 12) Security works by being there: night-time
-break-ins can't happen on floors within reach of a Security office whose
-guards are on duty. Milestone 16 makes guards respond. New incidents, such
-as a fire, happen in the tower, and guards go to the scene. How the tower
-copes depends on how quickly they can get there.
-
-Decided on 2026-12-31, four kinds of incident:
-
-| Incident | Where | If guards are slow |
-| --- | --- | --- |
-| **Kitchen fire** | Restaurants and cafés | It spreads to the rooms next door, and people nearby are hurt or stressed |
-| **Burst pipe** | Condos and hotel rooms | Water drips to the floor below, closing rooms until they're cleaned up |
-| **Workshop accident** | Any studio | The studio loses stock and closes for a few days |
-| **Stuck elevator** | Any elevator | The people inside get more and more stressed |
-
-A workshop accident is told in the studio's own craft, so no one craft is
-picked on: a kiln mishap in pottery, a jammed machine in sewing, a sawdust
-fire in woodwork, a torch flare-up in jewellery.
-
-**When they start:** at 3★ (decided on 2026-12-31). Security offices
-unlock at 2★, and earning 3★ takes one with its guards hired. A notice
-comes first, then about two weeks' grace, so they don't start in the same
-week that condo owners begin to expect parking.
-
-**Guards around the clock** (decided on 2026-12-31): incidents happen by day
-too, and today guards only work 8pm–6am. With Milestone 16 an office has
-guards on duty 24 hours, and costs twice as much to run: $1,600 a day, up
-from $800.
-
-**How guards get there** (decided on 2026-12-31): by whichever is quickest of
-the stairs, staff lifts and public elevators, and they queue for a public
-elevator like everyone else. So where the Security offices and staff lifts
-go matters, and nobody else's wait gets longer for being jumped.
-
-Suggested, not yet decided:
-
-- The notice before incidents start names any floors guards can't reach
-  quickly.
-- Older saves already at 3★ get the same notice and grace.
-- About one incident every week or two, so each is a story, not a nuisance.
-- Build the kitchen fire and burst pipe first, and the stuck elevator last
-  and gently: elevators are already the biggest cause of stress.
-
-To decide when it's scoped: what each incident costs, how the shifts work (how many guards, and whether they count towards the
-tower's people), whether offices in older saves switch over with the
-notice, and how it all fits with today's break-ins.
-
-It also brings a **clinic**: a small urgent care clinic, not a full
-hospital. It looks after people hurt in an incident, and some who are badly
-stressed. Decided on 2026-12-31:
-
-- It unlocks at 3★, so it's ready when incidents start.
-- Its staff are 2 nurses and 1 doctor.
-- Makers, condo residents and hotel guests can travel to it. Visitors from
-  outside can't.
-- One of the three makes house calls to people nearby: up to 5 floors above
-  and below, and 60 tiles either side.
-
-Suggested, not yet decided:
-
-- The one on call can ride staff lifts, as housekeepers and guards do, so
-  house calls stay out of the public queues.
-- People only travel to it if it's a short trip, elevator queues and all,
-  and it sees a limited number a day. Anyone too far away or too badly hurt
-  gets a house call.
-- A badly stressed person can go once a week at most. It shouldn't rescue
-  everyone before the weekly review, or elevators would stop mattering.
-- A visitor who's hurt is seen to where they are, then goes home.
-- First numbers: 10 tiles, $60,000 to build, $2,000 a day to run, 2F or
-  higher.
-
-Still to decide: its hours, how much a visit takes off, and how long people
-take to recover with and without one.
+Kitchen fires, burst pipes, workshop accidents and stuck elevators, from
+3★. Guards work around the clock and go to the scene, and how well it ends
+depends on how quickly they get there. A small urgent care clinic looks
+after anyone hurt. The plan is in
+[milestone-16-plan.md](milestone-16-plan.md).
 
 ## Milestone 17: tools and polish (intended, not yet scoped)
 
