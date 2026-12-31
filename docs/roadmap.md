@@ -57,12 +57,11 @@ stressed. Decided on 2026-12-31:
 - Its staff are 2 nurses and 1 doctor.
 - Makers, condo residents and hotel guests can travel to it. Visitors from
   outside can't.
-- One of the three makes house calls to people nearby, within a reach both
-  up and down and along the floor.
+- One of the three makes house calls to people nearby: up to 5 floors above
+  and below, and 60 tiles either side.
 
 Suggested, not yet decided:
 
-- House calls reach 5 floors up and down, and 60 tiles either side.
 - The one on call can ride staff lifts, as housekeepers and guards do, so
   house calls stay out of the public queues.
 - People only travel to it if it's a short trip, elevator queues and all,
