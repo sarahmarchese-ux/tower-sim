@@ -608,6 +608,79 @@ test("a car park nobody can get anywhere from says so", () => {
   check(G.Parking.warning(carPark) === null, `connected, the car park still warns: ${G.Parking.warning(carPark)}`);
 });
 
+// A wide ground floor: a lobby at the left, a car park under it, a shop a
+// short walk along, and another about 180 tiles from the lobby and from
+// the car park, past the limit of 100.
+function wideTower() {
+  const G = newGame();
+  G.money(1e8);
+  G.Ratings.stars = 3;
+  for (let f = -1; f <= 0; f++) G.World.buildFloorRun(f, 0, 239);
+  build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
+  build(G, G.World.placeTransit("stairs", 24, -1, 0), "stairs to B1");
+  build(G, G.World.placeRoom("parking", -1, 30), "a car park");
+  build(G, G.World.placeRoom("shop", 0, 36), "a near shop");
+  build(G, G.World.placeRoom("shop", 0, 200), "a far shop");
+  const [near, far] = G.World.rooms.filter((r) => r.type === "shop");
+  return { G, near, far };
+}
+
+test("visitors don't set off for a place that's too far", () => {
+  const { G, near, far } = wideTower();
+  const came = { near: { walkIn: 0, driver: 0 }, far: { walkIn: 0, driver: 0 } };
+  let farSpaces = 0;
+  const addShopper = G.People.addShopper.bind(G.People);
+  G.People.addShopper = (shop, budget, parked) => {
+    came[shop === far ? "far" : "near"][parked ? "driver" : "walkIn"]++;
+    return addShopper(shop, budget, parked);
+  };
+  G.runTo(1, 0);
+  for (const kind of [came.near, came.far]) kind.walkIn = kind.driver = 0;
+  const carPark = room(G, "parking");
+  for (let minute = 0; minute < 19 * 60; minute += 5) {
+    G.run(5);
+    farSpaces += G.Parking.drivers(carPark).filter((p) => p.room === far).length;
+  }
+  check(G.Shops.isOpen(near) && G.Shops.isOpen(far), "the shops aren't both open at 7pm on Tuesday");
+  check(came.near.walkIn > 0 && came.near.driver > 0, `the near shop got ${came.near.walkIn} walk-ins and ${came.near.driver} drivers`);
+  check(came.far.walkIn === 0 && came.far.driver === 0, `the far shop got ${came.far.walkIn} walk-ins and ${came.far.driver} drivers`);
+  check(farSpaces === 0, "a driver for the far shop took a space");
+  check(G.Shops.shoppersFor(far) === 0, "the far shop has shoppers");
+  check(G.Shops.reputation(far) === 1, `staying away moved the far shop's reputation to ${G.Shops.reputation(far)}`);
+  const stayed = G.Shops.stayedAwayToday(far);
+  check(stayed > 0, "nobody was counted as staying away from the far shop");
+  check(G.Shops.stayedAwayToday(near) === 0, `${G.Shops.stayedAwayToday(near)} stayed away from the near shop`);
+  // The count is today's, and isn't saved.
+  const H = newGame();
+  check(H.SaveGame.load(G.SaveGame.exportText()), "the save didn't load");
+  check(H.World.rooms.every((r) => H.Shops.stayedAwayToday(r) === 0), "the count of who stayed away was saved");
+  G.runTo(2, 1);
+  check(G.Shops.stayedAwayToday(far) === 0, "yesterday's count of who stayed away is still showing");
+});
+
+test("an elevator queue can put a place too far for the time being", () => {
+  const G = shopTower();
+  const shop = room(G, "shop");
+  G.runTo(1, 13);
+  check(G.Shops.isOpen(shop), "the shop isn't open at 1pm");
+  const car = G.Elevators.cars.get(G.World.transit[0].id);
+  // One walk-in is due now, with the queue as given.
+  const due = (waiting) => {
+    G.People.list = G.People.list.filter((p) => p.role !== "shopper");
+    car.riders = [];
+    car.waiting = [];
+    for (let i = 0; i < waiting; i++) car.waiting.push({ person: { id: -1 }, floor: 0, dest: 6, direction: 1, since: 0 });
+    shop.nextShopperAt = G.Clock.totalMinutes;
+    shop.nextDriverAt = Infinity;
+    G.Shops.update();
+    return G.Shops.shoppersFor(shop);
+  };
+  const before = G.Shops.stayedAwayToday(shop);
+  check(due(60) === 0 && G.Shops.stayedAwayToday(shop) === before + 1, "with 60 waiting for the elevator, a walk-in still set off");
+  check(shop.nextShopperAt > G.Clock.totalMinutes, "the next walk-in isn't timed as usual");
+  check(due(0) === 1, "with the queue gone, nobody set off");
+});
+
 // --- The Snack Bar (milestone 14) -------------------------------------------
 
 // The plan's test tower: a lobby, two shops with a Snack Bar between them,
