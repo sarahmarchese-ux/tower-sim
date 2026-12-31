@@ -124,10 +124,12 @@ Somewhere to have fun, decided on 2026-12-31:
   are our own, like the rest of the game.
   - It fits how the game works now: the tower's clock doesn't stop for a
     pop-up, and the keys already belong to whichever one is open.
+  - It's just for fun (decided on 2026-12-31): it earns no money and takes
+    off no stress, so it's never a chore.
   - Suggested: closing the window pauses the quilt, the pop-up has a pause
-    button for the tower too, and the tower's messages still show. The best score is
-    kept with the tower's save. It earns no money and takes off no stress, so it's
-    for fun and never a chore.
+    button for the tower too, and the tower's messages still show. The best
+    score is kept with the tower's save, and the best finished quilt hangs
+    on the arcade's wall.
 
 **Where it goes:** in a basement, or on the first two floors above a lobby.
 That's 2F and 3F above the ground lobby, and 16F and 17F above a sky lobby
