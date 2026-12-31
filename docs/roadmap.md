@@ -33,7 +33,20 @@ overview panel shows, and how a tower's name is shown and saved.
 
 A Residents' Lounge, and parking that condo owners come to expect. The
 draft is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
-which milestone it belongs to.
+which milestone it belongs to. Decided on 2026-12-31: condo owners expect
+parking from 3★, and the lounge unlocks at 4★.
+
+## 4★ rewards and the road to 5★ (intended, not yet scoped)
+
+Reaching 4★ should feel like a reward. Today it unlocks sky lobbies and
+express elevators, and nothing comes after it. Decided on 2026-12-31:
+
+- 4★ also unlocks the Residents' Lounge, and a few more special perks.
+- 4★ brings more goals to work towards, leading to a 5★.
+
+To decide when it's scoped: what the other perks are, what the goals are
+and how they're shown, what 5★ asks for and unlocks, and which milestone
+this belongs to.
 
 ## After the mechanics (intended, not yet scoped)
 

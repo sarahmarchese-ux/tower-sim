@@ -19,8 +19,8 @@ stays the main puzzle.
 
 | Question | Decision |
 | --- | --- |
-| The first amenity | A Residents' Lounge |
-| Resident parking | Once parking is introduced, residents expect it: no space is a stress, a space is a small bonus |
+| The first amenity | A Residents' Lounge, unlocked at 4★ as one of its rewards |
+| Resident parking | From 3★, when parking unlocks, residents expect it: no space is a stress, a space is a small bonus |
 | Whose spaces | Residents get their own reserved spaces, apart from visitors' |
 | Parking and elevators | Kept apart. A space doesn't change how residents travel, and gives nobody a shortcut past a queue |
 
@@ -47,7 +47,7 @@ Every number below is a proposal, to tune in playtests.
 | Width | 12 tiles |
 | Cost | $40,000 |
 | Upkeep | $500 a day |
-| Unlocks at | 2★ |
+| Unlocks at | 4★ (decided) |
 | Reach | 3 floors above and below |
 | Rest at home | Half as fast again (1.5×) |
 
@@ -78,7 +78,7 @@ in that tower.
 - It has to be gentle: an unhappy condo owner who leaves gets their money
   back, so a harsh rule would cost a tower a lot at once.
 - Older saves: residents shouldn't all turn unhappy on loading. The demand
-  starts after a notice in the game and a week's grace.
+  starts at 3★, after a notice in the game and a week's grace.
 
 In the day-72 tower, 46 condos would want 46 spaces. It has 135, of which
 visitors use about 60 on average on weekdays and 81 at weekends, and all
@@ -86,16 +86,15 @@ of them at the busiest times.
 
 ## Still to decide
 
-1. When does the demand start: at 3★, when parking unlocks, or when the
-   first car park is built? Suggested: at 3★, after the week's grace.
-   Starting it at the first car park would punish building one.
-2. Does a content condo pay anything back beyond fewer refunds, such as a
+1. Does a content condo pay anything back beyond fewer refunds, such as a
    small weekly fee? Suggested: not at first.
+2. What else 4★ gives, and what 5★ asks for: see "4★ rewards and the road
+   to 5★" in [roadmap.md](roadmap.md).
 
 ## Build slices
 
-1. **The lounge.** The room, its reach, faster rest, tooltips, tests, and
-   a check on the day-61 and day-85 saves.
+1. **The lounge.** The room, its 4★ lock, its reach, faster rest, tooltips,
+   tests, and a check on the day-61 and day-85 saves.
 2. **Resident parking.** Spaces for condos, the stress and the bonus, the
    notice and grace week, tooltips, and tests with older saves.
 3. **Playtest.** Tune both together on real towers, and update the README.
