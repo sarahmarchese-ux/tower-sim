@@ -72,7 +72,8 @@ Somewhere to have fun, decided on 2026-12-31:
 
 **Where it goes:** in a basement, or on the first two floors above a lobby.
 That's 2F and 3F above the ground lobby, and 16F and 17F above a sky lobby
-on 15F. This keeps the crowds close to where they come in. It's meant for
+on 15F. It can go anywhere on those floors, not only directly over lobby
+tiles. This keeps the crowds close to where they come in. It's meant for
 most entertainment, if not all of it.
 
 People do travel to these, unlike the lounge. So residents and guests
@@ -80,9 +81,7 @@ should only go when it's a short trip, as with Snack Bars, or a night out
 would cause more stress than it cures.
 
 To decide when it's scoped: sizes, costs, hours and prices, how much
-stress a visit takes off, whether "above a lobby" means directly over
-lobby tiles or anywhere on those floors, and which milestone it belongs
-to.
+stress a visit takes off, and which milestone it belongs to.
 
 ## After the mechanics (intended, not yet scoped)
 
