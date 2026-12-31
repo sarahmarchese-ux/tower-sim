@@ -38,10 +38,10 @@ overview panel shows, and how a tower's name is shown and saved.
 
 ## Amenities for residents (drafted, not yet placed)
 
-A Residents' Lounge, and parking that condo owners come to expect. The
-draft is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
+A Residents' Lounge, a Makers' Common Room, and parking that condo owners
+come to expect. The draft is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
 which milestone it belongs to. Decided on 2026-12-31: condo owners expect
-parking from 3★, and the lounge unlocks at 4★.
+parking from 3★, the lounge unlocks at 4★, and the common room at 3★.
 
 ## 4★ rewards and the road to 5★ (intended, not yet scoped)
 
@@ -52,16 +52,57 @@ express elevators, and nothing comes after it. Decided on 2026-12-31:
   Entertainment (below) is one of them.
 - 4★ brings more goals to work towards, leading to a 5★.
 
-To decide when it's scoped: what the other perks are, what the goals are
-and how they're shown, what 5★ asks for and unlocks, and which milestone
-this belongs to.
+**5★ asks for three things.** The goals are decided; the numbers are first
+guesses, to tune in playtests:
+
+| Goal | Target |
+| --- | --- |
+| Busy | 1,000 people |
+| Tall | 30 floors, where the second sky lobby goes |
+| Happy | At least 3 in 4 makers and residents out of the red (stress under 65), every day for a week |
+
+The top bar counts the happy days, such as "Happy: 4 / 7 days". A bad day
+starts the count again. Like every star, 5★ is never lost.
+
+The happy goal comes after the things that make people happy: resident
+parking, the Residents' Lounge, the Makers' Common Room
+([amenities-plan.md](amenities-plan.md)) and entertainment (below). In the
+day-72 tower, 77–89% were out of the red each morning over eight days (three
+runs), so a tower of about 480 people would pass already. The test is
+keeping it up while growing: taken straight to 25 floors and 955 people,
+with a sky lobby and two or four expresses, only 52–55% were by the
+weekend (three runs). The target needs setting again once the amenities
+are in.
+
+A hotel "full house" isn't part of 5★, so nobody has to build a big hotel.
+It could be a smaller goal along the way.
+
+**Prices rise with the stars** (decided on 2026-12-31). Money is hardly a
+worry by 3★, so new things that unlock at 4★ or higher cost more, to build
+and to run. The day-72 tower, left alone, made about $55,000 on a weekday,
+$65,000–95,000 a day at weekends and $1.8 million on rent day: about $2.2
+million a week (two runs). Upkeep matters more than the price tag, as it's
+paid every day. First guesses, to tune on real towers:
+
+| | To build | To run, a day |
+| --- | --- | --- |
+| Residents' Lounge | $250,000 | $5,000 |
+| Arcade | $400,000 | $8,000, less what visitors pay |
+| Cinema | $1,500,000 | $25,000, less ticket sales |
+
+To decide when it's scoped: whether express elevators ($40,000 + $2,000 a
+floor, $2,500 a day) and sky lobbies (free) should cost more too, what the
+other 4★ perks are, whether there are
+smaller goals on the way, what time of day the happy goal is checked, what
+5★ unlocks, and which milestone this belongs to.
 
 ## Entertainment (intended, not yet scoped)
 
 Somewhere to have fun, decided on 2026-12-31:
 
 - **An arcade**, first, as a 4★ perk. Residents and hotel guests drop in
-  and go home less stressed; visitors from outside pay to play. It may be
+  and go home less stressed, and makers can stop in after work on their way
+  down to the lobby; visitors from outside pay to play. It may be
   noisy, as a woodshop is.
 - **A cinema**, later, as a 4★ perk or a 5★ goal. It's big, perhaps two
   floors tall, with a couple of showings a night, so its crowd arrives
@@ -80,7 +121,7 @@ People do travel to these, unlike the lounge. So residents and guests
 should only go when it's a short trip, as with Snack Bars, or a night out
 would cause more stress than it cures.
 
-To decide when it's scoped: sizes, costs, hours and prices, how much
+To decide when it's scoped: sizes, hours and ticket prices, how much
 stress a visit takes off, and which milestone it belongs to.
 
 ## After the mechanics (intended, not yet scoped)
