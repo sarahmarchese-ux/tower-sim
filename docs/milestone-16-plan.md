@@ -23,6 +23,7 @@ hurt, are looked after and recover.
 | How often | About one a week in a tower of about 480 people, fewer in a smaller one, up to two a week on the way to 5★. Never two at once |
 | Guards' hours | Around the clock, and an office costs twice as much to run: $1,600 a day, up from $800 |
 | How guards get there | Whichever is quickest of stairs, staff lifts and public elevators. They queue for a public elevator like everyone else |
+| How far guards go | Anywhere in the tower, however far: the guard who can get there soonest goes. Putting the offices somewhere sensible is up to the player |
 | In time | Within 30 minutes of game time |
 | The clinic unlocks | At 3★ |
 | Its staff | 2 nurses and 1 doctor |
@@ -73,8 +74,7 @@ Suggested, to settle as each is built:
 - One guard goes to an incident and the other stays, so an office goes on
   stopping break-ins. Break-ins work as they do now, and aren't one of the
   four incidents.
-- An office covers the whole tower for incidents: the guard who can get
-  there soonest goes. Its 5-floor reach stays for break-ins.
+- An office's 5-floor reach is only for break-ins.
 - In older saves, day guards are hired and the cost goes up when the grace
   ends, not when the save is loaded. The notice says so.
 - The notice also names any floors guards can't reach within 30 minutes. A
@@ -140,7 +140,7 @@ trial on real towers, with several runs.
 3. **Burst pipes.** Water to the floor below, and cleaning by Housekeeping.
 4. **Workshop accidents.** One rule, four stories.
 5. **Stuck elevators.** Last, and gently: elevators are already the biggest
-   cause of stress. Leave it out if it makes towers worse without making
-   them more fun.
+   cause of stress. A slow rescue is fair when the offices are badly
+   placed, but a well-placed one should keep it to a little stress.
 6. **Playtest and tune.** Costs, how often, and 30 minutes, on real towers.
    Update the README.
