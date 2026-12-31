@@ -151,11 +151,13 @@ Decided on 2026-12-31:
 
 - A decoration only helps as many people as it has tiles. A bench is 4
   tiles, so 4 people can sit, and the rest of the line stands.
+- **Bench:** a wait for the elevator feels 10% shorter to the people sitting
+  on it. Nobody jumps the queue.
 
 Suggested, not yet decided:
 
-- **Bench:** the 4 longest-waiting people beside it feel a shorter wait for
-  the elevator. Nobody jumps the queue. Two at one elevator count once.
+- **Bench:** the seats go to whoever has waited longest, and two benches at
+  one elevator count once.
 - **Planter and Planter Strip:** people in the rooms touching it rest a
   little faster.
 - **Mural:** shops and cafés on its floor draw a few more visitors.
@@ -176,8 +178,8 @@ each of its 10 public elevators (8 days, two runs each):
 | 50% shorter | every floor, 130 | 10 | 24–25 |
 
 Elevator queues are mostly short, so 4 seats took in 87% of all the waiting
-when every floor had them. 10% is a comfort; 25% and up starts to do the
-elevators' job for them.
+when every floor had them. 10% was chosen as a comfort; 25% and up starts to
+do the elevators' job for them.
 
 A fountain in the lobby doesn't cost the tower an entrance: people come and
 go anywhere along any stretch of lobby, so one that's split in two still
