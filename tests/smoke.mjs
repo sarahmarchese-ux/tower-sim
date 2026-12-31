@@ -194,6 +194,14 @@ try {
       await clickAt(tile, floor);
     }
 
+    // The ground floor is for the lobby and storefronts: a condo there is
+    // refused, and says where it goes.
+    await pickTool("condo");
+    await clickAt(22, 0);
+    check(!(await page.evaluate(() => World.rooms.some((r) => r.type === "condo" && r.floor === 0))), "a condo was built on the ground floor");
+    const refusal = await page.textContent("#hint");
+    check(/build Condos on 2F or higher/.test(refusal), `a condo on the ground floor says "${refusal}"`);
+
     // Shops, hotel rooms, restaurants and service rooms unlock at 2★.
     // Reaching 100 people would take too long here, so check the lock,
     // then hand the tower its second star directly, and the money for the

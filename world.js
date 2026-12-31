@@ -196,6 +196,9 @@ const World = {
     if (type.groundOnly && floor !== 0) {
       return { ok: false, reason: "The lobby has to be on the ground floor" };
     }
+    if (type.ground === false && floor === 0) {
+      return { ok: false, reason: `The ground floor is for the lobby, shops, cafés, restaurants and Snack Bars: build ${type.plural || `${type.name}s`} on 2F or higher` };
+    }
     // Counted as the floors are labelled, so 15F, not the 15th above it.
     if (type.everyFloors && (floor < 0 || (floor + 1) % type.everyFloors !== 0)) {
       const n = type.everyFloors;

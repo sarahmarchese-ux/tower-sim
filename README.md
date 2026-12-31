@@ -51,7 +51,8 @@ under guard, and the warning when guards can't reach their office; a keeper
 staying for a late shopper; seats held by diners on their way; visitors
 turning back from a shop that closes; people rerouting when a lobby is
 demolished; basements (3★, B10, which rooms, half back); the car park's
-warnings; the Snack Bar (3★, any storefront spot, basements included):
+warnings; the ground floor (the lobby, storefronts and decorations only,
+and a studio already there in an older save staying); the Snack Bar (3★, any storefront spot, basements included):
 shoppers stopping for a snack after a shop next door (about 1 in 3) but
 not after one three floors down, drivers coming too, makers eating there
 only when the café is full and heading back to work before their break
@@ -96,7 +97,8 @@ queued for more than half their break. Those three take most of the
 time.
 
 **`tests/smoke.mjs`** plays the game in headless Chromium. It builds a
-small tower with real mouse clicks (checking shops, hotel rooms,
+small tower with real mouse clicks (checking a condo is refused on the
+ground floor, shops, hotel rooms,
 restaurants and service rooms stay locked until 2★, and that building cost
 exactly what it should), runs 8 game days (checking the shop sells
 something, the hotel rooms earn a night, makers sit down to lunch at the
@@ -176,6 +178,11 @@ a very tall tower bearable.
 - **A big tower runs faster again.** The route planner keeps its map of
   the building between trips. A game day in the day-61 tower takes about a
   third of the time it did to work out, and people take the same routes.
+- **The ground floor is for the lobby and storefronts.** Shops, cafés,
+  restaurants and Snack Bars can go on 1F beside the lobby, and so can
+  decorations. Studios, condos, hotel rooms, Housekeeping and Security
+  offices go on 2F or higher, and aiming one at 1F says so. A tower that
+  already has some down there keeps them.
 - On a phone, the toolbar's buttons sit closer together, to leave more
   room for the tower.
 - Older saves load and save back unchanged.
@@ -734,7 +741,7 @@ Pick a tool from the bottom toolbar:
 - **Lobby / Sewing / Pottery / Woodwork / Jewellery / Condo** — click a built
   tile to place that room. A green outline means it's a legal spot; red means
   it isn't (missing floor, overlapping another room, or — for the lobby —
-  not the ground floor). The reason for a red outline shows in the top bar.
+  not the ground floor; for a studio or condo, on it). The reason for a red outline shows in the top bar.
 - **Demolish** — click a room or floor tile to remove it, for half its cost
   back (from milestone 5, nothing for a condo that's been sold: it belongs
   to its owners).
