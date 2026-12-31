@@ -406,8 +406,8 @@ const UI = {
       });
     }
     // Progress to the next star, as a checklist: "3★: 214 / 300 people ·
-    // Housekeeping ✓ · Security office ✗", or "4★: 640 / 1,000 people ·
-    // Height: 18 / 25 floors".
+    // Housekeeping ✓ · Security office ✗", or "4★: 480 / 600 people ·
+    // Height: 12 / 15 floors".
     const next = Ratings.nextTarget();
     const population = People.population();
     if (!next) {

@@ -1332,41 +1332,41 @@ test("a save that won't load is kept, and tabs can tell their saves apart", () =
 
 // --- Stars ------------------------------------------------------------------
 
-test("4★ needs both 1,000 people and 25 floors, and is never lost", () => {
+test("4★ needs both 600 people and 15 floors, and is never lost", () => {
   const G = newGame();
   G.money(1e9);
   G.Ratings.stars = 3;
   const banners = [];
   G.ctx.UI.announce = (message) => banners.push(message);
-  // Growing a tower to 1,000 people would take too long here, so the head
+  // Growing a tower to 600 people would take too long here, so the head
   // count is faked.
-  let people = 1000;
+  let people = 600;
   G.People.population = () => people;
   const target = G.STAR_TARGETS.find((t) => t.stars === 4);
   const heightText = () => G.Ratings.checklist(target).map((item) => item.text).join(",");
   check(G.World.height() === 0, `an empty plot is ${G.World.height()} floors high`);
 
-  // Basements don't count, and 24 floors (up to 24F) isn't enough.
-  for (let f = -5; f <= 23; f++) build(G, G.World.buildFloorRun(f, 0, 9), `floor ${f}`);
+  // Basements don't count, and 14 floors (up to 14F) isn't enough.
+  for (let f = -5; f <= 13; f++) build(G, G.World.buildFloorRun(f, 0, 9), `floor ${f}`);
   G.Ratings.update();
-  check(heightText() === "Height: 24 / 25 floors", `a tower up to 24F reads "${heightText()}"`);
-  check(G.Ratings.stars === 3, "1,000 people in 24 floors made 4★");
+  check(heightText() === "Height: 14 / 15 floors", `a tower up to 14F reads "${heightText()}"`);
+  check(G.Ratings.stars === 3, "600 people in 14 floors made 4★");
 
-  // 25 floors with 999 people isn't either; a 25F demolished again doesn't count.
-  people = 999;
-  build(G, G.World.buildFloorRun(24, 0, 0), "a tile of 25F");
+  // 15 floors with 599 people isn't either; a 15F demolished again doesn't count.
+  people = 599;
+  build(G, G.World.buildFloorRun(14, 0, 0), "a tile of 15F");
   G.Ratings.update();
-  check(G.Ratings.stars === 3, "999 people in 25 floors made 4★");
-  G.World.demolishAt(24, 0);
-  check(!G.World.isFloorBuilt(24, 0) && G.World.height() === 24, `with 25F demolished the tower is ${G.World.height()} floors high`);
-  people = 1000;
+  check(G.Ratings.stars === 3, "599 people in 15 floors made 4★");
+  G.World.demolishAt(14, 0);
+  check(!G.World.isFloorBuilt(14, 0) && G.World.height() === 14, `with 15F demolished the tower is ${G.World.height()} floors high`);
+  people = 600;
   G.Ratings.update();
-  check(G.Ratings.stars === 3, "a demolished 25F still counted towards 4★");
+  check(G.Ratings.stars === 3, "a demolished 15F still counted towards 4★");
 
-  build(G, G.World.buildFloorRun(24, 0, 9), "25F");
+  build(G, G.World.buildFloorRun(14, 0, 9), "15F");
   G.Ratings.update();
-  check(G.Ratings.stars === 4, `1,000 people in 25 floors made ${G.Ratings.stars}★, not 4★`);
-  check(banners.length === 1 && /4-star! 1,000 people live and work here, 25 floors high\. Express elevators and sky lobbies unlock\./.test(banners[0]),
+  check(G.Ratings.stars === 4, `600 people in 15 floors made ${G.Ratings.stars}★, not 4★`);
+  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators and sky lobbies unlock\./.test(banners[0]),
     `the 4★ banner: ${JSON.stringify(banners)}`);
   check(G.Ratings.nextTarget() === null, "there's a target after 4★");
 
@@ -1384,7 +1384,7 @@ test("sky lobbies: 4★, every 15th floor, tile by tile, and saved", () => {
   G.Ratings.stars = 3;
   for (let f = -1; f <= 45; f++) build(G, G.World.buildFloorRun(f, 0, 39), `floor ${f}`);
   const locked = G.World.placeRoom("skyLobby", 14, 0, 10);
-  check(locked.reason === "Sky lobbies unlock at 4★: grow the tower to 1,000 people, 25 floors high", `at 3★: ${JSON.stringify(locked)}`);
+  check(locked.reason === "Sky lobbies unlock at 4★: grow the tower to 600 people, 15 floors high", `at 3★: ${JSON.stringify(locked)}`);
   G.Ratings.stars = 4;
 
   // 15F, 30F and 45F as labelled are floors 14, 29 and 44; not B1, 1F or 16F.
@@ -1474,7 +1474,7 @@ test("express elevators: 4★, $40,000 + $2,000 a floor, $2,500 a day, 6 tiles, 
   const G = expressTower();
   G.Ratings.stars = 3;
   const locked = G.World.placeTransit("expressElevator", 0, 0, 29);
-  check(locked.reason === "Express elevators unlock at 4★: grow the tower to 1,000 people, 25 floors high", `at 3★: ${JSON.stringify(locked)}`);
+  check(locked.reason === "Express elevators unlock at 4★: grow the tower to 600 people, 15 floors high", `at 3★: ${JSON.stringify(locked)}`);
   G.Ratings.stars = 4;
   let money = G.World.money;
   build(G, G.World.placeTransit("expressElevator", 0, 0, 29), "an express elevator, 1F–30F");
@@ -1727,7 +1727,7 @@ test("a locked button's reason says how to reach each star", () => {
   const expected = [
     "grow the tower to 100 people first",
     "grow the tower to 300 people, with Housekeeping and a Security office",
-    "grow the tower to 1,000 people, 25 floors high",
+    "grow the tower to 600 people, 15 floors high",
   ];
   expected.forEach((text, i) => check(reasons[i] === text, `the reason for ${i + 2}★ reads "${reasons[i]}"`));
 });

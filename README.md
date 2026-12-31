@@ -72,7 +72,7 @@ keeps makers at stress 70, at High loses them at 60, a condo sells and
 refunds at its level and its owners keep their line, a Very low hotel room
 books more often, earns less and keeps its guests at 70); a studio whose
 makers left stressed sitting empty for days, and a rebuilt one re-letting in
-hours; 4★ needing both 1,000 people and 25 floors (basements and
+hours; 4★ needing both 600 people and 15 floors (basements and
 demolished floors don't count), and never being lost; sky lobbies (4★,
 only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
 no way in or out, but a place to change elevators); express elevators
@@ -141,11 +141,17 @@ npm run smoke
 **Milestone 15: height and 4★.** A new star to aim for, and a way to make
 a very tall tower bearable.
 
-- **4★ asks for 1,000 people and a tower 25 floors high.** From 3★ on, the
-  top bar shows both: "4★: 640 / 1,000 people · Height: 18 / 25 floors".
+- **4★ asks for 600 people and a tower 15 floors high.** From 3★ on, the
+  top bar shows both: "4★: 480 / 600 people · Height: 12 / 15 floors".
   Height is the label of the highest floor with anything built on it, so
   basements don't count. The star is never lost. It unlocks sky lobbies
   and express elevators.
+- **4★ used to ask for 1,000 people and 25 floors**, which meant climbing
+  that high without the express elevators it unlocks. In a playtester's
+  day-72 tower, taken straight up to 25 floors with every ordinary elevator
+  running to the top, 993 people fell to 245 at the first weekly review, in
+  each of two runs. With a sky lobby on 15F, two or four expresses and
+  separate elevators above it, 955 fell to 613–641, over three runs.
 - **The Sky Lobby** is a hall partway up where people change elevators.
   It's free, and it's drawn, joined and demolished tile by tile like the
   ground-floor lobby, but only on 15F, 30F, 45F and every 15th floor after
@@ -836,7 +842,7 @@ or visiting a GitHub Pages link.
 - `ratings.js` — the star rating, its population targets and the rooms
   or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
   rooms; 3★ unlocks basements, Parking and the Snack Bar; 4★ asks for a tower
-  25 floors high).
+  15 floors high).
 - `stress.js` — each person's stress: trips (and what an express ride
   takes off one), noise, break-ins, rest, what
   caused it over the last week, and the weekly review that decides who

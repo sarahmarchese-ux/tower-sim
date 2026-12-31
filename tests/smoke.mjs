@@ -447,7 +447,7 @@ try {
     await page.waitForFunction(() => document.getElementById("population").textContent.startsWith("4★"), null, { timeout: 2000 }).catch(() => {});
     const bar4 = await page.textContent("#population");
     const height = await page.evaluate(() => Math.max(...[...World.floors].filter(([, tiles]) => tiles.size).map(([floor]) => floor)) + 1);
-    check(new RegExp(`^4★: \\d+ / 1,000 people · Height: ${height} / 25 floors$`).test(bar4), `the 4★ checklist reads "${bar4}"`);
+    check(new RegExp(`^4★: \\d+ / 600 people · Height: ${height} / 15 floors$`).test(bar4), `the 4★ checklist reads "${bar4}"`);
 
     // Dig B1 at $400 a tile, and run the elevator down to it.
     const dug = await page.evaluate(() => World.money);
