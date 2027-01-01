@@ -170,8 +170,13 @@ Suggested, not yet decided:
 
 - **Bench:** the seats go to whoever has waited longest, and two benches at
   one elevator count once.
+
+To add later (decided on 2027-01-01), after the jobs above:
+
 - **"Beautifully balanced":** a badge, only for show, for a floor whose
-  decorations match on the left and right.
+  decorations match on the left and right. To decide when it's scoped: how
+  close a match has to be, whether a floor needs a smallest number of
+  decorations, and where the badge shows.
 
 A trial of benches in the day-72 tower, with one 4-seat bench right beside
 each of its 10 public elevators (8 days, two runs each):
