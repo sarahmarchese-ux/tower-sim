@@ -37,8 +37,9 @@ its rent level, or for a car park, who it's for).
 Two test files, both run by GitHub Actions on every pull request
 (`.github/workflows/smoke.yml`), and both with `npm test`.
 
-**`tests/sim.mjs`** checks the game's rules without a browser, in about 40
-seconds, with nothing to install (`npm run sim`). It loads the game's logic
+**`tests/sim.mjs`** checks the game's rules without a browser, in about a
+minute, with nothing to install (`npm run sim`). To be quicker, run it in
+parts side by side: `node tests/sim.mjs 1/4`, then `2/4` and so on. It loads the game's logic
 into a sandbox with seeded dice, builds towers through the game's own
 functions, and checks: someone at the front of an elevator queue keeps their
 place while someone at the back of a long one switches; each full carload
@@ -98,7 +99,23 @@ nurse and never the doctor; a staff lift for the nurse, or the back of an
 elevator queue; visitors seen to where they are; 15 stress off once a week at
 most; patients who move out or check out, a way cut off, and a clinic
 demolished or emptied while it's busy; and a save made mid-visit or mid-house
-call); 4★ needing both 600 people and 15 floors (basements and
+call); burst pipes (the same dice as fires, at any hour, in rooms that are
+lived in; $5,000 and one room to clean with a guard in time, $30,000 and the
+rooms below closed for two days without one; owners staying elsewhere, guests
+checking out and no bookings until it opens; nothing happening to a lobby, a
+decoration or bare floor; cleaners from outside when Housekeeping can't;
+closed rooms left out of the weekly review; rooms demolished or emptied, and a
+guard cut off, mid-burst; a short notice and three days for a tower that had
+its notice before there were any; saves made mid-burst, while rooms are closed
+and just after demolishing something; and the worst-placed pipe in both real
+towers); workshop accidents (the same dice again, in working hours on weekdays,
+each studio as likely as the next, waiting for a maker who's out at lunch;
+each craft's own story; $5,000 and back at work tomorrow with a guard in time,
+$25,000, three days closed and one maker hurt without one, and no spreading;
+the Clinic seeing them; an accident late on a Friday; a studio demolished or
+emptied, makers out at lunch and a guard cut off, mid-accident; the short
+notice; saves made mid-accident, while a studio is closed and just after
+demolishing something; and the furthest studio in both real towers); 4★ needing both 600 people and 15 floors (basements and
 demolished floors don't count), and never being lost; sky lobbies (4★,
 only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
 no way in or out, but a place to change elevators); express elevators
@@ -120,8 +137,8 @@ and reloads the same, and plays on. It loads a second real tower too,
 340 people, 13 elevators and a staff lift, 22 car parks and 13 cafés),
 checks it saves back the same, and plays it to Saturday: drivers come,
 staff ride their lift, money goes up, and no maker who sits down to lunch
-queued for more than half their break. Those three take most of the
-time.
+queued for more than half their break. The real towers take a good part
+of the time.
 
 **`tests/smoke.mjs`** plays the game in headless Chromium. It builds a
 small tower with real mouse clicks (checking a condo is refused on the
@@ -141,7 +158,12 @@ a condo's), sets the restaurant on fire twice (once a guard gets there in
 time, and once nobody can: checking the messages, the cost, the tooltips of
 the kitchen, the guard and the room next door, and that a burning kitchen is
 drawn as one), builds a Clinic (checking its price, its tooltip, a hurt
-resident's visit at noon and a nurse's house call at night), builds a
+resident's visit at noon and a nurse's house call at night), bursts a condo's
+pipe twice (once in time, and once when it comes through to three studios:
+checking the messages, the cost, the tooltips and that it's drawn in blue), has
+an accident in the pottery studio with a guard in time and one in the woodwork
+studio with nobody to go (checking the messages, the cost, the tooltips, the
+maker who's hurt, and that every craft's can be drawn), builds a
 bench and a planter strip from the Decor button (and not a fountain in the
 basement) and a staff lift (locked before 2★; hovering it says it's staff
 only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
@@ -172,8 +194,8 @@ npm run smoke
 
 ## Status
 
-**Milestone 16, so far: kitchen fires, guards who respond, and a Clinic.** The
-first two slices of the [Milestone 16 plan](docs/milestone-16-plan.md). Things can now
+**Milestone 16, so far: kitchen fires, guards who respond, a Clinic, burst
+pipes and workshop accidents.** The first four slices of the [Milestone 16 plan](docs/milestone-16-plan.md). Things can now
 go wrong in a big tower, and where the Security offices are decides how much
 it hurts.
 
@@ -242,6 +264,51 @@ it hurts.
   fewer rooms emptied. In a test with lots of bad fires, hurt people recovered
   in 1.8 and 2.3 days on average rather than 3: a clinic only helps those it
   can reach.
+- **Pipes burst too**, in sold condos and in hotel rooms, at any time of day or
+  night. They share the dice with fires, so there are no more incidents than
+  before: about one of any kind a week in a tower of about 480 people.
+- **In time, within 30 minutes:** $5,000, and one room for Housekeeping to
+  clean. A condo's owners stay at home. A hotel room's guests check out at
+  once: you keep what they've paid, and there's no bad review.
+- **Too late:** $30,000, and the water comes through the floor. The rooms
+  directly below close for 2 days (today and tomorrow) and need cleaning too.
+  Makers and shopkeepers stay at home, a condo's owners stay elsewhere, and a
+  hotel room's guests check out. They all keep their rooms: nobody is judged at
+  the weekly review after a day their room was closed. Housekeeping, Security
+  and the Clinic stay open, and water does no harm to a lobby, a decoration or
+  an empty floor.
+- **With no housekeepers**, or none who can get there, cleaners come from
+  outside after two days, free. Until then a wet hotel room can't be booked.
+- A tower whose incidents have already begun gets a short notice about burst
+  pipes, and at least three days before the first. Condos and hotel rooms that
+  guards would be slow to reach say so when you hover them.
+- In the day-61 test tower, guards got to 37 of 62 test bursts in time, one in
+  each condo and hotel room, taking 24 minutes at the median. In the day-85
+  tower it was 33 of 49, at 17 minutes. A late one closed one room, or now and
+  then two, for a day and a half on average. Over three weeks of ordinary
+  play, elevator waits, stress and the number of rooms that emptied stayed
+  within their usual range.
+- **Accidents happen in studios**, on weekdays while the makers are at work. No
+  craft is picked on: each studio is as likely as the next, and each craft has
+  its own. It's a kiln mishap in pottery, a jammed machine in sewing, a sawdust
+  fire in woodwork and a torch flare-up in jewellery. They share the dice with
+  fires and burst pipes, so there still aren't any more incidents than before.
+- **In time, within 30 minutes:** $5,000, and the makers are back at work
+  tomorrow. They deal with it until the guard comes, then go home for the day.
+- **Too late:** $25,000 of lost stock, the studio is closed for 3 days (today and
+  the next two), and one of its makers is hurt. A sawdust fire doesn't spread to
+  the rooms around it. Makers don't work at weekends, so after an accident on a
+  Friday they're back on Monday either way.
+- You can spot one by its yellow hazard stripes and its sign, with a smoking
+  kiln, a tangled sewing machine, burning sawdust or a flaring torch. The guard
+  on the way carries a yellow toolbox.
+- A tower that has had its notice about fires or pipes gets a short one about
+  accidents, and at least three days before the first. Only studios that guards
+  would be slow to reach carry a warning when you hover them.
+- In the day-61 test tower, guards got to 152 of 157 test accidents in time
+  (one in each studio, twice), taking 14 minutes at the median. In the day-85
+  tower it was 171 of 211, at 19 minutes. Over three weeks of ordinary play,
+  elevator waits, stress and money stayed within their usual range.
 - Older saves load and save back unchanged. A save made just after
   demolishing an elevator or stairs, with someone still on a trip that had
   used it, sometimes wouldn't load. It does now.
@@ -934,8 +1001,8 @@ the building), to prove the setup worked end to end before any real code.
 What comes next is in [docs/roadmap.md](docs/roadmap.md):
 
 - **Milestone 16: incidents, Security and the clinic** (under way): kitchen
-  fires and the Clinic are built (see Status). Next come burst pipes,
-  workshop accidents and stuck elevators. The plan is in
+  fires, the Clinic, burst pipes and workshop accidents are built (see Status).
+  Next come stuck elevators. The plan is in
   [docs/milestone-16-plan.md](docs/milestone-16-plan.md).
 - **Milestone 17: tools and polish** (intended): finance and stress
   graphs, a tower overview panel, and saved tower names.
@@ -996,8 +1063,9 @@ or visiting a GitHub Pages link.
 - `hotels.js` — hotel rooms: bookings, checking guests in and out (early,
   if they're too stressed), reviews and occupancy, and nightly takings, at
   the rent level each stay was booked at.
-- `housekeeping.js` — cleaning hotel rooms after their guests leave: which
-  housekeeper takes which room, and the 45 minutes it takes.
+- `housekeeping.js` — cleaning hotel rooms after their guests leave, and any
+  room after a burst pipe: which housekeeper takes which room, the 45 minutes
+  it takes, and the cleaners from outside when nobody can.
 - `security.js` — night-time break-ins, the Security offices whose
   guards stop them within 5 floors, the guards' shifts, and how long they'd
   usually take to get to a room.
@@ -1006,6 +1074,10 @@ or visiting a GitHub Pages link.
   closed afterwards, and hurt people.
 - `fires.js` — kitchen fires: where they start, what happens in time and too
   late, spreading next door, and the messages.
+- `pipes.js` — burst pipes: where they burst, which rooms below get wet and
+  which of those close, and the messages.
+- `accidents.js` — workshop accidents: which studio has one, each craft's own
+  story, what happens in time and too late, and the messages.
 - `clinic.js` — the Clinic: who comes to be seen, which trips are short
   enough, the nurse's house calls, what being seen does, and its tooltip.
 - `parking.js` — car parks: which one a driver uses, their spaces (5 a
@@ -1030,7 +1102,7 @@ or visiting a GitHub Pages link.
   controls, status hint, tooltips, the rent panel, and the same panel for
   who a car park is for.
 - `render.js` — draws everything each frame: the sky (colored by time of
-  day), the grid, built floors, rooms, fires, the Clinic, and a live green/red placement preview.
+  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, the Clinic, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
   people, shops, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.

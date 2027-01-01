@@ -13,7 +13,16 @@
 // hotel with no Housekeeping at all stops taking bookings once each room's
 // guests have checked out.
 //
-// A housekeeper's current job is `person.job` (the hotel room). Once
+// They also clean up after a burst pipe (milestone 16; pipes.js): the room it
+// was in, and those it dripped on, whatever they are (`soak`). A condo, studio
+// or storefront can be used while it waits; only a hotel room can't. A tower
+// may have no housekeepers, or none who can get there or find the time, and
+// mustn't be stuck with a wet room, so cleaners come from outside at midnight
+// OUTSIDE_CLEANERS_DAYS later (`cleanersAt` on the room). That's when the rooms
+// below open again, so those lose nothing by it, but a hotel room can't be
+// booked in the meantime.
+//
+// A housekeeper's current job is `person.job` (the room to clean). Once
 // they're there, `cleaningAt` is that room and `jobDoneAt` is when they'll
 // have finished it. A room a housekeeper is already on is left to them,
 // and one they can't get to (or are leaving before they've cleaned) is
@@ -22,6 +31,7 @@
 // for its tooltip.
 
 const CLEANING_MINUTES = 45;
+const OUTSIDE_CLEANERS_DAYS = 2; // counting the day of the burst, as rooms closed for 2 days are
 const LOOK_AGAIN_MINUTES = 5; // nothing to clean (or nothing reachable): look again this soon
 
 const Housekeeping = {
@@ -46,7 +56,7 @@ const Housekeeping = {
     person.workX = job.tileStart + 0.5 + Math.random() * (width - 1);
   },
 
-  // The hotel room needing cleaning that's cheapest to get to from where
+  // The room needing cleaning that's cheapest to get to from where
   // this housekeeper stands, and that nobody else is already on; null if
   // there isn't one.
   pick(person) {
@@ -78,7 +88,7 @@ const Housekeeping = {
     const room = person.job;
     person.job = null;
     person.cleaningAt = null;
-    room.needsCleaning = false;
+    this.markClean(room);
     const office = person.room;
     if (office.cleanedDay !== Clock.day) {
       office.cleanedDay = Clock.day;
@@ -88,8 +98,33 @@ const Housekeeping = {
     Economy.popupOverRoom(room, "Cleaned", "#d6f5ef");
   },
 
-  // A hotel room was knocked down: whoever was cleaning it, or on their
-  // way, drops the job.
+  markClean(room) {
+    if (isHotel(room)) room.needsCleaning = false;
+    else delete room.needsCleaning; // other rooms only have it after a burst pipe
+    delete room.cleanersAt;
+  },
+
+  // Water everywhere. Nobody cleans until it has stopped (waitingRooms), so
+  // whoever is there now, or on their way, leaves it for later.
+  soak(room) {
+    room.needsCleaning = true;
+    room.cleanersAt = (Clock.day + OUTSIDE_CLEANERS_DAYS) * MINUTES_PER_DAY;
+    this.onRoomGone(room);
+  },
+
+  // Midnight (incidents.js): cleaners from outside see to any room still wet
+  // when its time is up.
+  outsideCleaners() {
+    for (const room of World.rooms) {
+      if (room.cleanersAt === undefined || Clock.totalMinutes < room.cleanersAt) continue;
+      this.onRoomGone(room);
+      this.markClean(room);
+      Economy.popupOverRoom(room, "Cleaned from outside", "#d6f5ef");
+    }
+  },
+
+  // A room was knocked down (or can't be cleaned now): whoever was cleaning
+  // it, or on their way, drops the job.
   onRoomGone(room) {
     for (const person of People.list) {
       if (person.role === "housekeeper" && person.job === room) this.dropJob(person);
@@ -119,9 +154,9 @@ const Housekeeping = {
     return People.list.find((p) => p.role === "housekeeper" && p.job === room && !p.movingOut) || null;
   },
 
-  // Every hotel room waiting to be cleaned.
+  // Every room waiting to be cleaned, once any water has stopped.
   waitingRooms() {
-    return World.rooms.filter((room) => isHotel(room) && room.needsCleaning);
+    return World.rooms.filter((room) => room.needsCleaning && !BurstPipes.isLeaking(room));
   },
 
   // Is there a Housekeeping room with staff hired?
@@ -129,9 +164,12 @@ const Housekeeping = {
     return World.rooms.some((room) => room.type === "housekeeping" && room.status === "occupied");
   },
 
-  // For a hotel room's tooltip: "needs cleaning", and who's on it.
+  // For a room's tooltip: "needs cleaning", and who's on it.
   describeRoom(room) {
     const cleaner = this.cleanerFor(room);
+    if (!cleaner && room.cleanersAt !== undefined) {
+      return `needs cleaning after a burst pipe${this.staffed() ? "" : `: cleaners from outside come ${dayLabel(room.cleanersAt)}`}`;
+    }
     if (!cleaner) return "needs cleaning";
     return cleaner.cleaningAt === room ? "being cleaned" : "needs cleaning: housekeeper on the way";
   },

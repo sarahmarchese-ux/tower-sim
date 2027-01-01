@@ -4,19 +4,31 @@
 // This file is what every kind of incident shares: when they start, how
 // often they come, which guard goes, and how long there is to get there.
 // What a kind does is in a file of its own, which adds itself to `kinds`.
-// Kitchen fires (fires.js) are the first. Each kind gives:
+// So far: kitchen fires (fires.js), burst pipes (pipes.js) and workshop
+// accidents (accidents.js). Each kind gives:
 //
 //   what            — "kitchens", the places it happens, for messages
+//   called          — "fire", what it is, for tooltips
+//   canHappen       — "fires can start in ...", for the notices
+//   newNotice       — what a tower that never had it in a notice is told
+//   starts          — "Fires can start", for a tooltip before they can
+//   describeSlow(minutes) — a tooltip's warning for a room guards take
+//                     `minutes` to reach (Infinity: they can't)
 //   lastsMinutes    — it ends by itself this long after it started
+//   couldBeIn(room) — could it ever happen in this room?
 //   rooms()         — every room it could ever happen in
 //   timeToday()     — a random game minute today when it might, or null
 //   places()        — the rooms it could start in this very minute
+//   drawnFrom()     — (if its people come and go) the rooms one is drawn
+//                     from first, to wait until it's among its places()
 //   start(incident) — it has just started, and a guard has been sent if
 //                     one could be
 //   tooLate(incident) — IN_TIME_MINUTES are up and no guard is there
 //   end(incident, took) — a guard got there after `took` minutes, or
 //                     (null) nobody did and it ended by itself
 //   roomGone(incident) — its room was demolished: it's over
+//   involves(room)  — is this room part of the one happening now?
+//   describe(room)  — what's going on in such a room, for its tooltip
 //
 // Incidents begin two weeks after a tower is first seen at 3★, whether it
 // has just got there or was loaded from an older save, at 9 in the morning
@@ -25,11 +37,21 @@
 // condo owners' parking, which starts at 3★ too, so that one can be read.)
 // That morning, guards start to work around the clock (security.js).
 //
+// A kind that's new to the game since a tower had its notice gets a short
+// one of its own, and can't happen for NEW_KIND_GRACE_DAYS. `kindsFrom` is
+// which kinds the tower has been told about, and the earliest each can
+// happen (0: as soon as incidents begin). A save from before there was more
+// than one kind doesn't have it, and has been told about fires.
+//
 // Once a day the dice say whether there'll be an incident, and at what time
 // (`due`): one a week, on average, for every PEOPLE_PER_WEEKLY_INCIDENT
 // people in the tower, but no more than MOST_A_WEEK. So there's never more
-// than one a day, or two at once. If it can't happen when its time comes (no
-// kitchen is serving, say) it waits, and by midnight it's forgotten.
+// than one a day, or two at once. If several kinds could happen that day,
+// one is picked, each as likely as the next, so a new kind doesn't mean more
+// incidents. If it can't happen when its time comes (no kitchen is serving,
+// say) it waits, and by midnight it's forgotten. A kind with `drawnFrom`
+// draws its room as soon as the time comes, each as likely as the next, and
+// waits for that one (`roomId` in `due`), or draws again if it's gone.
 //
 // Any guard at work in the building can go, from any office, however far:
 // the one who can get there soonest, by the route planner's reckoning of
@@ -42,33 +64,45 @@
 // every frame.
 //
 // `closed` on a room is until when it's closed after an incident, and why:
-// { until, why }. Its keeper or makers go home, so nothing else has to know
-// that it's closed. People who are hurt are in stress.js.
+// { until, why }. It opens again at midnight, when that time is up.
+//   - Its keeper or makers go home, or stay there. A studio still owes rent.
+//   - A condo's owners stay elsewhere (out of the building) and come back
+//     when it opens. They rest there, as they would at work.
+//   - A hotel room's guests check out early, and it takes no bookings
+//     (hotels.js).
+// Nobody new moves in until it opens, and nobody is judged at the weekly
+// review while it's closed. People who are hurt are in stress.js.
 
 const INCIDENTS_FROM_STARS = 3;
+const FIRST_KIND = "kitchenFire"; // the only one a save without `kindsFrom` was told about
 const INCIDENT_GRACE_DAYS = 14; // from the notice to the first possible incident
 const INCIDENTS_BEGIN_HOUR = 9; // after the night shift's new end, so night guards aren't called in for it
 const NOTICE_GAP_MINUTES = 4 * 60; // after the parking notice
 const PEOPLE_PER_WEEKLY_INCIDENT = 480;
 const MOST_A_WEEK = 2;
 const IN_TIME_MINUTES = 30;
+const NEW_KIND_GRACE_DAYS = 3; // from a new kind's own notice to the first it could happen
+const MOST_FLOORS_NAMED = 6; // in a notice: more than this and it says how many rooms
 const LOOK_FOR_GUARD_MINUTES = 5; // nobody can go: ask again this soon
 const ATTEND_MINUTES = 10; // how long a guard stays at the scene afterwards
 // Why a room is closed, as its sign and its tooltip put it.
 const CLOSED_FOR = {
   fire: { sign: "Closed: fire", text: "closed after a fire" },
   smoke: { sign: "Closed: smoke", text: "closed while the smoke clears" },
+  leak: { sign: "Closed: leak", text: "closed after a leak from above" },
+  accident: { sign: "Closed: accident", text: "closed after an accident" },
 };
 
 const Incidents = {
   kinds: {}, // key -> the kind (see above)
   startsAt: null, // the game minute incidents begin; null until the notice
   rolledDay: null, // the last day the dice were rolled for; null until they begin
-  due: null, // today's incident, if it's still to come: { kind, at }
+  kindsFrom: null, // kind -> the earliest game minute it can happen; null until the notice (see above)
+  due: null, // today's incident, if it's still to come: { kind, at }, and roomId once one's drawn
   // The one happening now, if any: { kind, room, startedAt, late, hurt,
   // spreadTo (another room it has reached, or null), guard (on the way, or
   // null), guardDueAt (when they're expected), lookAt (when to look for
-  // one), arrivedAt }.
+  // one), arrivedAt }, and a workshop accident's `story` (accidents.js).
   current: null,
 
   // Have the two weeks passed?
@@ -83,6 +117,7 @@ const Incidents = {
       if (this.noticeDue(now)) this.giveNotice();
       return;
     }
+    if (!this.current && this.newKinds().length) this.introduce(this.newKinds());
     if (now < this.startsAt) return;
     if (!this.begun()) this.begin();
     if (this.rolledDay !== Clock.day) this.newDay();
@@ -100,10 +135,33 @@ const Incidents = {
 
   giveNotice() {
     this.startsAt = (Clock.day + INCIDENT_GRACE_DAYS) * MINUTES_PER_DAY + INCIDENTS_BEGIN_HOUR * 60;
+    this.kindsFrom = Object.fromEntries(Object.keys(this.kinds).map((kind) => [kind, 0]));
     const wages = ROOM_TYPES.security.wagesPerDay;
-    UI.announce("In two weeks, fires can start in the kitchens of restaurants and cafés. " +
+    UI.announce(`In two weeks, ${clausesOf(Object.values(this.kinds).map((kind) => kind.canHappen))}. ` +
       `A guard who gets there within ${IN_TIME_MINUTES} minutes keeps the damage small. ` +
       `So from then, each Security office has guards by day as well as by night, and costs ${World.formatMoney(wages)} a day instead of ${World.formatMoney(Security.wagesPerDay())}.${this.clinicAdvice()}${this.layoutAdvice()}`);
+  },
+
+  // The kinds this tower hasn't been told about yet.
+  newKinds() {
+    const told = this.kindsFrom || { [FIRST_KIND]: 0 };
+    return Object.keys(this.kinds).filter((kind) => !Object.hasOwn(told, kind));
+  },
+
+  // A short notice for kinds added since the tower had its own, and a few
+  // days' grace (or the rest of the two weeks, if that's longer).
+  introduce(kinds) {
+    const from = Math.max(this.startsAt, (Clock.day + NEW_KIND_GRACE_DAYS) * MINUTES_PER_DAY + INCIDENTS_BEGIN_HOUR * 60);
+    this.kindsFrom = { ...(this.kindsFrom || { [FIRST_KIND]: 0 }), ...Object.fromEntries(kinds.map((kind) => [kind, from])) };
+    const news = kinds.map((kind) => this.kinds[kind]);
+    UI.announce(`In ${Math.floor(from / MINUTES_PER_DAY) - Clock.day} days, ${clausesOf(news.map((kind) => kind.canHappen))} too. ` +
+      `${news.map((kind) => kind.newNotice).join(" ")}${this.layoutAdvice(news)}`);
+  },
+
+  // The earliest game minute this kind can happen.
+  kindStartsAt(kind) {
+    const told = this.kindsFrom || { [FIRST_KIND]: 0 };
+    return Math.max(this.startsAt, told[kind] ?? Infinity);
   },
 
   // For the notices, in a tower without one.
@@ -114,23 +172,27 @@ const Incidents = {
   // The two weeks are up.
   begin() {
     this.rolledDay = Clock.day - 1; // so today's dice are rolled next
+    const today = Object.keys(this.kinds).filter((kind) => this.kindStartsAt(kind) <= Clock.totalMinutes).map((kind) => this.kinds[kind]);
     Security.workRoundTheClock();
     UI.announce("Security guards now work around the clock, and each office costs " +
-      `${World.formatMoney(Security.wagesPerDay())} a day. From today, fires can start in the kitchens of restaurants and cafés.${this.clinicAdvice()}${this.layoutAdvice()}`);
+      `${World.formatMoney(Security.wagesPerDay())} a day. From today, ${clausesOf(today.map((kind) => kind.canHappen))}.${this.clinicAdvice()}${this.layoutAdvice(today)}`);
   },
 
   // " Guards would take 30 minutes or more to reach the kitchens on 3F and
   // 7F: ...", for the notices; nothing if they'd be in time everywhere.
-  layoutAdvice() {
+  layoutAdvice(kinds = Object.values(this.kinds)) {
     const offices = World.rooms.filter((room) => room.type === "security" && room.status === "occupied");
     if (!offices.length) return " The tower has no Security office with guards: build one, so somebody can go.";
     const far = [];
-    for (const kind of Object.values(this.kinds)) {
-      const floors = new Set(kind.rooms().filter((room) => !this.inReach(room)).map((room) => room.floor));
-      if (floors.size) far.push(`${kind.what} on ${listOf([...floors].sort((a, b) => a - b).map(floorLabel))}`);
+    for (const kind of kinds) {
+      const rooms = kind.rooms();
+      const slow = rooms.filter((room) => !this.inReach(room));
+      const floors = [...new Set(slow.map((room) => room.floor))].sort((a, b) => a - b);
+      if (floors.length > MOST_FLOORS_NAMED) far.push(`${slow.length} of the ${rooms.length} ${kind.what}`);
+      else if (floors.length) far.push(`the ${kind.what} on ${listOf(floors.map(floorLabel))}`);
     }
     if (!far.length) return "";
-    return ` Guards would take ${IN_TIME_MINUTES} minutes or more to reach the ${listOf(far)}: a Security office or a staff lift nearer would help.`;
+    return ` Guards would take ${IN_TIME_MINUTES} minutes or more to reach ${clausesOf(far)}: a Security office or a staff lift nearer would help.`;
   },
 
   // Would a guard usually get to this room in time? (Around 30 minutes away,
@@ -145,10 +207,12 @@ const Incidents = {
   },
 
   // Midnight, after the day's tally: rooms whose time closed is up lose the
-  // note of it, and the dice are rolled for the new day.
+  // note of it, cleaners come from outside to any left wet too long
+  // (housekeeping.js), and the dice are rolled for the new day.
   newDay() {
     this.rolledDay = Clock.day;
     for (const room of World.rooms) if (room.closed && !this.isClosed(room)) delete room.closed;
+    Housekeeping.outsideCleaners();
     this.due = this.roll();
   },
 
@@ -158,15 +222,27 @@ const Incidents = {
     const possible = [];
     for (const kind of Object.keys(this.kinds)) {
       const at = this.kinds[kind].timeToday();
-      if (at !== null && at >= Clock.totalMinutes) possible.push({ kind, at });
+      if (at !== null && at >= Math.max(Clock.totalMinutes, this.kindStartsAt(kind))) possible.push({ kind, at });
     }
     return possible.length ? pickFrom(possible) : null;
   },
 
   // Its time has come: it happens now, if there's anywhere it could.
   happen() {
-    const places = this.kinds[this.due.kind].places();
+    const kind = this.kinds[this.due.kind];
+    const places = kind.drawnFrom ? this.drawn(kind) : kind.places();
     if (places.length) this.start(this.due.kind, pickFrom(places));
+  },
+
+  // The one room today's incident is waiting for, if it can happen there now.
+  drawn(kind) {
+    const rooms = kind.drawnFrom();
+    let room = rooms.find((r) => r.id === this.due.roomId);
+    if (!room && rooms.length) {
+      room = pickFrom(rooms);
+      this.due.roomId = room.id;
+    }
+    return kind.places().filter((r) => r === room);
   },
 
   // --- One incident, from start to end ---
@@ -279,6 +355,15 @@ const Incidents = {
     return "none of them is at work";
   },
 
+  // How the guards did, for the message about one that ended late: how long
+  // a guard took and how much of it went on queueing, or why nobody came.
+  whoCame({ guard }, took) {
+    const queued = took !== null ? guard.lastTripWaitMinutes : guard ? guard.tripWaitMinutes : 0;
+    const queueing = queued >= 5 ? ` (${minutesLabel(queued)} of it queueing for an elevator)` : "";
+    if (took !== null) return `a guard took ${minutesLabel(took)} to get there${queueing}`;
+    return guard ? `the guard was still on the way after an hour${queueing}` : `no guard could get there: ${this.whyNoGuard()}`;
+  },
+
   // --- What it leaves behind ---
 
   // Is this room closed after an incident, now or at game minute `t`?
@@ -287,12 +372,15 @@ const Incidents = {
   },
 
   // Close a room for this many days, today included: "for the day" is 1.
-  // Its keeper or makers go home of their own accord (People.desiredLocation).
+  // Its keeper, makers or owners leave of their own accord
+  // (People.desiredLocation), and any on their way there turn back. A hotel
+  // room's guests check out at the next step (hotels.js).
   // A storefront's visitors, and anyone eating there, leave now, except
   // those in `staying`.
   closeRoom(room, days, why, staying = []) {
     const until = (Clock.day + days) * MINUTES_PER_DAY;
     if (!this.isClosed(room) || until > room.closed.until) room.closed = { until, why };
+    People.onRoomClosed(room);
     if (!isStorefront(room)) return;
     this.clearOut(room, staying);
     Shops.refreshOpen(); // its sign changes now
@@ -335,10 +423,17 @@ const Incidents = {
     }
   },
 
+  // The midnight a closed room is next in use from. Makers don't work at
+  // weekends, so a studio's is a weekday's.
+  backFrom(room) {
+    let day = Math.floor(room.closed.until / MINUTES_PER_DAY);
+    if (ROOM_TYPES[room.type].role === "maker") while (day % 7 >= 5) day++;
+    return day * MINUTES_PER_DAY;
+  },
+
   // "tomorrow", or "on Thursday": when a closed room opens again.
   opensWhen(room) {
-    const day = room.closed.until / MINUTES_PER_DAY;
-    return day - Clock.day <= 1 ? "tomorrow" : `on ${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day % 7]}`;
+    return dayLabel(this.backFrom(room));
   },
 
   // The room an incident is in was demolished, or one it had spread to.
@@ -351,6 +446,20 @@ const Incidents = {
   },
 
   // --- For tooltips ---
+
+  // Is the incident happening now in this room, or has it reached it?
+  isHappeningIn(room) {
+    return this.current !== null && this.kinds[this.current.kind].involves(room);
+  },
+
+  describeHere(room) {
+    return this.kinds[this.current.kind].describe(room);
+  },
+
+  // "fire at the Restaurant on 2F", for the guard on the way to it.
+  describeScene() {
+    return `${this.kinds[this.current.kind].called} at the ${placeName(this.current.room)}`;
+  },
 
   // "closed after a fire, opens again on Thursday"; null if it isn't.
   describeClosed(room) {
@@ -372,24 +481,24 @@ const Incidents = {
   // could happen: "guards about 12 minutes away". Null before the notice,
   // and when it's too long (the warning says so instead).
   describeReach(room) {
-    if (this.startsAt === null || !this.couldHappenIn(room) || !this.inReach(room)) return null;
+    if (this.startsAt === null || !this.kindFor(room) || !this.inReach(room)) return null;
     return `guards about ${minutesLabel(Security.minutesTo(room))} away`;
   },
 
   // ...and a warning if that's too long.
   reachWarning(room) {
-    if (this.startsAt === null || !this.couldHappenIn(room) || this.inReach(room)) return null;
-    const days = Math.floor(this.startsAt / MINUTES_PER_DAY) - Clock.day;
-    const when = this.begun() ? "" : ` Fires can start ${days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}.`;
-    const minutes = Security.minutesTo(room);
-    if (minutes === Infinity) {
-      return `No guard could get here if a fire broke out. Build a Security office, or connect this floor to the one there is.${when}`;
-    }
-    return `Guards would usually take about ${Math.round(minutes)} minutes to get here, and a fire gets out of hand after ${IN_TIME_MINUTES}. Build a Security office or a staff lift nearer.${when}`;
+    const key = this.startsAt === null ? null : this.kindFor(room);
+    if (!key || this.inReach(room)) return null;
+    const from = this.kindStartsAt(key);
+    const days = Math.floor(from / MINUTES_PER_DAY) - Clock.day;
+    const { starts } = this.kinds[key];
+    const when = Clock.totalMinutes >= from || from === Infinity ? "" : ` ${starts} ${days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}.`;
+    return `${this.kinds[key].describeSlow(Security.minutesTo(room))}${when}`;
   },
 
-  couldHappenIn(room) {
-    return Object.values(this.kinds).some((kind) => kind.rooms().includes(room));
+  // The kind of incident that could ever happen in this room, if any.
+  kindFor(room) {
+    return Object.keys(this.kinds).find((kind) => this.kinds[kind].couldBeIn(room)) || null;
   },
 };
 
@@ -406,6 +515,12 @@ function placeName(room) {
   return `${ROOM_TYPES[room.type].name} on ${floorLabel(room.floor)}`;
 }
 
+// "tomorrow", or "on Thursday": the day that starts at this game minute.
+function dayLabel(midnight) {
+  const day = Math.floor(midnight / MINUTES_PER_DAY);
+  return day - Clock.day <= 1 ? "tomorrow" : `on ${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][day % 7]}`;
+}
+
 // "1 minute", "12 minutes".
 function minutesLabel(minutes) {
   const n = Math.max(1, Math.round(minutes));
@@ -415,4 +530,10 @@ function minutesLabel(minutes) {
 // "3F", "3F and 7F", "3F, 7F and 9F".
 function listOf(names) {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+// The same for longer phrases, which may have an "and" of their own: "fires
+// can start in ..., and pipes can burst in ...".
+function clausesOf(clauses) {
+  return clauses.length < 2 ? clauses.join("") : `${clauses.slice(0, -1).join(", ")}, and ${clauses[clauses.length - 1]}`;
 }

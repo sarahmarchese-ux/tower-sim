@@ -1,9 +1,12 @@
 # Milestone 16 plan: incidents, Security and the clinic
 
-Scoped on 2026-12-31. Slice 1, kitchen fires and the guards who respond, and
-slice 2, the clinic, are built (see
-[What slice 1 built](#what-slice-1-built) and
-[What slice 2 built](#what-slice-2-built)). Milestone 17 is tools
+Scoped on 2026-12-31. Slice 1, kitchen fires and the guards who respond,
+slice 2, the clinic, slice 3, burst pipes, and slice 4, workshop accidents,
+are built (see
+[What slice 1 built](#what-slice-1-built),
+[What slice 2 built](#what-slice-2-built),
+[What slice 3 built](#what-slice-3-built) and
+[What slice 4 built](#what-slice-4-built)). Milestone 17 is tools
 and polish (see [roadmap.md](roadmap.md)).
 
 ## Goal
@@ -140,8 +143,8 @@ trial on real towers, with several runs.
 2. **The clinic.** Done. The room, its staff and hours, visits, house calls and
    recovery. Second, so it can be ready before the two weeks' grace runs
    out.
-3. **Burst pipes.** Water to the floor below, and cleaning by Housekeeping.
-4. **Workshop accidents.** One rule, four stories.
+3. **Burst pipes.** Done. Water to the floor below, and cleaning by Housekeeping.
+4. **Workshop accidents.** Done. One rule, four stories.
 5. **Stuck elevators.** Last, and gently: elevators are already the biggest
    cause of stress. A slow rescue is fair when the offices are badly
    placed, but a well-placed one should keep it to a little stress.
@@ -239,16 +242,18 @@ ordinary weeks happened to have no fire at all.
   `incidents.js`. The notice, dice, guards, closed rooms, hurt people and
   saving are shared. If several kinds could happen on a day, one is picked,
   each as likely as the next.
-- **The two messages** name kitchen fires only (`giveNotice` and `begin`), so
-  each slice should add its own kind. A tower whose incidents have already
-  begun won't get another notice, so decide whether a new kind needs one.
+- **The notices** name every kind, from its `canHappen`. A tower that had its
+  notice before a kind existed gets a short one by itself, from `newNotice`,
+  and a few days' grace (since slice 3).
 - **The clinic** looks after anyone passed to `Incidents.hurt`, so a workshop
   accident's makers need nothing more. Anything that empties a room should
   leave those who are waiting for the nurse (`Clinic.isWaiting`), as
   `Incidents.clearOut` does.
-- **Burst pipes** can close the rooms below with `Incidents.closeRoom`, which
-  closes studios and storefronts. Condos and hotel rooms have no "closed" yet.
-- **Workshop accidents** can use `closeRoom` as it is.
+- **Closing a room** with `Incidents.closeRoom` works for studios, storefronts
+  and, since slice 3, condos and hotel rooms.
+- **If a room's people come and go** during the day, as makers do, give the kind
+  a `drawnFrom` (since slice 4): one room is drawn first, each as likely as the
+  next, and the incident waits for it.
 - **Stuck elevators** happen in a shaft, not a room. An incident has a `room`,
   which is saved by its id, and `Incidents.scene` is its middle, so those two
   need a shaft as well.
@@ -337,3 +342,202 @@ wait were the same in all three. With a late fire every day, in one run each,
 hurt people recovered in 1.4 days on average with two clinics and 3.1 with
 none. So in a tower this busy a clinic is for the hurt, and barely touches
 everyday stress.
+
+## What slice 3 built
+
+Burst pipes are in `pipes.js`, with the decided costs, 30 minutes and 2 days.
+What was settled on the way:
+
+- **Where and when.** In sold condos, and hotel rooms guests can get to, at
+  any time of day or night. An unsold condo has its water turned off. On a day
+  when a fire could happen too, each is as likely as the other. The number of
+  incidents is unchanged.
+- **The burst room stays open** and only needs cleaning, in time or not. A
+  condo's owners live round it. A hotel room's guests check out at once. They
+  keep the nights they've slept, which were paid for each midnight, they
+  don't pay for tonight, and there's no review. A booking for later today goes
+  elsewhere.
+- **"Below"** is every room on the floor underneath with at least a tile under
+  the burst room, let or not. Studios, storefronts, condos and hotel rooms
+  close. Housekeeping, Security and the Clinic get wet but stay open, as they
+  do with smoke. A lobby, sky lobby, car park, decoration, shaft, stairs or
+  bare floor takes no harm, and the message says nothing had to close.
+- **"2 days" is today and tomorrow,** as 3 days was for a kitchen, so rooms open
+  again at midnight, 1 to 2 days later.
+- **What closed means.** A condo's owners stay elsewhere, out of the building,
+  and come home when it opens. They rest meanwhile, so it costs them no stress
+  but the trip out. Hotel guests check out as above, and nobody can book. Makers
+  and keepers stay at home, and a studio still owes its rent. Nobody new moves
+  in until it opens.
+- **Nobody is judged at the weekly review** if their room was closed on the day
+  before it. That now goes for studios closed by smoke too.
+- **Owners with no way out** of the building stay at home, closed or not:
+  failing to leave is stressful.
+- **Cleaning.** Housekeeping cleans the burst room and those it dripped on, once
+  the water has stopped. If it hasn't by the midnight two days on, cleaners come
+  from outside, free. That's when rooms below reopen anyway, so what a tower
+  with no housekeepers loses is a night or two in the burst hotel room. The
+  message says so.
+- **The short notice** comes as soon as a tower that had the old notice is
+  played. The first burst can come at 9am three days later, or when the two
+  weeks are up if that's later.
+- **The slow-guard warning** is on a condo's or hotel room's tooltip. The notices
+  name floors up to six, and after that say "24 of the 62 condos and hotel
+  rooms".
+- **A bug found on the way:** makers sent home from a studio closed in the
+  afternoon could take the elevator queue for a lunch queue, give up, and walk
+  back in. Smoke could already do that. They go home now.
+- **In a save,** a wet room has `cleanersAt`, and `incidents` has `kindsFrom`:
+  which kinds the tower has been told about. `SAVE_VERSION` is unchanged, and
+  older saves load and save back the same.
+
+### Measured
+
+A burst in every sold condo and hotel room, in a mixed order round the clock,
+about two hours apart:
+
+| Tower | Test bursts | In time | Median | Slowest | Estimated / taken, on average | Rooms closed by a late one |
+| --- | --- | --- | --- | --- | --- | --- |
+| Day-61 | 62 | 37 | 24 min | 47 min | 25 / 25 min | 1, once 2 |
+| Day-85 | 49 | 33 | 17 min | 38 min | 24 / 20 min | 1, twice 2 |
+
+Rooms were closed for 1.1 to 2 days, 1.5 on average. Of the 41 late ones, all
+but 2 were in a room whose tooltip warns of it, and only 1 of the 40 rooms with
+a warning was reached in time.
+
+Ordinary play, over three weeks once incidents had begun, eight runs each in the
+day-61 tower and four in the day-85 one. "Before" is slice 2. Each cell is the
+range over the runs, then the average:
+
+| | Day-61 before | Day-61 after | Day-85 before | Day-85 after |
+| --- | --- | --- | --- | --- |
+| Fires a week | 0.7 | 0.3 | 0.3 | 0.3 |
+| Burst pipes a week | – | 0.3 | – | 0.4 |
+| Burst pipes in time | – | 7 of 8 | – | 4 of 5 |
+| Cost of burst pipes a week | – | $2,700 | – | $4,200 |
+| Cost of all incidents a week | $12,100 | $7,700 | $10,000 | $10,800 |
+| Rooms closed by leaks, all runs | – | 1 | – | 1 |
+| Rooms that emptied, a run | 15–20 (17.9) | 17–21 (18.3) | 11–20 (16.0) | 10–20 (15.8) |
+| Average public elevator wait, minutes | 7.28–7.36 (7.32) | 7.32–7.41 (7.35) | 7.76–7.84 (7.80) | 7.74–7.82 (7.78) |
+| Makers and residents in the red at 8am | 17–20 (18.7) | 18–24 (20.4) | 40–48 (43.2) | 38–48 (40.6) |
+| Money made a week | $1.14–1.19 million | $1.16–1.20 million | $1.59–1.62 million | $1.59–1.61 million |
+
+The day-61 tower's extra one or two people in the red look like chance. With
+incidents turned off, the old and new code played the same three weeks to
+exactly the same result, twice, and those two runs had 21 and 25 in the red.
+
+With a burst every day, far more than the game ever has (four runs each):
+
+| | Day-61 | Day-85 |
+| --- | --- | --- |
+| In time | 60 of 86 | 56 of 84 |
+| Cost a week | $90,000 | $93,000 |
+| Rooms closed by leaks, all runs | 29 | 31 |
+| Rooms that emptied, a run | 18–20 (18.8) | 11–18 (14.5) |
+| Average public elevator wait, minutes | 7.33–7.38 (7.36) | 7.70–7.81 (7.75) |
+| Makers and residents in the red at 8am | 17–25 (20.6) | 39–43 (41.1) |
+
+In two of those runs of each tower, 1 of the 32 closed rooms had emptied by the
+end: a condo whose owners were too stressed at a later review.
+
+**For the playtest:** a late burst usually closes only one room in these towers. At $30,000 against
+about $1.2 million a week, a burst pipe is more a story than a cost.
+
+**The day-89 tower** (645 people, 3 Security offices, 3 staff lifts), with a
+burst nearly every day for a week, three runs: guards were in time for 19 of 19,
+in 8–30 minutes, 18 in the middle. The only rooms they'd be slow to reach are
+6 of its 85 condos and hotel rooms, all at the far right on tile 146. The
+elevator wait stayed at 9.0–9.1 minutes, as without bursts.
+
+## What slice 4 built
+
+Workshop accidents are in `accidents.js`, with the decided costs, 30 minutes and
+3 days. What was settled on the way:
+
+- **Which studio.** One is drawn from all those let and open, each as likely as
+  the next, and the accident waits until one of its makers is in. Picking from the
+  studios with somebody in at the time would have favoured Jewellery, whose one
+  maker is out at lunch more often than all three of Woodwork's.
+- **When.** Between 9:30am and 4:30pm on weekdays, when everyone's at work but for
+  lunch. On a weekday a fire, a burst pipe and an accident are each as likely as
+  the next. At weekends only the first two can happen. The number of incidents is
+  unchanged.
+- **The makers who are in stay** to deal with it, through lunch and home time if
+  need be. Once the guard has been, or 30 minutes are up, they go home. Anyone out
+  at lunch or on their way in stays away. One maker is hurt at most, picked from
+  those who stayed. If the makers have moved out meanwhile, nobody is.
+- **"Tomorrow" is the next working day.** After an accident on a Friday the makers
+  are back on Monday, in time or not, and the messages say so. After a late one on a
+  Wednesday or Thursday they're back on Monday too. Three days still means today and
+  the next two, as for a kitchen. The same goes for a studio closed by a leak or
+  smoke: it now says "on Monday" rather than "tomorrow" on a Friday.
+- **Stories.** Each craft has three ways of telling its accident, such as "A sewing
+  machine has swallowed a quilt and won't stop" and, if it ends badly, "the quilt had
+  taken the next three with it". Which one it is is picked when it starts, and saved.
+- **The notices** are up to about 570 letters in these towers, which is 34 seconds on
+  screen. The short one for a tower that has already had its notice is about 320. When
+  more than six floors are too far they give a count: "33 of the 107 studios".
+- **The slow-guard warning** is only on the tooltips of studios guards would be
+  slow to reach. That's 3 of 81 in the day-61 tower and 33 of 107 in the day-85 one.
+- **Two fixes on the way.** A maker the clinic's nurse was seeing when an accident
+  started would have walked out in the middle of it. And makers or keepers of a
+  closed room with no way out of the building tried the door every half hour, at 10
+  stress a time. Now they carry on as usual, as a closed condo's owners did.
+- **In a save,** the incident has its `story`, and one that's waiting for a maker to
+  come back has the studio's `roomId`. `SAVE_VERSION` is unchanged, and older saves
+  load and save back the same.
+
+### Measured
+
+An accident in every studio, in a mixed order in working hours, two runs each:
+
+| Tower | Test accidents | In time | Median | Slowest | Estimated / taken, on average | Makers hurt |
+| --- | --- | --- | --- | --- | --- | --- |
+| Day-61 | 157 | 152 | 14 min | 46 min | 17 / 15 min | 5 |
+| Day-85 | 211 | 171 | 19 min | 55 min | 26 / 21 min | 40 |
+
+Of the 45 late ones, 43 were in a studio whose tooltip warns of it. Guards still got to
+28 of the 71 in studios with a warning in time, so it's a fair one.
+
+Ordinary play, over three weeks once incidents had begun, six runs each. "Before" is
+slice 3. Each cell is the total or the range over the runs, then the average:
+
+| | Day-61 before | Day-61 after | Day-85 before | Day-85 after |
+| --- | --- | --- | --- | --- |
+| Incidents of any kind a week | 0.9 | 0.9 | 1.2 | 0.7 |
+| Workshop accidents, in 18 weeks | – | 2 | – | 2 |
+| Reached in time | – | 2 of 2 | – | 1 of 2 |
+| Cost of accidents a week | – | $600 | – | $1,700 |
+| Cost of all incidents a week | $15,000 | $14,200 | $17,800 | $13,900 |
+| People hurt, all kinds, in 18 weeks | 5 | 3 | 5 | 10 |
+| Studios that emptied, a run | 3–6 (4.5) | 3–6 (4.3) | 7–13 (10.3) | 10–15 (12.5) |
+| Rooms of any kind that emptied, a run | 16–19 (17.7) | 15–18 (16.8) | 9–15 (12.8) | 13–18 (15.5) |
+| Average public elevator wait, minutes | 7.31–7.39 (7.34) | 7.29–7.44 (7.36) | 7.71–7.77 (7.76) | 7.70–7.84 (7.75) |
+| Makers and residents in the red at 8am | 18–24 (21.1) | 21–26 (22.0) | 38–42 (40.6) | 37–43 (40.3) |
+| Money made a week | $1.17–1.20 million | $1.16–1.20 million | $1.57–1.61 million | $1.56–1.61 million |
+
+Accidents are rare enough that the rest is chance. None of the studios that emptied had
+had one. With incidents turned off, the old and new code played the same three weeks to
+exactly the same result, in two runs of each tower, and the day-85 tower then emptied
+17 and 20 rooms.
+
+With an accident every weekday, far more than the game ever has (three runs each):
+
+| | Day-61 | Day-85 |
+| --- | --- | --- |
+| In time | 40 of 45 | 35 of 45 |
+| Cost a week | $36,000 | $47,000 |
+| Makers hurt, in 9 weeks | 5 | 10 |
+| Studios that emptied, a run | 4–7 (5.7) | 10–12 (11.3) |
+| Of those, ones that had had an accident | 0 | 2, both in one run |
+| Average public elevator wait, minutes | 7.36–7.42 (7.38) | 7.72–7.75 (7.73) |
+| Makers and residents in the red at 8am | 21–25 (22.8) | 34–38 (36.1) |
+
+**For the playtest:** towers of this size had an accident only about every two months. So it may be
+worth looking at whether players meet all four crafts' stories often enough.
+
+**The day-89 tower** (184 studios, 3 Security offices), for a week in four runs,
+three of them with an accident nearly every weekday: guards were in time for 14 of
+14, in 6–27 minutes, 18 in the middle. 14 of the studios would usually take 30
+minutes or more, most of them on the lowest and highest floors. The elevator wait
+stayed at 9.0 minutes.

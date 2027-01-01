@@ -156,7 +156,7 @@ const Clinic = {
   stopWaiting(person) {
     if (person.waitsUntil === undefined) return;
     delete person.waitsUntil;
-    person.idleUntil = Clock.totalMinutes;
+    person.idleUntil = WorkshopAccidents.busyUntil(person);
     if (person.state !== "eating" || person.movingOut) return;
     if (person.role === "maker") Cafes.eatOut(person);
     else if (person.target === "snack") SnackBars.goHome(person);
@@ -306,7 +306,8 @@ const Clinic = {
   onNurseArrived(nurse) {
     if (!nurse.patient) return;
     nurse.idleUntil = Clock.totalMinutes + randomBetween(SEEN_MINUTES);
-    nurse.patient.waitsUntil = nurse.patient.idleUntil = nurse.idleUntil;
+    nurse.patient.waitsUntil = nurse.idleUntil;
+    nurse.patient.idleUntil = Math.max(nurse.idleUntil, WorkshopAccidents.busyUntil(nurse.patient));
   },
 
   // Called by people.js for a nurse who's done with a patient: on to the
@@ -442,10 +443,10 @@ const Clinic = {
 
   // --- For tooltips and messages ---
 
-  // For the message after a fire that hurt someone.
+  // For the message after an incident that hurt someone.
   afterwards(hurt) {
-    const them = hurt === 1 ? "them" : "everyone";
-    if (this.clinics().length) return ` The Clinic will see ${them} it can reach, to get them better in a day.`;
+    const them = hurt === 1 ? "them if it can reach them" : "everyone it can reach";
+    if (this.clinics().length) return ` The Clinic will see ${them}, to get them better in a day.`;
     return this.anyBuilt() ? " The Clinic has no staff yet to look after them." : " They'll be better in 3 days. With a Clinic, it's a day once they've been seen.";
   },
 

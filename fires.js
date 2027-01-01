@@ -39,14 +39,19 @@ const HURT_NEXT_DOOR = 2;
 
 const KitchenFires = {
   what: "kitchens",
+  called: "fire",
+  canHappen: "fires can start in the kitchens of restaurants and cafés",
+  newNotice: "A guard who gets there within 30 minutes keeps the damage small.",
+  starts: "Fires can start",
   lastsMinutes: FIRE_LASTS_MINUTES,
 
-  isKitchen(room) {
+  // A kitchen.
+  couldBeIn(room) {
     return room.type === "cafe" || room.type === "restaurant";
   },
 
   rooms() {
-    return World.rooms.filter((room) => this.isKitchen(room));
+    return World.rooms.filter((room) => this.couldBeIn(room));
   },
 
   places() {
@@ -67,6 +72,10 @@ const KitchenFires = {
   isBurning(room) {
     const incident = Incidents.current;
     return !!incident && incident.kind === "kitchenFire" && (incident.room === room || incident.spreadTo === room);
+  },
+
+  involves(room) {
+    return this.isBurning(room);
   },
 
   start(incident) {
@@ -114,7 +123,7 @@ const KitchenFires = {
   },
 
   end(incident, took) {
-    const { room, late, spreadTo, hurt, guard } = incident;
+    const { room, late, spreadTo, hurt } = incident;
     const bill = this.bill(incident);
     if (!late) this.release(room);
     this.pay(room, bill);
@@ -124,14 +133,9 @@ const KitchenFires = {
       UI.announce(`${where}: a guard put it out in ${minutesLabel(took)}. ${World.formatMoney(bill)} of repairs, ${reopens}.`);
       return;
     }
-    const queued = took !== null ? guard.lastTripWaitMinutes : guard ? guard.tripWaitMinutes : 0;
-    const queueing = queued >= 5 ? ` (${minutesLabel(queued)} of it queueing for an elevator)` : "";
-    const who = took !== null ? `a guard took ${minutesLabel(took)} to get there${queueing}`
-      : guard ? `the guard was still on the way after an hour${queueing}`
-        : `no guard could get there: ${Incidents.whyNoGuard()}`;
     const spread = spreadTo ? `it spread to the ${ROOM_TYPES[spreadTo.type].name} next door` : "it got out of hand";
     const people = hurt ? ` and ${hurt} ${hurt === 1 ? "person was" : "people were"} hurt` : "";
-    UI.announce(`${where}: ${who}. After ${IN_TIME_MINUTES} minutes ${spread}${people}. ${World.formatMoney(bill)} of repairs in all, ${reopens}.${hurt ? Clinic.afterwards(hurt) : ""}`);
+    UI.announce(`${where}: ${Incidents.whoCame(incident, took)}. After ${IN_TIME_MINUTES} minutes ${spread}${people}. ${World.formatMoney(bill)} of repairs in all, ${reopens}.${hurt ? Clinic.afterwards(hurt) : ""}`);
   },
 
   roomGone(incident) {
@@ -155,6 +159,11 @@ const KitchenFires = {
     const incident = Incidents.current;
     if (incident.spreadTo === room) return "smoke from the fire next door";
     return `on fire for ${minutesLabel(Clock.totalMinutes - incident.startedAt)}: ${Incidents.describeGuard()}`;
+  },
+
+  describeSlow(minutes) {
+    if (minutes === Infinity) return "No guard could get here if a fire broke out. Build a Security office, or connect this floor to the one there is.";
+    return `Guards would usually take about ${Math.round(minutes)} minutes to get here, and a fire gets out of hand after ${IN_TIME_MINUTES}. Build a Security office or a staff lift nearer.`;
   },
 };
 
