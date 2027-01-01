@@ -37,14 +37,16 @@ everybody in a 14-floor tower.
 
 ## 4★ rewards and the road to 5★ (intended, not yet scoped)
 
-Reaching 4★ should feel like a reward. Today it unlocks sky lobbies,
-express elevators and the Residents' Lounge, and nothing comes after it. Decided on 2026-12-31:
+Reaching 4★ should feel like a reward. It unlocks sky lobbies,
+express elevators and the perks below. The arcade and the cinema are the last
+two to build. Decided on 2026-12-31:
 
 - 4★ also unlocks these perks:
   - **The Residents' Lounge** ([amenities-plan.md](amenities-plan.md)), which
     is built.
   - **An arcade**, with a quilt game and a dungeon adventure to play in it
     (see Entertainment below).
+  - **A cinema** (see Entertainment below).
   - **A Rooftop Garden**, on the top floor only. It cheers up residents on
     the floors below, and nobody has to travel to it. Built, to be
     playtested.
@@ -108,7 +110,7 @@ Somewhere to have fun, decided on 2026-12-31:
   and go home less stressed, and makers can stop in after work on their way
   down to the lobby; visitors from outside pay to play. It may be
   noisy, as a woodshop is.
-- **A cinema**, later, as a 4★ perk or a 5★ goal. It's big, perhaps two
+- **A cinema**, after the arcade, as a 4★ perk (decided on 2027-01-01). It's big, perhaps two
   floors tall, with a couple of showings a night, so its crowd arrives
   and leaves all at once.
 - **The quilt game**, a little bonus for reaching 4★. Click a built arcade
