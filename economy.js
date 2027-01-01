@@ -16,7 +16,8 @@
 // weekly rent to what it owes (so a studio that moved in on Thursday pays
 // for Thursday to Sunday), each shop's takings for the day are banked (see
 // shops.js; cafés, restaurants and Snack Bars too), each hotel room with guests in it earns its night (see
-// hotels.js), and each elevator's and amenity's upkeep and each staffed service room's
+// hotels.js), and each elevator's and amenity's upkeep (a Rooftop Garden's only for
+// an evening it had open sky) and each staffed service room's
 // wages (Housekeeping, Security and the Clinic; rooms.js `wagesPerDay`, and security.js
 // for when an office pays only half) are paid. Once a week,
 // at midnight at the end of Sunday, is payday: everything owed comes in at
@@ -66,6 +67,17 @@ const Economy = {
     if (room.status === "vacant" && !isHotel(room)) {
       room.moveInAt = Clock.totalMinutes + randomBetween(MOVE_IN_DELAY_MINUTES);
     }
+  },
+
+  // A Rooftop Garden demolished after its 8pm lift pays for that evening
+  // there and then. Otherwise building over it, demolishing it for all its
+  // money back and building it again would get the lift for almost nothing.
+  onRoomRemoved(room) {
+    if (!room.upkeepDue) return;
+    const { upkeepPerDay } = ROOM_TYPES[room.type];
+    delete room.upkeepDue;
+    World.money -= upkeepPerDay;
+    this.popupOverRoom(room, `Upkeep -${World.formatMoney(upkeepPerDay)}`, "#ff9d9d");
   },
 
   update() {
@@ -211,10 +223,13 @@ const Economy = {
       this.popup(t.tileStart + TRANSIT_TYPES[t.kind].width / 2, t.floorBottom, `-${World.formatMoney(upkeepPerDay)}`, "#ff9d9d");
     }
 
-    // Amenities (amenities.js) have no staff to wait for.
+    // Amenities (amenities.js) have no staff to wait for. A Rooftop Garden
+    // pays only for an evening it was open to the sky, so nothing while it's
+    // built over.
     for (const room of World.rooms) {
-      const { upkeepPerDay } = ROOM_TYPES[room.type];
-      if (!upkeepPerDay) continue;
+      const { upkeepPerDay, openSky } = ROOM_TYPES[room.type];
+      if (!upkeepPerDay || (openSky && !room.upkeepDue)) continue;
+      delete room.upkeepDue;
       World.money -= upkeepPerDay;
       this.popupOverRoom(room, `Upkeep -${World.formatMoney(upkeepPerDay)}`, "#ff9d9d");
     }
@@ -304,4 +319,5 @@ const Economy = {
 
 World.subscribe((event, payload) => {
   if (event === "roomAdded") Economy.onRoomAdded(payload);
+  if (event === "roomRemoved") Economy.onRoomRemoved(payload);
 });

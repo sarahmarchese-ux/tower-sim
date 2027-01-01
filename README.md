@@ -154,7 +154,11 @@ trip with an express ride feeling 20 minutes shorter); the
 route planner noticing each shaft built or demolished; a save reloading to
 the very same game,
 which then plays on the same; a save loading after a shaft someone had
-already ridden is demolished; and a save that won't load being kept. It also loads a real player's
+already ridden is demolished; and a save that won't load being kept; and the
+Rooftop Garden (4★, its price and width, the top floor only, who gets the 8pm
+lift and who doesn't, one lift a day across saving and reloading, no lift or
+upkeep and all its money back once built over, and a garden on each real
+tower saved and reloaded). It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
 and plays it for a day: drivers come, shops sell, money goes up, and it
@@ -205,7 +209,10 @@ only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
 where it goes) and an express elevator from it (checking its price, its
 stops and its warnings), builds a common room and a lounge on 6F (checking the
 lounge's 4★ lock, their prices, the floors shaded while aiming, and their
-tooltips and those of a condo and studios in and out of reach), clicks a studio with no tool to open its rent panel and sets its
+tooltips and those of a condo and studios in and out of reach), builds a
+Rooftop Garden on the top floor (refused lower down; checking the aiming hint,
+its price and tooltip, then building over it: the notice, and all its money
+back on demolishing), clicks a studio with no tool to open its rent panel and sets its
 floor to Low, demolishes the bench and staff lift for half back, hovers every room with people in it
 and the elevator shaft, checks a shop's tooltip says when visitors stayed
 away, and tries the controls: Space, 1 and 3, WASD and
@@ -232,6 +239,27 @@ npm run smoke
 
 ## Status
 
+**The Rooftop Garden (4★), ready to playtest.** A garden for the top of the
+tower, beside the Lounge on the toolbar. The rules and measurements are in
+[docs/rewards-plan.md](docs/rewards-plan.md).
+
+- **It costs $300,000** to build, 16 tiles wide, and $4,000 a day to run.
+- **It goes on the top floor only,** your highest built floor, even if that's
+  bare floor. It can share it with a sky lobby.
+- **At 8pm each day,** every condo resident and hotel guest at home on the 5
+  floors below loses 4 stress, all the way along. It adds to a Residents'
+  Lounge, two gardens don't help twice, and nobody has to visit it.
+- **Build any floor above it** and it loses its open sky: it stops working,
+  costs nothing to run, and demolishing it gives all $300,000 back. Demolish
+  that floor and it works again.
+- In test runs (five each) with the day-61 and day-85 towers given 4★, the
+  average stress of residents in reach went from 10–16 to 7–10 in day-61 and
+  from 24–29 to 16–23 in day-85.
+- Older saves load and save back unchanged.
+
+<details>
+<summary>Ribbons for your decorations</summary>
+
 **Ribbons for your decorations.** A floor can now wear a ribbon beside its
 number. Both kinds are only for show: they change nothing about how the tower
 runs. A floor that earns both shows the gold one.
@@ -253,6 +281,8 @@ runs. A floor that earns both shows the gold one.
   does.
 - The day-61 and day-85 towers have neither as saved. Older saves load and
   save back unchanged.
+
+</details>
 
 <details>
 <summary>Decorations with a small job</summary>
@@ -1173,7 +1203,7 @@ or visiting a GitHub Pages link.
   / keyboard controls that scroll it.
 - `rooms.js` — the room and transit catalogue: widths, costs, colors, tenant
   counts, rent, sale prices and upkeep (starting numbers, for tuning),
-  amenities, decorations, the staff lift, the express elevator, car parks by the bay, sky lobbies, and rent
+  amenities, the Rooftop Garden, decorations, the staff lift, the express elevator, car parks by the bay, sky lobbies, and rent
   levels.
 - `world.js` — the building's actual state (floors, rooms, stairs,
   elevators, money) and the placement rules. Announces every change so
@@ -1220,7 +1250,8 @@ or visiting a GitHub Pages link.
   usually take to get to a room.
 - `amenities.js` — the Residents' Lounge and the Makers' Common Room: which
   condos and studios they reach, how much faster people there rest, and their
-  tooltips.
+  tooltips; and the Rooftop Garden: its open sky, its 8pm lift and its
+  tooltip.
 - `incidents.js` — what every kind of incident shares: the notice and the
   two weeks before they start, how often they come, which guard goes, rooms
   closed afterwards, and hurt people.
@@ -1245,7 +1276,7 @@ or visiting a GitHub Pages link.
   or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
   rooms; 3★ unlocks basements, Parking, the Snack Bar, the Clinic and the Makers'
   Common Room; 4★ asks for a tower 15 floors high, and unlocks sky lobbies,
-  express elevators and the Residents' Lounge).
+  express elevators, the Residents' Lounge and the Rooftop Garden).
 - `stress.js` — each person's stress: trips (and what an express ride
   takes off one), noise, break-ins, injuries, nowhere to park, rest (faster with an amenity in reach), what
   caused it over the last week, and the weekly review that decides who
@@ -1261,7 +1292,7 @@ or visiting a GitHub Pages link.
   controls, status hint, tooltips, the rent panel, and the same panel for
   who a car park is for.
 - `render.js` — draws everything each frame: the sky (colored by time of
-  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the floors a room reaches, and a live green/red placement preview.
+  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the Rooftop Garden, the floors a room reaches, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
   people, shops, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.

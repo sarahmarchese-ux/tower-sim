@@ -193,6 +193,15 @@ const World = {
       return { ok: false, reason: `${type.plural || `${type.name}s`} unlock at ${type.unlocksAt}★${how}` };
     }
 
+    // A Rooftop Garden goes on the highest built floor, bare floor included,
+    // and never on the ground floor. (This says more than the ground floor's
+    // and basements' own refusals, so it comes before them.)
+    const top = this.height() - 1;
+    if (type.openSky && (floor !== top || floor < 1)) {
+      const where = top >= 1 ? `on the top floor, ${floorLabel(top)}` : "on 2F or higher: build a floor above the ground floor first";
+      return { ok: false, reason: `The ${type.name} needs open sky: build it ${where}` };
+    }
+
     if (type.groundOnly && floor !== 0) {
       return { ok: false, reason: "The lobby has to be on the ground floor" };
     }

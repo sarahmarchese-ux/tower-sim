@@ -46,7 +46,8 @@ express elevators and the Residents' Lounge, and nothing comes after it. Decided
   - **An arcade**, with a quilt game and a dungeon adventure to play in it
     (see Entertainment below).
   - **A Rooftop Garden**, on the top floor only. It cheers up residents on
-    the floors below, and nobody has to travel to it.
+    the floors below, and nobody has to travel to it. Built, to be
+    playtested.
   - **A Makers' Market**, a weekend event in the lobby that brings a crowd
     of shoppers.
   - The garden and the market are planned in [rewards-plan.md](rewards-plan.md),

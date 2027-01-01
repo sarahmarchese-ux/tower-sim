@@ -31,6 +31,10 @@
 // expect a space. A save without that (from below 3★, or from before
 // resident parking) starts the week's grace once it's played on at 3★.
 //
+// A Rooftop Garden (amenities.js) has `upkeepDue` from its 8pm lift until
+// midnight takes the money. The lift itself needs nothing saved: it happens
+// as the clock passes 8pm, and the clock is saved.
+//
 // Incidents (milestone 16) work the same way. `incidents` holds when they
 // begin, today's roll of the dice and the one happening now, if any, with
 // its rooms (or, for a stuck elevator, its shaft) and guard as ids; it's left out until the notice that starts the
@@ -343,6 +347,7 @@ const SaveGame = {
         const today = room.today;
         check(today === undefined || (type === ROOM_TYPES.clinic && today && isInt(today.day) && [today.seen, today.calls, today.visits, today.nextVisitAt].every(Number.isFinite) &&
           (today.callAt === null || Number.isFinite(today.callAt))), "a clinic's notes for the day are damaged");
+        check(room.upkeepDue === undefined || (room.upkeepDue === true && !!type.openSky), "a roof garden's upkeep note is damaged");
         check(room.closed === undefined || (room.closed && Number.isFinite(room.closed.until) && known(CLOSED_FOR, room.closed.why)), "when a room opens again is damaged");
         check(room.cleanersAt === undefined || (Number.isFinite(room.cleanersAt) && room.needsCleaning === true && type.tenants > 0), "when cleaners come to a wet room is damaged");
       }
@@ -545,6 +550,7 @@ const SaveGame = {
         Object.assign(Incidents, incidents);
         Camera.x = camera.x;
         Camera.y = camera.y;
+        RooftopGarden.reset(); // after the clock and the building are in
         Decorations.reset();
         Shops.refreshOpen(); // the game starts paused, so the shops' open/closed signs need this now...
         Stress.refreshWorking(); // ...and the noise readout (which needs to know which cafés and restaurants are open)
