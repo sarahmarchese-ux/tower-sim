@@ -11,8 +11,8 @@
 //   { type: "stairs" | "elevator", transitId, fromFloor, toFloor }
 //
 // (A ride in a staff lift is an "elevator" leg too: it runs the same way.)
-// Staff lifts (milestone 14b) are only for housekeepers and guards, so
-// only a plan made for them (`staff`) uses them; everyone else plans as if
+// Staff lifts (milestone 14b) are only for housekeepers, guards and medics
+// (isStaffRole), so only a plan made for them (`staff`) uses them; everyone else plans as if
 // they weren't there. An express elevator (milestone 15) is only a stop on
 // the floors its car serves (World.stopFloors). Staff take whichever way is quickest: a staff lift,
 // an elevator or the stairs.
@@ -48,6 +48,23 @@ const STAIRS_COST_PER_FLOOR = 12;
 const ELEVATOR_BOARD_COST = 15;
 const ELEVATOR_COST_PER_FLOOR = 1.5; // at an ordinary elevator's speed; see rideCost
 const TILES_PER_FELT_MINUTE = 6; // 3 tiles a minute, a queueing minute felt twice
+//
+// A guard on their way to an incident (milestone 16), or a nurse on a house
+// call, doesn't mind what a
+// trip feels like, only how long it takes. So their `pace` counts stairs and
+// queueing once, not twice, and a route's cost is then simply its minutes
+// (costMinutes). They queue like anyone else; they only choose differently.
+// Each ride also allows for the car's stops to let other people on and off.
+// The typical pace is for judging a layout rather than making a trip: it
+// allows a usual wait for each elevator, whatever its queue is right now.
+const TILES_PER_MINUTE = TILES_PER_FELT_MINUTE / 2;
+const TYPICAL_WAIT_MINUTES = 9; // for a public elevator
+const TYPICAL_STAFF_WAIT_MINUTES = 4; // for a staff lift
+const PACES = {
+  felt: { weight: 1, stopsMinutes: 0 },
+  hurry: { weight: 0.5, stopsMinutes: 3 },
+  typical: { weight: 0.5, typicalWait: true },
+};
 const ELEVATOR_AHEAD_COST = 2; // per person ahead, within the car's first load
 const ELEVATOR_STOP_COST = 2; // per other person waiting (another stop)
 
@@ -165,9 +182,10 @@ const Routing = {
 
   // starts / goals: arrays of { floor, x }. Several starts or goals are
   // allowed (e.g. "any lobby") — the cheapest one wins. `staff`: the trip
-  // is a housekeeper's or a guard's, who can ride staff lifts too.
+  // is one of the tower's staff's, who can ride staff lifts too. `pace`:
+  // how the time is counted (see PACES).
   // Returns { start, goal, legs, cost } or null if there's no way through.
-  plan(starts, goals, { staff = false } = {}) {
+  plan(starts, goals, { staff = false, pace = PACES.felt } = {}) {
     const graph = this._graphFor(staff);
     const nodes = [];
     for (const s of starts) nodes.push({ floor: s.floor, x: s.x, xMin: s.xMin, xMax: s.xMax, isStart: true });
@@ -217,13 +235,13 @@ const Routing = {
       // Riding or climbing to the same transit's stops on other floors.
       const t = node.transit;
       const lift = isLift(t.kind);
-      const up = lift ? this.boardCost(t, node.floor, 1) : 0;
-      const down = lift ? this.boardCost(t, node.floor, -1) : 0;
+      const up = lift ? this.waitCost(t, node.floor, 1, pace) : 0;
+      const down = lift ? this.waitCost(t, node.floor, -1, pace) : 0;
       for (const i of node.shaft) {
         const floor = graph.nodes[i].floor;
         if (floor === node.floor || done[ends + i]) continue;
         const floors = Math.abs(floor - node.floor);
-        relax(ends + i, lift ? (floor > node.floor ? up : down) + this.rideCost(t, floors) : STAIRS_COST_PER_FLOOR * floors);
+        relax(ends + i, lift ? (floor > node.floor ? up : down) + this.rideCost(t, floors) : STAIRS_COST_PER_FLOOR * pace.weight * floors);
       }
     }
     return null; // nothing left to explore: no route
@@ -238,6 +256,17 @@ const Routing = {
     const route = this.plan([from], places);
     if (!route || route.cost > maxCost) return -1;
     return places.findIndex((p) => p.floor === route.goal.floor && p.x === route.goal.x);
+  },
+
+  // What getting on costs at this pace.
+  waitCost(transit, floor, direction, pace) {
+    if (!pace.typicalWait) return this.boardCost(transit, floor, direction) * pace.weight + pace.stopsMinutes * TILES_PER_MINUTE;
+    return (TRANSIT_TYPES[transit.kind].staffOnly ? TYPICAL_STAFF_WAIT_MINUTES : TYPICAL_WAIT_MINUTES) * TILES_PER_MINUTE;
+  },
+
+  // How many minutes a route planned at a hurried or typical pace takes.
+  costMinutes(cost) {
+    return cost / TILES_PER_MINUTE;
   },
 
   // What riding this elevator past `floors` floors costs, once aboard: a
@@ -376,7 +405,8 @@ class RouteQueue {
   }
 }
 
-// Housekeepers and guards: the staff who can ride staff lifts.
+// Housekeepers, guards and the clinic's doctor and nurses: the staff who can
+// ride staff lifts.
 function isStaffRole(role) {
-  return role === "housekeeper" || role === "guard";
+  return role === "housekeeper" || role === "guard" || role === "medic";
 }

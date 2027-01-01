@@ -1,4 +1,4 @@
-// The Security office and theft (milestone 12).
+// The Security office: theft (milestone 12), and the guards' shifts.
 //
 // From 2★, the tower has things worth stealing, and every night between
 // midnight and BREAK_IN_HOURS[1] each room with something worth taking has
@@ -21,14 +21,95 @@
 // night, the first time the game sees it after midnight (`breakInDay`,
 // `breakInAt` on the room, so it's saved with it). Whether it's protected
 // is checked at the moment it happens.
+//
+// Guards also go to incidents, such as a kitchen fire, once those begin two
+// weeks after a tower reaches 3★ (milestone 16; incidents.js sends them).
+// From that morning every office has guards around the clock: two by day
+// (8am–8pm) as well as two by night (8pm–8am), and costs $1,600 a day
+// rather than $800. Until then an office has its two night guards at $800,
+// whether it's in a smaller tower, in an older save or built during the two
+// weeks, so nobody pays for day guards before there's anything for them to
+// do. A guard's `slot` says which shift is theirs: 0 and 1 are on nights.
+// One guard goes to an incident and the other stays, so an office goes on
+// stopping break-ins.
 
 const BREAK_IN_CHANCE = 1 / 20; // per room, per night
 const BREAK_IN_HOURS = [0, 5]; // midnight to 5am
 const THEFTS_FROM_STARS = 2;
 const STOCK_STOLEN = [1000, 3000]; // from a shop
 const BREAK_IN_STRESS = 25; // for each maker of a jewellery studio
+const NIGHT_GUARDS = 2; // of an office's four; the rest work days
 
 const Security = {
+  _minutesKey: "",
+  _minutes: new Map(), // room id -> minutes to it from the nearest office; see minutesTo
+
+  // Which of an office's places are filled: the night guards', and the day
+  // guards' once they work around the clock.
+  guardSlots() {
+    const places = [...Array(ROOM_TYPES.security.tenants).keys()];
+    return Incidents.begun() ? places : places.slice(0, NIGHT_GUARDS);
+  },
+
+  // When the guard in this place arrives and leaves (rooms.js), in hours.
+  shiftHours(slot) {
+    const { shiftHours, roundTheClock } = ROOM_TYPES.security;
+    if (!Incidents.begun()) return shiftHours;
+    return slot < NIGHT_GUARDS ? roundTheClock.night : roundTheClock.day;
+  },
+
+  // Is this guard (or medic) at work at `minute` of the day? A night shift runs past
+  // midnight: on from the evening, off in the morning.
+  onShift(guard, minute) {
+    const { arriveAt, leaveAt } = guard;
+    return arriveAt < leaveAt ? minute >= arriveAt && minute < leaveAt : minute >= arriveAt || minute < leaveAt;
+  },
+
+  // An office's wages a day, for the guards it has.
+  wagesPerDay() {
+    return (ROOM_TYPES.security.wagesPerDay * this.guardSlots().length) / ROOM_TYPES.security.tenants;
+  },
+
+  // Called by incidents.js on the morning incidents begin: every office's
+  // night guards get their longer shift, and its day guards turn up.
+  // (An empty office gets all four when it's next filled.)
+  workRoundTheClock() {
+    const dayPlaces = this.guardSlots().slice(NIGHT_GUARDS);
+    for (const office of World.rooms) {
+      if (office.type !== "security" || office.status === "vacant") continue;
+      for (const guard of People.list) {
+        if (guard.room === office && guard.role === "guard" && !guard.movingOut) Object.assign(guard, People.dailyTimes(office, guard.slot));
+      }
+      People.moveIn(office, dayPlaces);
+    }
+  },
+
+  // Could this guard be sent to an incident? Anyone at work and in the
+  // building, whether in their office or on the way to (or from) it.
+  canRespond(person) {
+    return person.role === "guard" && !person.movingIn && !person.movingOut && person.state !== "offsite" &&
+      this.onShift(person, Clock.minuteOfDay);
+  },
+
+  // About how many minutes a guard takes to get to this room from the
+  // nearest office with guards, with the usual waits for elevators;
+  // Infinity if they can't. Kept until the building or the offices change,
+  // since a room's tooltip asks every frame.
+  minutesTo(room) {
+    const offices = World.rooms.filter((r) => r.type === "security" && r.status === "occupied");
+    const key = `${World.version}:${offices.map((r) => r.id)}`;
+    if (key !== this._minutesKey) {
+      this._minutesKey = key;
+      this._minutes = new Map();
+    }
+    if (!this._minutes.has(room.id)) {
+      const middle = (r) => ({ floor: r.floor, x: r.tileStart + roomWidth(r) / 2 });
+      const route = Routing.plan(offices.map(middle), [middle(room)], { staff: true, pace: PACES.typical });
+      this._minutes.set(room.id, route ? Routing.costMinutes(route.cost) : Infinity);
+    }
+    return this._minutes.get(room.id);
+  },
+
   update() {
     if (Ratings.stars < THEFTS_FROM_STARS || Clock.hour >= BREAK_IN_HOURS[1]) return;
     const now = Clock.totalMinutes;

@@ -5,50 +5,14 @@ What's planned after Milestone 15. Milestones 16 and 17 were decided on
 described in the README's Status section; this file is for what comes
 next. Each milestone is scoped in its own plan before it's built.
 
-## Milestone 16: incidents and Security (intended, not yet scoped)
+## Milestone 16: incidents, Security and the clinic (slices 1 and 2 built)
 
-Today (since milestone 12) Security works by being there: night-time
-break-ins can't happen on floors within reach of a Security office whose
-guards are on duty. Milestone 16 makes guards respond. New incidents, such
-as a fire, happen in the tower, and guards go to the scene. How the tower
-copes depends on how quickly they can get there.
-
-Decided on 2026-12-31, four kinds of incident:
-
-| Incident | Where | If guards are slow |
-| --- | --- | --- |
-| **Kitchen fire** | Restaurants and cafés | It spreads to the rooms next door, and people nearby are hurt or stressed |
-| **Burst pipe** | Condos and hotel rooms | Water drips to the floor below, closing rooms until they're cleaned up |
-| **Workshop accident** | Any studio | The studio loses stock and closes for a few days |
-| **Stuck elevator** | Any elevator | The people inside get more and more stressed |
-
-A workshop accident is told in the studio's own craft, so no one craft is
-picked on: a kiln mishap in pottery, a jammed machine in sewing, a sawdust
-fire in woodwork, a torch flare-up in jewellery.
-
-**When they start:** at 3★ (decided on 2026-12-31). Security offices unlock at 2★, and earning 3★
-takes one with its guards hired. A notice comes first, then about two
-weeks' grace, so they don't start in the same week that condo owners begin
-to expect parking.
-
-Suggested, not yet decided:
-
-- Older saves already at 3★ get the same notice and grace.
-- About one incident every week or two, so each is a story, not a nuisance.
-- Build the kitchen fire and burst pipe first, and the stuck elevator last
-  and gently: elevators are already the biggest cause of stress.
-
-To decide when it's scoped: what each incident costs, how guards get there
-(the staff lift, elevators, stairs) and whether they skip the queues, what
-happens by day, when no guards are on duty (they work 8pm–6am), and how it
-fits with today's break-ins.
-
-It also brings a **clinic** (decided on 2026-12-31): a small urgent care
-clinic, not a full hospital. It looks after people hurt in an incident,
-and perhaps people who are badly stressed. It shouldn't rescue everyone
-before the weekly review, or elevators would stop mattering. Still to
-decide: who goes there and from how far, what a visit does, its staff,
-size, cost and star, and where it can be built.
+Kitchen fires, burst pipes, workshop accidents and stuck elevators, from
+3★. Guards work around the clock and go to the scene, and how well it ends
+depends on how quickly they get there. A small urgent care clinic looks
+after anyone hurt. Kitchen fires, the guards who respond and the clinic are
+built; burst pipes are next. The plan is in
+[milestone-16-plan.md](milestone-16-plan.md).
 
 ## Milestone 17: tools and polish (intended, not yet scoped)
 
@@ -176,6 +140,75 @@ would cause more stress than it cures.
 
 To decide when it's scoped: sizes, hours and ticket prices, how much
 stress a visit takes off, and which milestone it belongs to.
+
+## Decorations with a small job (intended, not yet placed)
+
+Decorations are for looks. Today they also stop noise, as any gap does, and
+let stairs and elevators through, and in Milestone 16 they stop a fire
+spreading. The idea is to give each a small job as well. Looks come first:
+a tower with none should still do fine.
+
+Decided on 2026-12-31:
+
+- A decoration only helps as many people as it has tiles. A bench is 4
+  tiles, so 4 people can sit, and the rest of the line stands.
+- **Bench:** a wait for the elevator feels 10% shorter to the people sitting
+  on it. Nobody jumps the queue.
+- **Planter and Planter Strip:** one person for each tile, in the homes,
+  studios and hotel rooms touching it, rests 50% faster.
+- **Mural:** up to 6 extra visitors a day come to the shops, cafés,
+  restaurants and Snack Bars on its floor, if it isn't too far.
+- **Fountain:** in a lobby, up to 8 people at a time come in through it a
+  little calmer (1 stress off).
+
+Suggested, not yet decided:
+
+- **Bench:** the seats go to whoever has waited longest, and two benches at
+  one elevator count once.
+- **"Beautifully balanced":** a badge, only for show, for a floor whose
+  decorations match on the left and right.
+
+A trial of benches in the day-72 tower, with one 4-seat bench right beside
+each of its 10 public elevators (8 days, two runs each):
+
+| Seated waits feel | Benches | Average stress | In the red each morning, on average |
+| --- | --- | --- | --- |
+| As now | none | 25–26 | 76 |
+| 10% shorter | every floor, 130 | 21 | 62–64 |
+| 25% shorter | lobby only, 10 | 19 | 56–59 |
+| 25% shorter | every floor, 130 | 16 | 46–47 |
+| 50% shorter | every floor, 130 | 10 | 24–25 |
+
+Elevator queues are mostly short, so 4 seats took in 87% of all the waiting
+when every floor had them. 10% was chosen as a comfort; 25% and up starts to
+do the elevators' job for them.
+
+A trial of the other three in the same tower (8 days, two runs each):
+
+| | Average stress | In the red each morning, on average | Visitor spending a day |
+| --- | --- | --- | --- |
+| As now | 25–26 | 76–77 | $63,500–63,600 |
+| Its 36 planters and strips, rest 10% faster | 25–26 | 75–77 | the same |
+| The same, rest 50% faster | 25–26 | 75–76 | the same |
+| Its 4 murals (15–17 extra visitors a day) | 25–26 | 74–77 | $63,800–64,700 |
+| A fountain in the widest lobby, 1 stress off (51 people a day) | 25–26 | 75–76 | the same |
+| A fountain in all 10 lobbies (about 400 people a day) | 24–25 | 72–73 | $63,600 |
+
+None of them moved the average elevator wait of 8.6–8.7 minutes. They're
+all small enough to be safe. A planter at 10% can't be noticed, even by the
+person it helps: someone resting all day loses 12 stress, and would lose
+about 13.
+
+At 50% they'd lose up to 18. In four more pairs of runs, following only the
+people beside the planters, their average stress while resting went from
+31–32 to 29–31, and 20–25% of them were in the red instead of 21–27%. That
+is less than the numbers suggest, as nobody rests all day. The tower as a
+whole hardly changed. So 50% was chosen: gentle, but not nothing.
+
+A fountain in the lobby doesn't cost the tower an entrance: people come and
+go anywhere along any stretch of lobby, so one that's split in two still
+works from end to end, less the fountain's 8 tiles. An express elevator
+does need lobby under its whole shaft, so a fountain can't go there.
 
 ## After the mechanics (intended, not yet scoped)
 

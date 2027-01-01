@@ -17,12 +17,17 @@
 // for Thursday to Sunday), each shop's takings for the day are banked (see
 // shops.js; cafés, restaurants and Snack Bars too), each hotel room with guests in it earns its night (see
 // hotels.js), and each elevator's upkeep and each staffed service room's
-// wages (Housekeeping and Security; rooms.js `wagesPerDay`) are paid. Once a week,
+// wages (Housekeeping, Security and the Clinic; rooms.js `wagesPerDay`, and security.js
+// for when an office pays only half) are paid. Once a week,
 // at midnight at the end of Sunday, is payday: everything owed comes in at
 // once. Upkeep keeps coming every night whether or not anyone pays you, so
 // money can dip below zero between paydays. Stay in the red for a full game
 // week and the game is over. Midnight is also when a parking space, or
 // having none, tells on condo owners (parking.js).
+//
+// A room closed after an incident (milestone 16; incidents.js) keeps its
+// tenants and still owes its rent. A storefront isn't judged on the days it
+// was closed, and one with no keeper doesn't look for one until it reopens.
 //
 // Rent levels (milestone 14b; rooms.js: RENT_LEVELS) set what a studio pays
 // and what a condo sells for, and how fast a new tenant turns up. A
@@ -43,9 +48,9 @@ const MOVE_IN_RETRY_MINUTES = [30, 90]; // unreachable: look again this soon
 // When movers turn up. Makers come to see a studio during working hours
 // (weekdays, 8am–4pm); condo buyers can come any day until the evening,
 // and so can shopkeepers (shops open at weekends too) until 6pm, and new
-// housekeepers and guards (they work weekends too).
-const MOVE_IN_HOURS = { maker: [8, 16], resident: [8, 20], shopkeeper: [8, 18], housekeeper: [8, 18], guard: [8, 18] };
-const MOVE_IN_WEEKDAYS_ONLY = { maker: true, resident: false, shopkeeper: false, housekeeper: false, guard: false };
+// housekeepers, guards and medics (they work weekends too).
+const MOVE_IN_HOURS = { maker: [8, 16], resident: [8, 20], shopkeeper: [8, 18], housekeeper: [8, 18], guard: [8, 18], medic: [8, 18] };
+const MOVE_IN_WEEKDAYS_ONLY = { maker: true, resident: false, shopkeeper: false, housekeeper: false, guard: false, medic: false };
 const BANKRUPTCY_GRACE_DAYS = 7;
 
 const Economy = {
@@ -99,6 +104,10 @@ const Economy = {
       return;
     }
     delete room.hoursWait;
+    if (Incidents.isClosed(room)) {
+      room.moveInAt = room.closed.until;
+      return;
+    }
     if (!Routing.isReachable(room)) {
       room.moveInAt = Clock.totalMinutes + randomBetween(MOVE_IN_RETRY_MINUTES);
       return;
@@ -179,9 +188,10 @@ const Economy = {
       const takings = room.till || 0;
       room.till = 0;
       // Occupied all through the day just ended? Then it counts towards
-      // the week's average (shops.js).
+      // the week's average (shops.js). A day it was closed for any of,
+      // after an incident, doesn't.
       const dayStart = (this.lastTallyDay - 1) * MINUTES_PER_DAY;
-      if (room.status === "occupied" && (room.occupiedAt ?? 0) <= dayStart) Shops.recordFullDay(room, takings);
+      if (room.status === "occupied" && (room.occupiedAt ?? 0) <= dayStart && !Incidents.isClosed(room, dayStart)) Shops.recordFullDay(room, takings);
       if (room.status === "occupied" || takings > 0) room.salesYesterday = takings; // not before it ever opened
       if (takings <= 0) continue;
       sales += takings;
@@ -203,7 +213,7 @@ const Economy = {
 
     // Service rooms pay their staff every day, once they've been hired.
     for (const room of World.rooms) {
-      const wages = ROOM_TYPES[room.type].wagesPerDay;
+      const wages = room.type === "security" ? Security.wagesPerDay() : ROOM_TYPES[room.type].wagesPerDay;
       if (!wages || room.status !== "occupied") continue;
       World.money -= wages;
       this.popupOverRoom(room, `Wages -${World.formatMoney(wages)}`, "#ff9d9d");
@@ -237,6 +247,7 @@ const Economy = {
     if (room.type === "cafe") Cafes.onClosed(room);
     if (room.type === "restaurant") Restaurants.onClosed(room);
     if (room.type === "snackbar") SnackBars.onClosed(room);
+    if (room.type === "clinic") Clinic.onClosed(room);
     if (ROOM_TYPES[room.type].salePrice) {
       const refund = this.soldFor(room);
       delete room.soldFor;

@@ -31,10 +31,16 @@
 //     times as much as by day. Makers and shopkeepers don't mind noise.
 //   - A break-in (security.js): a jewellery studio's makers lose their
 //     tools and stock.
+//   - Being hurt in an incident, such as a kitchen fire (milestone 16;
+//     incidents.js): HURT_STRESS at once. Rest doesn't take that part away
+//     until they've recovered, HURT_DAYS later: they can rest down to
+//     HURT_STRESS, but not below it. Once a clinic has seen them it takes a
+//     day instead (clinic.js).
 //   - Nowhere to park, for the residents of a sold condo, a little every
 //     night (parking.js), once a tower has been 3★ for a week.
 // What takes it away: resting, i.e. being at home in peace, or out of the
-// building; and, a little every night, a parking space for the condo.
+// building; a little every night, a parking space for the condo; and, for a
+// few people a day, a visit to the clinic.
 //
 // Each person also keeps a running total of the stress they've gained by
 // cause over the last CAUSE_DAYS days (`stressCauses`: one entry per game
@@ -64,6 +70,8 @@ const EVENING_NOISE_STRESS_PER_HOUR = 1.5; // the same, for a resident in the ev
 const UNWIND_FROM_HOUR = 18;
 const GUEST_NOISE_STRESS_PER_HOUR = 3; // the same, for a hotel guest in their room
 const REST_PER_HOUR = 0.5;
+const HURT_STRESS = 25;
+const HURT_DAYS = 3;
 const CAUSE_DAYS = 7;
 // The causes of stress, as a room's tooltip names them.
 const STRESS_CAUSES = {
@@ -74,6 +82,7 @@ const STRESS_CAUSES = {
   eveningNoise: "noise in the evening",
   noRoute: "no route",
   breakIns: "break-ins",
+  injuries: "injuries",
   parking: "nowhere to park",
 };
 
@@ -152,6 +161,7 @@ const Stress = {
     const hours = minutes / 60;
     this.refreshWorking();
     for (const person of People.list) {
+      if (person.hurtUntil !== undefined && !this.isHurt(person)) delete person.hurtUntil; // recovered
       if (person.movingIn || person.movingOut) continue;
       const hearsNoise = person.role === "resident" || person.role === "guest";
       if (person.state === "inRoom" && hearsNoise) {
@@ -206,9 +216,29 @@ const Stress = {
   },
 
   // Rest is a negative amount, and a cause is only noted for a gain.
+  // Someone hurt can't rest off the stress of it yet.
   add(person, amount, cause) {
-    person.stress = Math.min(STRESS_MAX, Math.max(0, person.stress + amount));
+    const least = amount < 0 && this.isHurt(person) ? Math.min(HURT_STRESS, person.stress) : 0;
+    person.stress = Math.min(STRESS_MAX, Math.max(least, person.stress + amount));
     if (cause && amount > 0) this.noteCause(person, cause, amount);
+  },
+
+  // Hurt in an incident (incidents.js): they'll recover, in HURT_DAYS.
+  // (`hurtUntil` is only there while they're hurt.)
+  hurt(person) {
+    person.hurtUntil = Clock.totalMinutes + HURT_DAYS * MINUTES_PER_DAY;
+    this.add(person, HURT_STRESS, "injuries");
+  },
+
+  // A visitor from outside who's staying for the clinic's nurse (clinic.js).
+  // They go home once they've been seen to, so there's no stress to keep.
+  hurtVisitor(person) {
+    person.hurtUntil = Clock.totalMinutes + HURT_DAYS * MINUTES_PER_DAY;
+    person.bought = 0; // done here: they won't pay on the way out
+  },
+
+  isHurt(person) {
+    return person.hurtUntil !== undefined && Clock.totalMinutes < person.hurtUntil;
   },
 
   // Add to today's entry in this person's stress-by-cause log, dropping

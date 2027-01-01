@@ -421,7 +421,7 @@ try {
     await dragAcross([0, -1], [39, -1]);
     check(!(await page.evaluate(() => World.floors.has(-1) && World.floors.get(-1).size > 0)), "a basement was dug before 3★");
     check((await page.evaluate(() => World.money)) === before, "a refused basement cost money");
-    for (const tool of ["parking", "snackbar"]) {
+    for (const tool of ["parking", "snackbar", "clinic"]) {
       check(await page.evaluate((t) => document.querySelector(`#toolbar button[data-tool="${t}"]`).classList.contains("locked"), tool), `${tool} isn't locked before 3★`);
     }
 
@@ -441,7 +441,8 @@ try {
     });
     check(stars.without === 2, `3★ was given without a staffed Security office (${stars.without}★)`);
     check(stars.with === 3, `300 people with both service rooms staffed didn't make 3★ (${stars.with}★)`);
-    check(/3-star!.*Basements, Parking and the Snack Bar unlock/.test(stars.banner), `no 3★ banner: "${stars.banner}"`);
+    check(/3-star!.*Basements, Parking, the Snack Bar and the Clinic unlock/.test(stars.banner), `no 3★ banner: "${stars.banner}"`);
+    check(/In a week, each sold condo will expect a parking space/.test(stars.banner), "the 3★ banner didn't give notice of resident parking");
 
     // The checklist moves on to 4★: people, and how high the tower stands.
     await page.waitForFunction(() => document.getElementById("population").textContent.startsWith("4★"), null, { timeout: 2000 }).catch(() => {});
@@ -533,7 +534,6 @@ try {
 
   await step("a car park for residents", async () => {
     // 3★ gave condo owners a week's notice, and a condo is sold by now.
-    check(/In a week, each sold condo will expect a parking space/.test(await page.textContent("#banner")), "the 3★ banner didn't give notice of resident parking");
     const condo = await page.evaluate(() => {
       const r = World.rooms.find((r) => r.type === "condo" && r.status === "occupied");
       return r && { floor: r.floor, tile: r.tileStart };
@@ -573,6 +573,183 @@ try {
     check((await page.locator("#roompanel .levels button").count()) === 4, "the condo's panel doesn't show the four rent levels");
     await page.keyboard.press("Escape");
     await page.mouse.move(5, 5);
+  });
+
+  await step("a kitchen fire, and the guard who goes", async () => {
+    // The two days since 3★ brought the notice, a few hours after the one
+    // about parking. The game's paused for this, and moved on by hand.
+    const speed = await page.evaluate(() => {
+      const kept = Clock.speed;
+      UI.setSpeed(0);
+      World.money += 200000;
+      Incidents.roll = () => null; // no fires but the ones here
+      return kept;
+    });
+    check(/^In two weeks, fires can start in the kitchens of restaurants and cafés/.test(await page.textContent("#banner")), `the notice reads "${await page.textContent("#banner")}"`);
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const p = await spot(tile, floor);
+      await page.mouse.move(p.x, p.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      const text = await page.textContent("#tooltip");
+      check(!/NaN|undefined|Infinity/.test(text), `bad tooltip: "${text}"`);
+      return text;
+    };
+    // The restaurant is on 5F at tiles 4–19, with the Security office
+    // touching it, at 20–27.
+    let tip = await tipAt(6, 4);
+    check(/guards about \d+ minutes? away/.test(tip), `before incidents begin, the restaurant's tooltip reads "${tip}"`);
+    tip = await tipAt(22, 4);
+    check(/\$800 a day for 2 guards/.test(tip), `before incidents begin, the office's tooltip reads "${tip}"`);
+
+    // The two weeks are up, and it's dinner time the next day.
+    await page.evaluate(() => {
+      Incidents.startsAt = Clock.totalMinutes;
+      const day = Clock.day + 1;
+      while (Clock.day < day || Clock.hour < 19) advanceSimulation(15);
+    });
+    tip = await tipAt(22, 4);
+    check(/on duty · \$1,600 a day for 4 guards/.test(tip), `once they've begun, the office's tooltip reads "${tip}"`);
+    const pixels = () => page.evaluate(() => {
+      // How much of the restaurant is drawn in the colours of a fire.
+      const box = roomScreenBox(World.rooms.find((r) => r.type === "restaurant"));
+      const { data } = ctx.getImageData(box.left, box.top, box.width, box.height);
+      let hot = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 215 && data[i + 2] < 90) hot++;
+      return hot / (data.length / 4);
+    });
+    const cold = await pixels();
+    const fire = await page.evaluate(() => {
+      const restaurant = World.rooms.find((r) => r.type === "restaurant");
+      const serving = Restaurants.isServingDinner(restaurant);
+      const money = World.money;
+      Incidents.start("kitchenFire", restaurant);
+      advanceSimulation(1);
+      const { guard } = Incidents.current;
+      return { serving, money, banner: document.getElementById("banner").textContent, guard: guard && { tile: Math.floor(guard.x), floor: Math.round(guard.floor) } };
+    });
+    check(fire.serving, "the restaurant isn't serving at 7pm");
+    check(/^Fire in the kitchen of the Restaurant on 5F! A guard from 5F is on the way, about \d+ minutes? away\.$/.test(fire.banner), `the fire was announced as "${fire.banner}"`);
+    tip = await tipAt(6, 4);
+    check(/^Restaurant · on fire for \d+ minutes?: a guard is on the way, /.test(tip), `a burning restaurant's tooltip reads "${tip}"`);
+    const hot = await pixels();
+    check(hot > cold + 0.1, `a burning restaurant looks no different (${cold.toFixed(2)} -> ${hot.toFixed(2)})`);
+    if (fire.guard) {
+      tip = await tipAt(fire.guard.tile, fire.guard.floor);
+      check(/^Security guard · on the way to the fire at the Restaurant on 5F/.test(tip), `the guard's tooltip reads "${tip}"`);
+    } else fail("no guard was sent");
+    tip = await tipAt(27, 4);
+    check(/a guard is on the way to the fire at the Restaurant on 5F/.test(tip), `the guard's office says "${tip}"`);
+    const out = await page.evaluate(() => {
+      const before = World.money;
+      while (Incidents.current) advanceSimulation(1);
+      return { cost: before - World.money, banner: document.getElementById("banner").textContent };
+    });
+    check(out.cost === 10000 && /^Kitchen fire at the Restaurant on 5F: a guard put it out in \d+ minutes?\. \$10,000 of repairs, open again tomorrow\.$/.test(out.banner), `it cost $${out.cost}, and ended with "${out.banner}"`);
+    tip = await tipAt(6, 4);
+    check(/^Restaurant · closed after a fire, opens again tomorrow/.test(tip) && !/· open/.test(tip), `the closed restaurant's tooltip reads "${tip}"`);
+
+    // The next evening nobody can go: it gets out of hand, the smoke spreads
+    // to the office next door, and people are hurt.
+    await page.evaluate(() => {
+      const day = Clock.day + 1;
+      while (Clock.day < day || Clock.hour < 19) advanceSimulation(15);
+      window.__canRespond = Security.canRespond;
+      Security.canRespond = () => false;
+      Incidents.start("kitchenFire", World.rooms.find((r) => r.type === "restaurant"));
+      advanceSimulation(32);
+    });
+    tip = await tipAt(22, 4);
+    check(/smoke from the fire next door/.test(tip) && /\d (person|people) hurt, better in 3 days/.test(tip), `the office next door's tooltip reads "${tip}"`);
+    const lost = await page.evaluate(() => {
+      const before = World.money;
+      advanceSimulation(30);
+      Security.canRespond = window.__canRespond;
+      return { cost: before - World.money, over: !Incidents.current, banner: document.getElementById("banner").textContent };
+    });
+    check(lost.over && lost.cost === 50000 && /it spread to the Security Office next door and \d people were hurt\. \$50,000 of repairs in all, open again on \w+day\. They'll be better in 3 days\. With a Clinic, it's a day once they've been seen\.$/.test(lost.banner), `it cost $${lost.cost}, and ended with "${lost.banner}"`);
+    await page.mouse.move(5, 5);
+    await page.evaluate((s) => UI.setSpeed(s), speed);
+  });
+
+  await step("the Clinic, a visit and a house call", async () => {
+    const speed = await page.evaluate(() => {
+      const kept = Clock.speed;
+      UI.setSpeed(0);
+      World.money += 100000;
+      return kept;
+    });
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const p = await spot(tile, floor);
+      await page.mouse.move(p.x, p.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      const text = await page.textContent("#tooltip");
+      check(!/NaN|undefined|Infinity/.test(text), `bad tooltip: "${text}"`);
+      return text;
+    };
+    // On 1F it says where it goes; on 5F it fits beside the office.
+    const money = await page.evaluate(() => World.money);
+    await pickTool("clinic");
+    check(/build Clinics on 2F or higher$/.test(await tipAt(10, 0)), "aiming a Clinic at 1F doesn't say where it goes");
+    await clickAt(28, 4);
+    await page.keyboard.press("Escape");
+    check(money - (await page.evaluate(() => World.money)) === 60000, "a Clinic didn't cost $60,000");
+    await page.evaluate(() => {
+      const day = Clock.day + 1;
+      while (Clock.day < day || Clock.hour < 12) advanceSimulation(15);
+    });
+    let tip = await tipAt(33, 4);
+    check(/^Clinic · open until 8pm · on duty: the doctor and a nurse · saw \d+ (person|people) today.* · house calls reach B1–5F, 60 tiles either side \(all of those floors\) · \$2,000 a day/.test(tip), `the clinic's tooltip reads "${tip}"`);
+
+    // Someone's hurt at noon, and goes to the clinic; someone else at night,
+    // and the nurse goes to them.
+    const patient = await page.evaluate(() => {
+      const resident = People.list.filter((p) => p.role === "resident" && !p.movingIn && !p.movingOut)[0];
+      const home = (p) => {
+        Elevators.forget(p);
+        Object.assign(p, { state: "inRoom", route: null, floor: p.room.floor, x: People.homeX(p), idleUntil: 0, stress: 0 });
+      };
+      const hurt = (p) => {
+        home(p);
+        Incidents.current = { hurt: 0 };
+        Incidents.hurt(p);
+        Incidents.current = null;
+      };
+      window.__hurt = hurt;
+      const before = World.rooms.find((r) => r.type === "clinic").today?.seen || 0;
+      hurt(resident);
+      let there = false;
+      for (let i = 0; i < 240 && resident.hurtUntil - Clock.totalMinutes > MINUTES_PER_DAY; i++) {
+        advanceSimulation(1);
+        if (resident.state === "atClinic") there = true;
+      }
+      const clinic = World.rooms.find((r) => r.type === "clinic");
+      return { there, days: (resident.hurtUntil - Clock.totalMinutes) / MINUTES_PER_DAY, seen: clinic.today.seen - before };
+    });
+    check(patient.there && patient.days <= 1 && patient.seen >= 1, `a hurt resident: ${JSON.stringify(patient)}`);
+    const call = await page.evaluate(() => {
+      while (Clock.hour < 23) advanceSimulation(15);
+      __hurt(People.list.filter((p) => p.role === "resident" && !p.movingIn && !p.movingOut)[1]);
+      for (let i = 0; i < 60; i++) {
+        advanceSimulation(1);
+        const nurse = People.list.find((p) => p.patient && p.route);
+        if (nurse) return { tile: Math.floor(nurse.x), floor: Math.round(nurse.floor) };
+      }
+      return null;
+    });
+    if (call) {
+      tip = await tipAt(call.tile, call.floor);
+      check(/^Nurse · on a house call to someone at the Condo on 3F/.test(tip), `the nurse's tooltip reads "${tip}"`);
+    } else fail("no nurse set off on a house call");
+    // Hover over the end of the clinic the nurse isn't at, or the tooltip is theirs.
+    tip = await tipAt(call && call.tile >= 35 ? 33 : 36, 4);
+    check(/^Clinic · closed until 8am · on duty: a nurse · .* · a nurse is on the way to someone at the Condo on 3F/.test(tip), `at night the clinic's tooltip reads "${tip}"`);
+    if (process.env.CLINIC_SHOT) await page.screenshot({ path: process.env.CLINIC_SHOT });
+    await page.mouse.move(5, 5);
+    await page.evaluate((s) => UI.setSpeed(s), speed);
   });
 
   await step("decorations, a staff lift and rent levels", async () => {
