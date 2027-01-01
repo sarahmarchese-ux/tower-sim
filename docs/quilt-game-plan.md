@@ -3,7 +3,8 @@
 Drafted on 2027-01-01, and its rules agreed the same day. It's the first of the two little games in the arcade
 (slice 2 of [arcade-plan.md](arcade-plan.md)). Nothing here is built yet.
 The
-numbers are starting points, to tune by playing. "Scrap Basket" is a working name.
+numbers are starting points, to tune by playing. Its name is
+Scrap Basket.
 
 ## Decided before this plan
 
@@ -73,7 +74,3 @@ quilt 9 squares wide came out harder, covered 20% of the time.
 
 The best score, its quilt and the one in progress go in the tower's save, as
 optional fields. A save without them loads and saves back the same.
-
-## Still to decide
-
-1. The name.
