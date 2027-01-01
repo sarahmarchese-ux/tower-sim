@@ -181,7 +181,7 @@ on behind, its messages still show, and there's a pause button for it.
    arcade's wall. Called Scrap Basket. Built, to be playtested: see
    [quilt-game-plan.md](quilt-game-plan.md).
 2. **The dungeon adventure.** Turn by turn, one room at a time, in about 5 minutes.
-   Proposed in [dungeon-game-plan.md](dungeon-game-plan.md).
+   Agreed on 2027-01-01, in [dungeon-game-plan.md](dungeon-game-plan.md).
 
 ## Build slices
 

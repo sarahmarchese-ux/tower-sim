@@ -134,8 +134,8 @@ Somewhere to have fun, decided on 2026-12-31:
   fight, dodge or grab treasure, then push on or escape with the loot.
   Every dungeon is different. It's turn-based, so it waits while you look
   after the tower. It's just for fun too, and all our own.
-  - Suggested: build it after the quilt game, in the same pop-up window,
-    and keep its best score beside the quilt's.
+  - It's called "Below B10" and takes about 5 minutes. Its rules were agreed
+    on 2027-01-01, in [dungeon-game-plan.md](dungeon-game-plan.md).
 
 **Where it goes:** in a basement, or on the first two floors above a lobby.
 That's 2F and 3F above the ground lobby, and 16F and 17F above a sky lobby

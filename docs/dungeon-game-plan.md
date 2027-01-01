@@ -2,12 +2,12 @@
 
 The arcade's second game, after Scrap Basket: slice 3 of [arcade-plan.md](arcade-plan.md).
 It's for a player who likes exploring for treasure and fighting monsters equally, and it
-takes about 5 minutes (both asked for on 2027-01-01). Everything else here is proposed,
-and the numbers are first guesses from a trial.
+takes about 5 minutes. The name and rules were agreed on 2027-01-01. The numbers are
+first guesses from a trial, to tune in playtests. Not built yet.
 
 ## The idea
 
-**"Below B10" (suggested name).** The tower's basements stop at B10. This is what's
+**"Below B10".** The tower's basements stop at B10. This is what's
 underneath. You send a maker down ten floors, from B11 to B20, to bring back
 treasure. The things that live there are made of workshop leftovers: dust bunnies,
 moths, a walking pincushion, a knot of yarn with teeth. At the bottom waits the Great
@@ -71,7 +71,11 @@ to 0.8 more a floor; the Great Tangle with 28 health, hitting for 8 to 12; monst
 8 treasure and 4 more a floor; drawers worth 5 and 2.5 more a floor; traps costing 1
 heart, and 1 more every 4 floors.
 
-## Still to decide
+## To settle when it's built
 
-1. The name and the workshop-leftover monsters.
-2. Whether losing half the treasure is the right cost for running out of hearts.
+- Even out the four makers: woodwork is the strongest in the trial.
+
+## To settle in the playtest
+
+- Whether a go really takes about 5 minutes.
+- Whether losing half the treasure is the right cost for running out of hearts.
