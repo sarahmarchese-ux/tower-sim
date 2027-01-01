@@ -32,7 +32,7 @@ way, and then load the older version too.
 ## Tests
 
 - `npm run sim`: `tests/sim.mjs`, the game's rules without a browser
-  (seeded dice; about 40 seconds). New rules get a test here.
+  (seeded dice; about a minute). New rules get a test here.
 - `npm run smoke`: `tests/smoke.mjs`, the game played in headless Chromium
   with real clicks. New buttons, tools and panels get a step here. It
   fails on any page error, `console.error` or frozen game loop.

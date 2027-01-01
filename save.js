@@ -34,7 +34,10 @@
 // Incidents (milestone 16) work the same way. `incidents` holds when they
 // begin, today's roll of the dice and the one happening now, if any, with
 // its rooms and guard as ids; it's left out until the notice that starts the
-// two weeks. A closed room's `closed` and a hurt person's `hurtUntil` are
+// two weeks. Its `kindsFrom` is left out of a save from before burst pipes
+// until the tower has had its notice about them. A closed room's `closed`, a
+// wet room's `cleanersAt` (and `needsCleaning`, which used to be only for
+// hotel rooms) and a hurt person's `hurtUntil` are
 // there only while they last. So are a visit to the clinic (`clinic`) and a
 // nurse's `patient`, saved as ids, and what clinic.js notes on a person; the
 // clinic's `today` lives on the room.
@@ -206,10 +209,11 @@ const SaveGame = {
 
   incidentsSnapshot() {
     const { startsAt, rolledDay, due, current } = Incidents;
-    if (!current) return { startsAt, rolledDay, due, current };
+    const kindsFrom = Incidents.kindsFrom ?? undefined;
+    if (!current) return { startsAt, kindsFrom, rolledDay, due, current };
     const { room, spreadTo, guard, ...rest } = current;
     return {
-      startsAt, rolledDay, due,
+      startsAt, kindsFrom, rolledDay, due,
       current: { ...rest, roomId: room.id, spreadToId: spreadTo ? spreadTo.id : null, guardId: guard ? guard.id : null },
     };
   },
@@ -339,6 +343,7 @@ const SaveGame = {
         check(today === undefined || (type === ROOM_TYPES.clinic && today && isInt(today.day) && [today.seen, today.calls, today.visits, today.nextVisitAt].every(Number.isFinite) &&
           (today.callAt === null || Number.isFinite(today.callAt))), "a clinic's notes for the day are damaged");
         check(room.closed === undefined || (room.closed && Number.isFinite(room.closed.until) && known(CLOSED_FOR, room.closed.why)), "when a room opens again is damaged");
+        check(room.cleanersAt === undefined || (Number.isFinite(room.cleanersAt) && room.needsCleaning === true && type.tenants > 0), "when cleaners come to a wet room is damaged");
       }
       for (const transit of data.world.transit) {
         uniqueId(transit.id, "a shaft or stairway");
@@ -481,11 +486,14 @@ const SaveGame = {
       check(isInt(stars) && stars >= 1 && stars <= STAR_TARGETS[STAR_TARGETS.length - 1].stars, "the star rating is out of range");
       const residentsFrom = data.parking === undefined ? null : number(data.parking.residentsFrom);
       check(residentsFrom === null || (residentsFrom >= 0 && residentsFrom <= 2 * MAX_SAVED_MINUTES), "when residents expect parking is out of range");
-      const incidents = { startsAt: null, rolledDay: null, due: null, current: null }; // a save from before incidents, or from below 3★
+      const incidents = { startsAt: null, kindsFrom: null, rolledDay: null, due: null, current: null }; // a save from before incidents, or from below 3★
       if (data.incidents !== undefined) {
-        const { startsAt, rolledDay, due, current } = data.incidents;
+        const { startsAt, kindsFrom, rolledDay, due, current } = data.incidents;
         incidents.startsAt = number(startsAt);
         check(startsAt >= 0 && startsAt <= 2 * MAX_SAVED_MINUTES, "when incidents begin is out of range");
+        check(kindsFrom === undefined || (kindsFrom && Object.keys(kindsFrom).every((kind) => known(Incidents.kinds, kind)) &&
+          Object.values(kindsFrom).every(Number.isFinite)), "when a kind of incident begins is damaged");
+        incidents.kindsFrom = kindsFrom ?? null;
         check(rolledDay === null || (isInt(rolledDay) && rolledDay <= Math.floor(totalMinutes / MINUTES_PER_DAY)), "the day of the last roll for incidents is damaged");
         incidents.rolledDay = rolledDay;
         check(due === null || (due && known(Incidents.kinds, due.kind) && Number.isFinite(due.at)), "today's incident is damaged");

@@ -11,8 +11,8 @@
 // park (milestone 13), and decorations, staff lifts and the rent level of
 // each room not at Normal (milestone 14b), and which car parks are kept for
 // residents, and kitchen fires, rooms closed after one, and the guard on
-// the way, and the Clinic, its nurse and how far house calls go
-// (milestone 16).
+// the way, and the Clinic, its nurse and how far house calls go, and burst
+// pipes, the rooms they drip on and the puddles they leave (milestone 16).
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -43,6 +43,7 @@ function draw() {
   drawTransit(w, h);
   drawPeople(w, h);
   drawFires(w, h);
+  drawBurstPipe(w, h);
   drawSecurityCoverage(w, h);
   drawClinicCoverage(w, h);
   drawMoneyPopups(w, h);
@@ -218,13 +219,13 @@ function drawRooms(w, h) {
     // (A residents' car park says so here: its cars take up the rest.)
     const label = room.forResidents ? `${type.name}: residents` : type.name;
     ctx.fillText(label, box.left + box.width / 2, box.top + 9, box.width - 6);
-    if (empty) {
+    if (Incidents.isClosed(room)) {
+      if (!Incidents.isHappeningIn(room)) drawClosedRoom(room, box); // let or not
+    } else if (empty) {
       const sign = room.status === "movingIn" ? "Moving in" : room.status === "checkingIn" ? "Checking in"
         : room.needsCleaning ? "Needs cleaning" : room.hardToLet ? "Hard to let" : vacantLabel(type);
       ctx.font = "italic 10px sans-serif";
       ctx.fillText(sign, box.left + box.width / 2, box.top + 21, box.width - 6);
-    } else if (Incidents.isClosed(room)) {
-      if (!KitchenFires.isBurning(room)) drawClosedRoom(room, box);
     } else if (isStorefront(room)) {
       // In the corner, clear of the shopkeeper standing in the middle.
       ctx.font = "italic 10px sans-serif";
@@ -241,6 +242,7 @@ function drawRooms(w, h) {
     } else if (room.type === "parking") {
       drawParkedCars(room, box);
     }
+    if (room.cleanersAt !== undefined) drawPuddles(box);
 
     // A pink or red dot on rooms whose people are getting stressed, so
     // trouble spots stand out before the weekly review.
@@ -348,6 +350,86 @@ function drawFlame(x, y, height, halfWidth) {
     ctx.moveTo(x - halfWidth * scale, y);
     ctx.quadraticCurveTo(x - halfWidth * scale, y - height * scale * 0.6, x, y - height * scale);
     ctx.quadraticCurveTo(x + halfWidth * scale, y - height * scale * 0.6, x + halfWidth * scale, y);
+    ctx.fill();
+  }
+}
+
+// A burst pipe: a broken pipe under the ceiling with water fanning out of it,
+// and the room filling up. Once it comes through, it rains into the rooms
+// below. Blue where a fire is red, with the same outline and sign, so either
+// can be found from across the tower. Drawn over the people, as fires are.
+function drawBurstPipe(w, h) {
+  const incident = Incidents.current;
+  if (!incident || incident.kind !== "burstPipe") return;
+  const t = performance.now() / 1000;
+  for (const room of [...(incident.late ? BurstPipes.roomsBelow(incident.room) : []), incident.room]) {
+    const box = roomScreenBox(room);
+    if (box.right < 0 || box.left > w || box.bottom < 0 || box.top > h) continue;
+    const source = room === incident.room;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(box.left, box.top, box.width, box.height);
+    ctx.clip();
+    ctx.fillStyle = source ? "rgba(40, 130, 220, 0.3)" : "rgba(60, 110, 160, 0.3)";
+    ctx.fillRect(box.left, box.top, box.width, box.height);
+    if (source) drawSpray(box, t);
+    else {
+      // Drops from all along the ceiling, each falling in its own time.
+      ctx.fillStyle = "#bfe4ff";
+      for (let i = 0; i < roomWidth(room) * 2; i++) {
+        const fall = (t * 1.3 + i * 0.37) % 1;
+        ctx.fillRect(box.left + (i + 0.5) * (Grid.TILE_SIZE / 2), box.top + fall * box.height, 2, 5);
+      }
+    }
+    // Water over the floor, with ripples running along the top of it.
+    const depth = source ? 8 : 4;
+    ctx.fillStyle = "rgba(47, 140, 232, 0.8)";
+    ctx.beginPath();
+    ctx.moveTo(box.left, box.bottom);
+    for (let x = box.left; x <= box.right; x += 4) ctx.lineTo(x, box.bottom - depth - 1.5 * Math.sin(x / 9 + t * 5));
+    ctx.lineTo(box.right, box.bottom);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = source ? "#1766c2" : "#4f86b8";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(box.left, box.top, box.width, box.height);
+    const sign = source ? "BURST PIPE" : "Leak";
+    ctx.font = "bold 11px sans-serif";
+    const width = Math.min(box.width, ctx.measureText(sign).width + 10);
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.fillRect(box.left, box.top, width, 15);
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(sign, box.left + width / 2, box.top + 8);
+  }
+}
+
+// The pipe itself, broken at the middle of the room, and its jets.
+function drawSpray(box, t) {
+  const x = box.left + box.width / 2;
+  const y = box.top + 17;
+  for (let i = -3; i <= 3; i++) {
+    const reach = i * (9 + Math.sin(t * 8 + i)); // it sputters
+    ctx.strokeStyle = i % 2 ? "#dff2ff" : "#7cc4ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + reach * 0.8, y - 5, x + reach * 1.5, box.bottom - 6);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#8a6a55";
+  ctx.fillRect(box.left, y - 2, box.width / 2 - 4, 4);
+  ctx.fillRect(x + 4, y - 2, box.width / 2 - 4, 4);
+}
+
+// What a burst pipe leaves behind, until somebody has cleaned it up.
+function drawPuddles(box) {
+  ctx.fillStyle = "rgba(47, 140, 232, 0.75)";
+  for (const [at, size] of [[0.2, 0.13], [0.52, 0.18], [0.84, 0.1]]) {
+    ctx.beginPath();
+    ctx.ellipse(box.left + box.width * at, box.bottom - 2, box.width * size, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -620,11 +702,17 @@ function drawPeople(w, h) {
       ctx.fillRect(x + 2, feet - 4, 4, 4);
     }
 
-    // A guard on the way to an incident carries an extinguisher, under a
-    // blue light that flashes, so they can be found in a crowd or a car.
+    // A guard on the way to an incident carries an extinguisher (or, for a
+    // burst pipe, a wrench), under a blue light that flashes, so they can be
+    // found in a crowd or a car.
     if (Incidents.isResponder(person)) {
-      ctx.fillStyle = "#d62828";
-      ctx.fillRect(x + 2, feet - 8, 4, 7);
+      const wrench = Incidents.current.kind === "burstPipe";
+      ctx.fillStyle = wrench ? "#8b959e" : "#d62828";
+      if (wrench) {
+        ctx.fillRect(x + 3, feet - 9, 2, 8);
+        ctx.fillRect(x + 1, feet - 11, 2, 4); // its jaws
+        ctx.fillRect(x + 5, feet - 11, 2, 4);
+      } else ctx.fillRect(x + 2, feet - 8, 4, 7);
       const flash = Math.floor(performance.now() / 250) % 2 === 0;
       ctx.fillStyle = flash ? "#2f7bff" : "#bcd6ff";
       ctx.beginPath();

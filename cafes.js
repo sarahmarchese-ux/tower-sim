@@ -75,9 +75,10 @@ const Cafes = {
   // Called by people.js for someone queueing for an elevator: is this a
   // maker on their way to today's lunch with half their break gone? (Not
   // one going home in the evening: lunch out is the only trip out before
-  // then.)
+  // then, unless their studio has closed after an incident.)
   shouldGiveUp(person, now) {
     if (person.role !== "maker" || person.state !== "waitingForElevator" || person.movingIn || person.movingOut) return false;
+    if (Incidents.isClosed(person.room)) return false;
     const day = Math.floor(now / MINUTES_PER_DAY);
     const minute = now - day * MINUTES_PER_DAY;
     if (person.lunchDay !== day || person.lunchDoneAt != null || minute >= person.leaveAt) return false;

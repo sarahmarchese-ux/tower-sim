@@ -31,6 +31,12 @@
 // nobody can book it until a housekeeper has been (milestone 12,
 // housekeeping.js). Rooms in a save from before then load clean.
 //
+// A burst pipe in the room, or a leak that closes it (milestone 16; pipes.js),
+// ends a stay at once. The nights they slept there are paid for, as each was
+// at its midnight, and tonight isn't. There's no review, as it was nobody's
+// fault, and a party due later today goes elsewhere. The room can't be booked
+// while it's closed or still wet.
+//
 // Guests robbed in a night-time break-in (security.js) give the stay the
 // worst review, however calm they were otherwise (`robbed`).
 //
@@ -86,6 +92,9 @@ const Hotels = {
         // Everyone's gone (e.g. couldn't find a way out and left): the room
         // is free again.
         this.endStay(room, guests, null);
+      } else if (this.isOutOfUse(room) && !guests.some((g) => Clinic.isWaiting(g))) {
+        // (Anyone hurt and waiting for the clinic's nurse is seen to first.)
+        this.endStay(room, guests, "Checked out: burst pipe", { reviewed: false });
       } else if (now >= room.checkoutAt) {
         this.endStay(room, guests, "Checked out");
       } else if (guests.some((g) => g.stress >= Stress.moveOutLine(room))) {
@@ -95,10 +104,23 @@ const Hotels = {
     }
   },
 
+  // Closed after a leak, or wet from a burst pipe?
+  isOutOfUse(room) {
+    return Incidents.isClosed(room) || room.cleanersAt !== undefined;
+  },
+
   // An empty room: once a day, in check-in hours, see whether anyone
   // books it for tonight, and if so when they'll turn up at the lobby.
   updateBooking(room, now) {
     const hour = Clock.hour;
+    if (this.isOutOfUse(room)) {
+      if (room.nextGuestsAt != null) {
+        room.nextGuestsAt = null;
+        room.nextParty = null;
+        delete room.nextLevel;
+      }
+      return;
+    }
     if (room.nextGuestsAt == null) {
       // A room waiting for Housekeeping can't be booked yet. (Once it's
       // clean, it still gets today's chance if there's time to arrive.)
@@ -135,7 +157,7 @@ const Hotels = {
   // Is there a Single nobody has booked tonight, that a buyer could get to?
   singleFree() {
     return World.rooms.some(
-      (room) => room.type === "single" && room.status === "vacant" && !room.needsCleaning && room.nextGuestsAt == null && Routing.isReachable(room),
+      (room) => room.type === "single" && room.status === "vacant" && !room.needsCleaning && !this.isOutOfUse(room) && room.nextGuestsAt == null && Routing.isReachable(room),
     );
   },
 
@@ -201,8 +223,8 @@ const Hotels = {
   // The stay is over: the guests pack and head for the lobby, the stay is
   // reviewed, and the room is free for the next booking. `reason` is the
   // popup over the room (null: say nothing).
-  endStay(room, guests, reason) {
-    if (guests.length) {
+  endStay(room, guests, reason, { reviewed = true } = {}) {
+    if (guests.length && reviewed) {
       const peak = Math.max(...guests.map((g) => g.peakStress));
       const review = room.robbed ? 0 : this.reviewFor(peak, Stress.moveOutLine(room) - STRESS_RED);
       room.reputation = this.reputation(room) * (1 - REVIEW_WEIGHT) + review * REVIEW_WEIGHT;
