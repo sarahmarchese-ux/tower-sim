@@ -15,7 +15,7 @@
 // Every midnight is a tally. Each occupied studio adds a day's worth of its
 // weekly rent to what it owes (so a studio that moved in on Thursday pays
 // for Thursday to Sunday), each shop's takings for the day are banked (see
-// shops.js; cafés, restaurants and Snack Bars too), each hotel room with guests in it earns its night (see
+// shops.js; cafés, restaurants and Snack Bars too, and a Makers' Market: market.js), each hotel room with guests in it earns its night (see
 // hotels.js), and each elevator's and amenity's upkeep (a Rooftop Garden's only for
 // an evening it had open sky) and each staffed service room's
 // wages (Housekeeping, Security and the Clinic; rooms.js `wagesPerDay`, and security.js
@@ -211,6 +211,8 @@ const Economy = {
     }
     World.money += sales;
     this.lastSales = sales;
+
+    Market.bank();
 
     const nights = Hotels.nightlyTally();
     World.money += nights;

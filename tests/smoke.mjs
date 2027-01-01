@@ -1636,6 +1636,72 @@ try {
     }
   });
 
+  await step("a Makers' Market in the lobby, booked with real clicks", async () => {
+    // Put back just as it was after, from a save.
+    const kept = await page.evaluate(() => {
+      const text = SaveGame.exportText();
+      UI.setSpeed(0);
+      Ratings.stars = 3;
+      World.money = 500000;
+      return text;
+    });
+    const closePanel = () => page.click("#roompanel-close");
+    const terms = () => page.textContent("#roompanel-terms");
+    await page.keyboard.press("Escape");
+    await clickAt(10, 0);
+    check(/Makers' Markets unlock at 4★: grow the tower to 600 people/.test(await terms()), `the lobby's panel at 3★ says "${await terms()}"`);
+    check(!(await page.isVisible("#roompanel-floor")), "the lobby's panel offers to set the floor");
+    await closePanel();
+    await page.evaluate(() => (Ratings.stars = 4));
+    await clickAt(10, 0);
+    const tiles = await page.evaluate(() => Market.stretchAt(10).lobbyTiles);
+    check(tiles < 24 && (await terms()).includes(`this one has ${tiles}: draw ${24 - tiles} more`), `a ${tiles}-tile lobby says "${await terms()}"`);
+    await closePanel();
+    // Draw it wider, over whatever's beside it on the ground floor.
+    await page.evaluate(() => {
+      for (let tile = 20; tile < 28; tile++) if (World.roomAt(0, tile)) World.demolishAt(0, tile);
+    });
+    await pickTool("lobby");
+    await dragAcross([20, 0], [27, 0]);
+    await page.keyboard.press("Escape");
+    await clickAt(10, 0);
+    check(/You pay as it opens, at 10am on Saturday\. Cancelling before then is free/.test(await terms()) && /Expect about \d+ visitors? a day, .* It costs \$20,000/.test(await terms()), `the panel says "${await terms()}"`);
+    await page.click('#roompanel button[data-level="every"]');
+    check(await page.evaluate(() => !!Market.booking && Market.booking.every), "clicking every weekend didn't book one");
+    await page.click('#roompanel button[data-level="cancel"]');
+    check(await page.evaluate(() => Market.booking === null), "clicking Cancel didn't cancel it");
+    const money = await page.evaluate(() => World.money);
+    await page.click('#roompanel button[data-level="once"]');
+    check(await page.evaluate((m) => World.money === m && !!Market.booking && !Market.booking.every, money), "booking one weekend didn't work, or cost something already");
+    check(await page.evaluate(() => document.querySelector('#roompanel button[data-level="once"]').classList.contains("active")), "the choice made isn't lit");
+    // On to Saturday at noon, with enough studios for a crowd whatever the tower has.
+    const open = await page.evaluate(() => {
+      const expected = Market.expected.bind(Market);
+      Market.expected = () => ({ ...expected(), crowd: 90, crafts: MARKET_CRAFTS });
+      const noon = Market.booking.day * MINUTES_PER_DAY + 12 * 60;
+      while (Clock.totalMinutes < noon) advanceSimulation(Math.min(15, noon - Clock.totalMinutes));
+      Market.expected = expected;
+      return { open: Market.isOpen(), people: People.list.filter((p) => p.atMarket).length, stalls: Market.stallsAlong(Market.running).length };
+    });
+    check(open.open && open.people > 3 && open.stalls >= 4, `on Saturday at noon: ${JSON.stringify(open)}`);
+    await settle(); // drawn with its stalls and crowd
+    check(/^This weekend's Makers' Market is on now: \d+ visitors and \$[\d,]+ so far\./.test(await terms()), `while it's on the panel says "${await terms()}"`);
+    check(/market today \+\$/.test(await page.textContent("#ledger")), "the top bar doesn't show the market's takings");
+    await closePanel();
+    // It reloads in the middle, and then runs to its end.
+    await page.evaluate(() => {
+      const before = { ...Market.running };
+      if (!SaveGame.load(SaveGame.exportText()) || JSON.stringify(before) !== JSON.stringify(Market.running)) console.error("the market didn't survive a reload");
+      while (Market.running) advanceSimulation(15);
+    });
+    check(/^The Makers' Market is over\. \d+ visitors spent \$[\d,]+ at the stalls\. It cost \$20,000/.test(await page.textContent("#banner")), `it ended with "${await page.textContent("#banner")}"`);
+    await page.evaluate((text) => {
+      SaveGame.load(text);
+      document.getElementById("banner").classList.remove("shown");
+    }, kept);
+    await settle();
+  });
+
   await step("demolish, then keep running", async () => {
     // Knock the car park down at a busy hour, with drivers about: they
     // leave by the lobby instead, and nobody is left stranded.

@@ -151,10 +151,11 @@ const Shops = {
   // own limit, DRIVER_SHARE of the walk-ins', so they come on top of them
   // rather than taking their places. So do shoppers who came over to a
   // Snack Bar from a shop (`afterShop`), though they need a seat too, and
-  // those a mural brought (`forMural`, decorations.js).
+  // those a mural brought (`forMural`, decorations.js) or who came up from a
+  // Makers' Market (`fromMarket`, market.js).
   isFull(room, byCar) {
     const max = ROOM_TYPES[room.type].visitors.max;
-    const coming = People.list.filter((p) => p.role === "shopper" && p.room === room && !p.afterShop && !p.forMural && !!p.parking === byCar).length;
+    const coming = People.list.filter((p) => p.role === "shopper" && p.room === room && !p.afterShop && !p.forMural && !p.fromMarket && !!p.parking === byCar).length;
     return coming >= (byCar ? Math.ceil(max * DRIVER_SHARE) : max) ||
       (room.type === "cafe" && Cafes.seated(room) >= CAFE_SEATS) ||
       (room.type === "restaurant" && Restaurants.seated(room) >= RESTAURANT_SEATS) ||
@@ -224,6 +225,10 @@ const Shops = {
 
   // Called by people.js when a shopper walks in.
   onShopperArrived(person, feltMinutes) {
+    if (person.atMarket) {
+      Market.onArrived(person);
+      return;
+    }
     person.mood = this.moodFor(feltMinutes);
     person.idleUntil = Clock.totalMinutes + randomBetween(ROOM_TYPES[person.room.type].visitors.stayMinutes);
   },

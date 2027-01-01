@@ -300,8 +300,8 @@
       display: none;
     }
 
-    /* A studio's, condo's or hotel room's rent level, or who a car park is
-       for (ui.js), opened by
+    /* A studio's, condo's or hotel room's rent level, who a car park is
+       for, or a market in the lobby (ui.js), opened by
        clicking or tapping the room with no tool picked. */
     #roompanel {
       position: fixed;
@@ -330,6 +330,7 @@
     }
     #roompanel-terms {
       color: #ccc;
+      white-space: pre-line; /* the market's panel has a few short paragraphs */
     }
     #roompanel .levels {
       display: grid;
@@ -496,6 +497,7 @@
   <script src="security.js"></script>
   <script src="amenities.js"></script>
   <script src="decorations.js"></script>
+  <script src="market.js"></script>
   <script src="parking.js"></script>
   <script src="incidents.js"></script>
   <script src="fires.js"></script>

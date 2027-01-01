@@ -11,8 +11,8 @@
 // (rooms.js: `unlocksAt`, BASEMENTS_AT_STARS), and a week later condo owners expect a parking space
 // (parking.js); 4★ at 600 people in a tower 15 floors high is for
 // express elevators and sky lobbies (docs/milestone-15-plan.md), and the
-// Residents' Lounge (docs/amenities-plan.md) and the Rooftop Garden
-// (docs/rewards-plan.md).
+// Residents' Lounge (docs/amenities-plan.md), and the Rooftop Garden and the
+// Makers' Market (docs/rewards-plan.md).
 
 const STAR_TARGETS = [
   { stars: 2, population: 100, unlocks: "Shops, hotel rooms, the Restaurant and service rooms unlock." },
@@ -20,7 +20,7 @@ const STAR_TARGETS = [
   // Was 1,000 people and 25 floors, but a tower that tall needs the very
   // express elevators this unlocks. At 15 floors, 15F can be the first sky
   // lobby.
-  { stars: 4, population: 600, height: 15, unlocks: "Express elevators, sky lobbies, the Residents' Lounge and the Rooftop Garden unlock." },
+  { stars: 4, population: 600, height: 15, unlocks: "Express elevators, sky lobbies, the Residents' Lounge and the Rooftop Garden unlock. Click the Lobby with nothing picked to hold a Makers' Market." },
 ];
 
 // Rooms a star can need, and how the checklist names them. "Staffed" means

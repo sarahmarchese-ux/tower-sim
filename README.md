@@ -25,12 +25,14 @@ for Floor, the Lobby, Sky Lobby and elevators). Esc, a right-click, or clicking 
 button again puts it down. Scroll around with a right-drag, the mouse wheel
 (or a trackpad), or the arrow keys / WASD. Hover a room or an elevator shaft
 for details. With nothing picked, click a studio, condo or hotel room to set
-its rent level, or a car park to choose who parks there. Space pauses, and 1 and 3 set the speed.
+its rent level, a car park to choose who parks there, or (from 4★) the
+ground-floor lobby to hold a Makers' Market. Space pauses, and 1 and 3 set the speed.
 
 On a touch screen, tap to build, and drag a finger to scroll (or, with
 Floor, Lobby, Sky Lobby or Elevator picked, to build along the drag; two fingers still
 scroll). Tap a room for its details (and, for a studio, condo or hotel room,
-its rent level, or for a car park, who it's for).
+its rent level, for a car park, who it's for, or for the lobby, a Makers'
+Market).
 
 ## Tests
 
@@ -158,7 +160,15 @@ already ridden is demolished; and a save that won't load being kept; and the
 Rooftop Garden (4★, its price and width, the top floor only, who gets the 8pm
 lift and who doesn't, one lift a day across saving and reloading, no lift or
 upkeep and all its money back once built over, and a garden on each real
-tower saved and reloaded). It also loads a real player's
+tower saved and reloaded); and the Makers' Market (4★ and 24 tiles of lobby,
+counted across pieces that adjoin; one booking, moved or cancelled for free;
+paid at 10am on Saturday; the crowd for each number of studios and crafts;
+$60 each, banked at midnight; nobody in an elevator but the 1 in 5 who go on
+to a shop, and nobody at all when the shops are shut, full, too far or cut off;
+too little money; booked with the weekend under way; the lobby narrowed,
+cut, joined or demolished before it and during it; one announcement for a
+market every weekend; saves made before, during and after one, and damaged
+ones; and a market in each real tower). It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
 and plays it for a day: drivers come, shops sell, money goes up, and it
@@ -212,7 +222,10 @@ lounge's 4★ lock, their prices, the floors shaded while aiming, and their
 tooltips and those of a condo and studios in and out of reach), builds a
 Rooftop Garden on the top floor (refused lower down; checking the aiming hint,
 its price and tooltip, then building over it: the notice, and all its money
-back on demolishing), clicks a studio with no tool to open its rent panel and sets its
+back on demolishing), clicks the lobby for a Makers' Market (locked at 3★, and
+refused until the lobby is drawn wider; booked, cancelled and booked again,
+then open on Saturday with its stalls and crowd, reloaded, and its summary on
+Sunday), clicks a studio with no tool to open its rent panel and sets its
 floor to Low, demolishes the bench and staff lift for half back, hovers every room with people in it
 and the elevator shaft, checks a shop's tooltip says when visitors stayed
 away, and tries the controls: Space, 1 and 3, WASD and
@@ -239,7 +252,37 @@ npm run smoke
 
 ## Status
 
-**The Rooftop Garden (4★), ready to playtest.** A garden for the top of the
+**The Makers' Market (4★), ready to playtest.** A weekend of stalls in the
+lobby, and a crowd of shoppers who come for them. The rules and measurements
+are in [docs/rewards-plan.md](docs/rewards-plan.md).
+
+- **Click the ground-floor lobby** with nothing picked, and choose "Hold a
+  market": this weekend only, or every weekend. It needs 24 tiles of lobby in
+  one stretch. Pieces side by side count together, with elevators, stairs or
+  decorations between them. There's one market a weekend for the whole tower.
+- **It costs $20,000 a weekend,** paid as it opens at 10am on Saturday.
+  Cancelling before then is free, and after that there are no refunds. If you
+  can't pay by then, there's no market that weekend, and no debt.
+- **It runs on Saturday and Sunday, 10am to 4pm,** with striped stalls of the
+  crafts your studios make, and bunting along the lobby.
+- **The crowd** is 1 visitor a day for each rented studio, up to 200, and half
+  as many again if all four crafts are rented. Each spends $60 at the stalls,
+  banked at midnight like the shops' takings. About 1 in 5 goes on to a shop or
+  food place upstairs, if one is open, has room and isn't too far. The rest
+  never use an elevator.
+- **The panel says whether it pays** before you agree. With all four crafts it
+  takes 111 rented studios to cover the cost, so a smaller tower loses money on
+  the stalls.
+- In test weekends (three each, with and without a market), the day-85 tower's
+  crowd was 161 a day, and its wait for an elevator went from 5.8–5.9 minutes to
+  5.9–6.0. A tower 430 tiles wide with 646 people drew 300 a day, and its wait
+  went from 4.6 minutes to 4.4–4.5.
+- Older saves load and save back unchanged.
+
+<details>
+<summary>The Rooftop Garden</summary>
+
+**The Rooftop Garden (4★).** A garden for the top of the
 tower, beside the Lounge on the toolbar. The rules and measurements are in
 [docs/rewards-plan.md](docs/rewards-plan.md).
 
@@ -256,6 +299,8 @@ tower, beside the Lounge on the toolbar. The rules and measurements are in
   average stress of residents in reach went from 10–16 to 7–10 in day-61 and
   from 24–29 to 16–23 in day-85.
 - Older saves load and save back unchanged.
+
+</details>
 
 <details>
 <summary>Ribbons for your decorations</summary>
@@ -1266,6 +1311,8 @@ or visiting a GitHub Pages link.
   messages.
 - `clinic.js` — the Clinic: who comes to be seen, which trips are short
   enough, the nurse's house calls, what being seen does, and its tooltip.
+- `market.js` — the Makers' Market: which stretches of lobby can hold one, the
+  booking, its weekend, its crowd and takings, and what its panel says.
 - `decorations.js` — decorations' small jobs: who sits on a bench, who has a
   planter's tile, a mural's extra visitors, who a fountain calms, which floors
   earn a ribbon, and their tooltips.
@@ -1276,7 +1323,7 @@ or visiting a GitHub Pages link.
   or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
   rooms; 3★ unlocks basements, Parking, the Snack Bar, the Clinic and the Makers'
   Common Room; 4★ asks for a tower 15 floors high, and unlocks sky lobbies,
-  express elevators, the Residents' Lounge and the Rooftop Garden).
+  express elevators, the Residents' Lounge, the Rooftop Garden and the Makers' Market).
 - `stress.js` — each person's stress: trips (and what an express ride
   takes off one), noise, break-ins, injuries, nowhere to park, rest (faster with an amenity in reach), what
   caused it over the last week, and the weekly review that decides who
@@ -1285,14 +1332,14 @@ or visiting a GitHub Pages link.
   turning pointers between objects into ids and back.
 - `input.js` — turns mouse events into grid coordinates and tool actions
   (left-click/drag builds; see camera.js for the right-click pan split;
-  with no tool, a click opens a room's rent panel, or a car park's).
+  with no tool, a click opens a room's rent panel, a car park's or the lobby's).
 - `clock.js` — game time as one number (minutes elapsed), and the pause/speed
   controls on top of it.
 - `ui.js` — the HTML toolbar (and its Decor row), money display, clock
   controls, status hint, tooltips, the rent panel, and the same panel for
-  who a car park is for.
+  who a car park is for and for holding a market in the lobby.
 - `render.js` — draws everything each frame: the sky (colored by time of
-  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the Rooftop Garden, the floors a room reaches, and a live green/red placement preview.
+  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the Rooftop Garden, the Makers' Market, the floors a room reaches, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
-  people, shops, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.
+  people, shops, the market, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.

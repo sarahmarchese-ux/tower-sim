@@ -47,6 +47,8 @@ const UI = {
       const { text, warning } = Decorations.describe(room);
       tip.textContent = text;
       if (warning) this.addWarning(tip, warning);
+    } else if (room && room.type === "lobby" && Ratings.stars >= MARKET_UNLOCKS_AT && !Pointer.dragging && !shaft && !Tool.current && !this.panelRoom) {
+      tip.textContent = Market.describeLobby(room);
     } else if (room && room.type === "skyLobby" && !Pointer.dragging && !shaft && !Tool.current) {
       this.describeSkyLobby(tip, room);
     } else if (room && room.type === "parking" && !Pointer.dragging) {
@@ -506,6 +508,7 @@ const UI = {
     const due = Economy.rentDue();
     const ledger = [];
     if (sales > 0) ledger.push(`sales today +${World.formatMoney(sales)}`);
+    if (Market.till > 0) ledger.push(`market today +${World.formatMoney(Market.till)}`);
     if (tonight > 0) ledger.push(`hotel tonight +${World.formatMoney(tonight)}`);
     if (due > 0) ledger.push(`rent due Sun night +${World.formatMoney(due)}`);
     document.getElementById("ledger").textContent = ledger.length ? `(${ledger.join(" · ")})` : "";
@@ -717,7 +720,8 @@ const UI = {
   // once; "Set for this floor" gives every studio, condo and hotel room on
   // its floor the same level. The game keeps running behind it.
   // A car park opens the same panel, with who parks there, visitors or
-  // residents (parking.js), in place of the rent levels.
+  // residents (parking.js), in place of the rent levels, and the ground-floor
+  // lobby opens it to hold a Makers' Market (market.js).
   panelRoom: null,
 
   openRoomPanel(room) {
@@ -728,6 +732,7 @@ const UI = {
     const toolbarTop = document.getElementById("toolbar").getBoundingClientRect().top;
     panel.style.bottom = `${Math.max(8, window.innerHeight - toolbarTop + 8)}px`;
     panel.classList.add("shown");
+    document.getElementById("roompanel-floor").hidden = room.type === "lobby"; // nothing there to set for a floor
     this.updateRoomPanel(true);
   },
 
@@ -750,6 +755,10 @@ const UI = {
     document.getElementById("roompanel-title").textContent = `${type.name} on ${floorLabel(room.floor)}`;
     if (room.type === "parking") {
       this.updateParkingPanel(room, rebuild);
+      return;
+    }
+    if (room.type === "lobby") {
+      this.updateMarketPanel(room, rebuild);
       return;
     }
     const terms = this.describeRent(room);
@@ -812,6 +821,18 @@ const UI = {
       { key: "visitors", active: use === "visitors", text: "Visitors", small: "drivers come to shop and eat", pick: () => Parking.setForResidents(room, false) },
       { key: "residents", active: use === "residents", text: "Residents", small: "one space per sold condo, no drivers", pick: () => Parking.setForResidents(room, true) },
     ]);
+  },
+
+  // The panel for the lobby: a Makers' Market along this stretch of it. The
+  // buttons are only redone when what they say changes, so a click isn't
+  // lost to the figures ticking over.
+  updateMarketPanel(room, rebuild) {
+    const { text, choices } = Market.panel(room);
+    document.getElementById("roompanel-terms").textContent = text;
+    const now = choices.map((c) => `${c.text}:${c.active}`).join("|");
+    if (!rebuild && this._panelLevel === now) return;
+    this._panelLevel = now;
+    this.setPanelButtons("", choices);
   },
 
   attachRoomPanel() {

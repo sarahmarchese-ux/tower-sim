@@ -27,6 +27,7 @@ function advanceSimulation(minutes) {
     People.update(step);
     Shops.update();
     Decorations.update(); // the murals' visitors
+    Market.update(); // after People, so the last to finish have paid by closing
     Hotels.update();
     Security.update();
     Stress.update(step);

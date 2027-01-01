@@ -35,6 +35,11 @@
 // midnight takes the money. The lift itself needs nothing saved: it happens
 // as the clock passes 8pm, and the clock is saved.
 //
+// A Makers' Market (market.js) is `market`: the booking, the one under way,
+// the day's takings and how the last one went. It's left out while there's
+// none of those. Its visitors are shoppers in a piece of lobby (`atMarket`,
+// with `doorX`, the way they come in or go out).
+//
 // Incidents (milestone 16) work the same way. `incidents` holds when they
 // begin, today's roll of the dice and the one happening now, if any, with
 // its rooms (or, for a stuck elevator, its shaft) and guard as ids; it's left out until the notice that starts the
@@ -209,7 +214,13 @@ const SaveGame = {
       // back exactly as it was.
       parking: Parking.residentsFrom === null ? undefined : { residentsFrom: Parking.residentsFrom },
       incidents: Incidents.startsAt === null ? undefined : this.incidentsSnapshot(),
+      market: this.marketSnapshot(),
     };
+  },
+
+  marketSnapshot() {
+    const { booking, running, till, last } = Market;
+    return booking || running || till || last ? { booking, running, till, last } : undefined;
   },
 
   incidentsSnapshot() {
@@ -399,6 +410,9 @@ const SaveGame = {
           if (!person.parking) person.space = null;
           else check(person.parking.type === "parking" && isInt(person.space) && person.space >= 0 && person.space < parkingSpaces(person.parking), "a driver's parking space is damaged");
         }
+        // Only a market's visitor can be shopping in a lobby, and nowhere else.
+        check(person.atMarket === undefined || (person.atMarket === true && person.role === "shopper" && Number.isFinite(person.doorX) && Number.isFinite(person.browseX)), "a market visitor is damaged");
+        check(person.role !== "shopper" || (person.room.type === "lobby") === !!person.atMarket, "a shopper is somewhere that isn't a shop");
         // A maker's lunch café, if they're eating at or heading for one.
         // Makers from before lunch breaks get their times now.
         if (person.role === "maker") {
@@ -521,6 +535,24 @@ const SaveGame = {
           if (shaft) incidents.current.shaft = shaft;
         }
       }
+      const market = { booking: null, running: null, till: 0, last: null }; // a save from before markets, or with none
+      if (data.market !== undefined) {
+        const { booking, running, till, last } = data.market;
+        const today = Math.floor(totalMinutes / MINUTES_PER_DAY);
+        const stretch = (m) => isInt(m.from) && isInt(m.to) && m.from < m.to && m.to - m.from < 1e5;
+        const isCount = (n) => isInt(n) && n >= 0;
+        const flag = (value) => value === undefined || typeof value === "boolean";
+        const saturday = (day) => isInt(day) && day % 7 === SATURDAY;
+        check(booking === null || (booking && stretch(booking) && typeof booking.every === "boolean" && flag(booking.repeat) &&
+          saturday(booking.day) && booking.day >= today && booking.day <= today + 14), "a market's booking is damaged");
+        check(running === null || (running && stretch(running) && saturday(running.saturday) && (today === running.saturday || today === running.saturday + 1) && typeof running.repeat === "boolean" &&
+          [running.visitors, running.crowd, running.sent].every(isCount) && running.sent <= running.crowd && running.crowd <= MARKET_MAX_STUDIOS * MARKET_ALL_CRAFTS &&
+          Number.isFinite(running.takings) && (running.day === null || running.day === running.saturday || running.day === today) &&
+          Array.isArray(running.crafts) && running.crafts.every((craft) => MARKET_CRAFTS.includes(craft))), "the market under way is damaged");
+        check(Number.isFinite(till) && till >= 0, "the market's takings are damaged");
+        check(last === null || (last && isCount(last.visitors) && Number.isFinite(last.takings) && Number.isFinite(last.middle)), "the last market's figures are damaged");
+        Object.assign(market, { booking, running, till, last });
+      }
       const camera = { x: number(data.camera.x), y: number(data.camera.y) };
       // New rooms, shafts and people get ids past every one in use.
       const worldNextId = Math.max(number(data.world.nextId), Math.max(0, ...ids) + 1);
@@ -548,6 +580,8 @@ const SaveGame = {
         Ratings.stars = stars;
         Parking.residentsFrom = residentsFrom;
         Object.assign(Incidents, incidents);
+        Object.assign(Market, market);
+        Market.reset();
         Camera.x = camera.x;
         Camera.y = camera.y;
         RooftopGarden.reset(); // after the clock and the building are in
