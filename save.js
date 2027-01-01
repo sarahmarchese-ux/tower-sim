@@ -35,7 +35,9 @@
 // begin, today's roll of the dice and the one happening now, if any, with
 // its rooms and guard as ids; it's left out until the notice that starts the
 // two weeks. A closed room's `closed` and a hurt person's `hurtUntil` are
-// there only while they last.
+// there only while they last. So are a visit to the clinic (`clinic`) and a
+// nurse's `patient`, saved as ids, and what clinic.js notes on a person; the
+// clinic's `today` lives on the room.
 //
 // Hotel rooms used to come in one size, 8 tiles wide (type "hotel"). They
 // now come as Singles and Twins, so a save from before that has its old
@@ -61,7 +63,7 @@ const TAB_ID_KEY = "tower-sim-tab";
 // What a saved person or elevator car can be doing (see people.js and
 // elevators.js), and the most game time a save can hold (about 190
 // years), so a damaged clock can't make the game tally a million midnights.
-const PERSON_STATES = ["offsite", "inRoom", "eating", "cleaning", "atIncident", "walking", "onStairs", "waitingForElevator", "riding"];
+const PERSON_STATES = ["offsite", "inRoom", "eating", "cleaning", "atIncident", "atClinic", "onCall", "walking", "onStairs", "waitingForElevator", "riding"];
 const TRAVELLING_STATES = ["walking", "onStairs", "waitingForElevator", "riding"];
 const CAR_STATES = ["idle", "moving", "doors"];
 const MAX_SAVED_MINUTES = 1e8;
@@ -180,6 +182,10 @@ const SaveGame = {
           cleaningAt: undefined, // the job, while they're at it (see load)
           parking: undefined,
           parkingId: p.parking ? p.parking.id : null,
+          clinic: undefined,
+          clinicId: p.clinic ? p.clinic.id : undefined,
+          patient: undefined,
+          patientId: p.patient ? p.patient.id : undefined,
         })),
       },
       elevators: cars,
@@ -329,6 +335,9 @@ const SaveGame = {
         check(level(room.rentLevel) && level(room.soldAtLevel) && level(room.stayLevel) && level(room.nextLevel), "a room's rent level is unknown");
         check(room.soldFor === undefined || (Number.isFinite(room.soldFor) && room.soldFor >= 0), "what a condo sold for is damaged");
         check(room.forResidents === undefined || (room.forResidents === true && room.type === "parking"), "who a car park is for is damaged");
+        const today = room.today;
+        check(today === undefined || (type === ROOM_TYPES.clinic && today && isInt(today.day) && [today.seen, today.calls, today.visits, today.nextVisitAt].every(Number.isFinite) &&
+          (today.callAt === null || Number.isFinite(today.callAt))), "a clinic's notes for the day are damaged");
         check(room.closed === undefined || (room.closed && Number.isFinite(room.closed.until) && known(CLOSED_FOR, room.closed.why)), "when a room opens again is damaged");
       }
       for (const transit of data.world.transit) {
@@ -337,14 +346,15 @@ const SaveGame = {
         check(isInt(transit.tileStart) && isInt(transit.floorBottom) && isInt(transit.floorTop) &&
           transit.floorBottom <= transit.floorTop, "a shaft's or stairway's place is damaged");
         const used = transit.usedToday;
-        check(used === undefined || (used && isInt(used.day) && Array.isArray(used.housekeeper) && Array.isArray(used.guard)),
+        check(used === undefined || (used && isInt(used.day) && Array.isArray(used.housekeeper) && Array.isArray(used.guard) && (used.medic === undefined || Array.isArray(used.medic))),
           "a staff lift's note of who used it is damaged");
       }
       const roomsById = new Map(rooms.map((room) => [room.id, room]));
       const transitById = new Map(data.world.transit.map((t) => [t.id, t]));
       const personIds = new Set();
+      const patients = new Map(); // nurse -> their patient's id
       const people = data.people.list.map((saved) => {
-        const { roomId, lunchCafeId, dinnerRoomId, snackRoomId, jobId, parkingId, ...person } = saved;
+        const { roomId, lunchCafeId, dinnerRoomId, snackRoomId, jobId, parkingId, clinicId, patientId, ...person } = saved;
         person.room = roomsById.get(roomId);
         if (!person.room) throw new Error("a person's room is missing");
         check(isInt(person.id) && person.id > 0 && !personIds.has(person.id), "a person has a missing or repeated id");
@@ -353,6 +363,15 @@ const SaveGame = {
         check([person.floor, person.x, person.stress].every(Number.isFinite), "a person's numbers are damaged");
         check(person.hurtUntil === undefined || Number.isFinite(person.hurtUntil), "when a person recovers is damaged");
         check(person.role === "guard" || (person.state !== "atIncident" && person.target !== "incident"), "someone who isn't a guard is at an incident");
+        // A visit to the clinic, or a nurse's patient (who may come later in
+        // the list: see below).
+        check([person.waitsUntil, person.clinicAt, person.clinicAsked].every((n) => n === undefined || Number.isFinite(n)), "someone's note about the clinic is damaged");
+        if (clinicId !== undefined) {
+          person.clinic = roomsById.get(clinicId);
+          check(person.clinic && person.clinic.type === "clinic" && Number.isFinite(person.clinicX), "the clinic someone is visiting is missing");
+        }
+        check(person.role === "medic" || (patientId === undefined && person.state !== "onCall" && person.target !== "call"), "someone who isn't a nurse is on a house call");
+        if (patientId !== undefined) patients.set(person, patientId);
         // Someone on their way somewhere needs a route, along shafts and
         // stairs that exist. (Any they've already been on may have been
         // demolished since.)
@@ -395,6 +414,10 @@ const SaveGame = {
         return person;
       });
       const peopleById = new Map(people.map((p) => [p.id, p]));
+      for (const [nurse, id] of patients) {
+        nurse.patient = peopleById.get(id);
+        check(nurse.patient && nurse.patient !== nurse, "a nurse's patient is missing");
+      }
 
       const cars = new Map();
       const inCars = new Map(); // person -> how many cars they're riding or queueing for

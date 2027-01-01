@@ -11,7 +11,8 @@
 // park (milestone 13), and decorations, staff lifts and the rent level of
 // each room not at Normal (milestone 14b), and which car parks are kept for
 // residents, and kitchen fires, rooms closed after one, and the guard on
-// the way (milestone 16).
+// the way, and the Clinic, its nurse and how far house calls go
+// (milestone 16).
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -43,6 +44,7 @@ function draw() {
   drawPeople(w, h);
   drawFires(w, h);
   drawSecurityCoverage(w, h);
+  drawClinicCoverage(w, h);
   drawMoneyPopups(w, h);
   drawHoverPreview(w, h);
   drawFloorLabels(h);
@@ -234,6 +236,8 @@ function drawRooms(w, h) {
       ctx.textAlign = "left";
       ctx.fillText(Security.onDuty(room) ? "On duty" : "Off duty", box.left + 5, box.top + 22, box.width - 10);
       ctx.textAlign = "center";
+    } else if (room.type === "clinic") {
+      drawClinic(room, box);
     } else if (room.type === "parking") {
       drawParkedCars(room, box);
     }
@@ -346,6 +350,54 @@ function drawFlame(x, y, height, halfWidth) {
     ctx.quadraticCurveTo(x + halfWidth * scale, y - height * scale * 0.6, x + halfWidth * scale, y);
     ctx.fill();
   }
+}
+
+// Inside a clinic: its sign, a heart with a pulse across it, a couch to lie
+// on with a pillow at one end, and a curtain on a rail to draw round it.
+function drawClinic(room, box) {
+  const tile = Grid.TILE_SIZE;
+  const floorY = box.bottom - 1;
+  ctx.font = "italic 10px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#2b2b2b";
+  ctx.fillText(Clinic.sign(room), box.left + 5, box.top + 22, box.width * 0.45);
+  ctx.textAlign = "center";
+
+  drawHeart(box.left + box.width / 2, box.top + 21, 6);
+
+  const couch = box.right - tile * 3.4;
+  ctx.fillStyle = "#2f9c8a";
+  ctx.fillRect(couch, floorY - 8, tile * 2.6, 3);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(couch + tile * 2, floorY - 11, tile * 0.6, 3); // pillow
+  ctx.fillStyle = "#5f7f79";
+  ctx.fillRect(couch + 3, floorY - 5, 2, 5);
+  ctx.fillRect(couch + tile * 2.6 - 5, floorY - 5, 2, 5);
+
+  ctx.fillStyle = "#5f7f79";
+  ctx.fillRect(couch - 4, floorY - 16, tile * 3, 1);
+  ctx.fillStyle = "rgba(122, 190, 178, 0.9)";
+  for (let i = 0; i < 3; i++) ctx.fillRect(couch - 4 + i * 4, floorY - 15, 3, 14);
+}
+
+// The clinic's badge: a teal heart with a white pulse.
+function drawHeart(x, y, size) {
+  ctx.fillStyle = "#1f8f7c";
+  ctx.beginPath();
+  ctx.moveTo(x, y + size);
+  ctx.bezierCurveTo(x - size * 1.9, y - size * 0.2, x - size * 0.9, y - size * 1.3, x, y - size * 0.4);
+  ctx.bezierCurveTo(x + size * 0.9, y - size * 1.3, x + size * 1.9, y - size * 0.2, x, y + size);
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x - size * 0.9, y);
+  ctx.lineTo(x - size * 0.3, y);
+  ctx.lineTo(x, y - size * 0.5);
+  ctx.lineTo(x + size * 0.3, y + size * 0.4);
+  ctx.lineTo(x + size * 0.5, y);
+  ctx.lineTo(x + size * 0.9, y);
+  ctx.stroke();
 }
 
 // The rent level a room's tag shows: the terms its people hold (a condo's
@@ -585,6 +637,18 @@ function drawPeople(w, h) {
       ctx.stroke();
     }
 
+    // A clinic's doctor and nurses wear a teal tabard. A nurse on a house
+    // call carries a bag, under the clinic's heart.
+    if (person.role === "medic") {
+      ctx.fillStyle = "#35b39c";
+      ctx.fillRect(x - 2, feet - 9, 4, 5);
+      if (person.patient) {
+        ctx.fillStyle = "#1f8f7c";
+        ctx.fillRect(x + 2, feet - 5, 5, 4);
+        drawHeart(x, feet - 20, 5);
+      }
+    }
+
     // Someone hurt has an arm in a sling.
     if (Stress.isHurt(person)) {
       ctx.fillStyle = "#ffffff";
@@ -633,7 +697,7 @@ function vacantLabel(type) {
   if (type.salePrice) return "For sale";
   if (type.role === "guest") return "Vacancy";
   if (type.role === "shopkeeper") return "Vacant";
-  if (type.role === "housekeeper" || type.role === "guard") return "Hiring";
+  if (isStaffRole(type.role)) return "Hiring";
   return "For rent";
 }
 
@@ -659,6 +723,29 @@ function drawSecurityCoverage(w, h) {
     const bottom = Camera.worldToScreenY(Grid.floorToY(floor));
     if (bottom < 0 || top > h) continue;
     ctx.fillRect(0, top, w, bottom - top);
+  }
+}
+
+// The same for a Clinic's house calls, which also only go so far along each
+// floor.
+function drawClinicCoverage(w, h) {
+  const hovered = Pointer.floor !== null && World.roomAt(Pointer.floor, Pointer.tile);
+  let clinics = [];
+  if (Tool.current === "clinic") {
+    clinics = World.rooms.filter((room) => room.type === "clinic");
+    if (Pointer.floor !== null) clinics.push({ type: "clinic", floor: Pointer.floor, tileStart: Pointer.tile });
+  } else if (hovered && hovered.type === "clinic") {
+    clinics = [hovered];
+  }
+  const { reach, reachTiles } = ROOM_TYPES.clinic;
+  for (const clinic of clinics) {
+    const box = areaScreenBox(clinic.floor - reach, clinic.floor + reach, clinic.tileStart - reachTiles, clinic.tileStart + roomWidth(clinic) + reachTiles - 1);
+    if (box.right < 0 || box.left > w || box.bottom < 0 || box.top > h) continue;
+    ctx.fillStyle = "rgba(53, 179, 156, 0.14)";
+    ctx.fillRect(box.left, box.top, box.width, box.height);
+    ctx.strokeStyle = "rgba(53, 179, 156, 0.7)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box.left, box.top, box.width, box.height);
   }
 }
 

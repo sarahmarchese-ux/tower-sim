@@ -16,8 +16,8 @@
 // 40% of the way from floor 3 to floor 4.
 //
 // Staff lifts (milestone 14b) run by exactly the same rules, with a
-// smaller car (rooms.js: `capacity`). Only housekeepers and guards plan
-// trips on them (routing.js). Each one keeps a note of which of them rode
+// smaller car (rooms.js: `capacity`). Only housekeepers, guards and the
+// clinic's staff plan trips on them (routing.js). Each one keeps a note of which of them rode
 // it today (`usedToday` on the shaft, so it's saved with it), for its
 // tooltip.
 //
@@ -161,21 +161,22 @@ const Elevators = {
     car.recentWaits.push({ at: now, minutes });
   },
 
-  // A housekeeper or guard got on this staff lift: count them (once) for
+  // A housekeeper, guard or medic got on this staff lift: count them (once) for
   // today.
   noteStaff(transit, person) {
     if (!transit.usedToday || transit.usedToday.day !== Clock.day) transit.usedToday = { day: Clock.day, housekeeper: [], guard: [] };
+    if (person.role === "medic") transit.usedToday.medic ||= []; // (a day noted in a save from before the Clinic has none)
     const seen = transit.usedToday[person.role];
     if (seen && !seen.includes(person.id)) seen.push(person.id);
   },
 
-  // How many housekeepers and guards have ridden this staff lift today.
+  // How many housekeepers, guards and medics have ridden this staff lift today.
   staffToday(transit) {
     const used = transit.usedToday && transit.usedToday.day === Clock.day ? transit.usedToday : null;
-    return { housekeepers: used ? used.housekeeper.length : 0, guards: used ? used.guard.length : 0 };
+    return { housekeepers: used ? used.housekeeper.length : 0, guards: used ? used.guard.length : 0, medics: used && used.medic ? used.medic.length : 0 };
   },
 
-  // Can the staff of any Housekeeping room or Security office get to this
+  // Can the staff of any Housekeeping room, Security office or Clinic get to this
   // staff lift? Cached until the building changes, since its tooltip asks
   // every frame.
   staffCanReach(transit) {

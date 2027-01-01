@@ -209,6 +209,7 @@ const World = {
     }
     if (type.underground === false && floor < 0) {
       if (type.decoration) return { ok: false, reason: "Decorations go above ground, not in basements" };
+      if (typeKey === "clinic") return { ok: false, reason: "Clinics go above ground: build one on 2F or higher" };
       return { ok: false, reason: "Studios, condos and hotel rooms need daylight: they can't go underground" };
     }
 

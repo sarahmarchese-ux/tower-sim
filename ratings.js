@@ -7,14 +7,14 @@
 // SimTower. 2★ at 100 people unlocks shops, hotel rooms, restaurants,
 // Housekeeping and the Security office; 3★ at 300 people, with a
 // Housekeeping room and a Security office whose staff are hired, unlocks
-// basements, Parking and the Snack Bar (rooms.js: `unlocksAt`,
+// basements, Parking, the Snack Bar and the Clinic (rooms.js: `unlocksAt`,
 // BASEMENTS_AT_STARS), and a week later condo owners expect a parking space
 // (parking.js); 4★ at 600 people in a tower 15 floors high is for
 // express elevators and sky lobbies (docs/milestone-15-plan.md).
 
 const STAR_TARGETS = [
   { stars: 2, population: 100, unlocks: "Shops, hotel rooms, the Restaurant and service rooms unlock." },
-  { stars: 3, population: 300, needs: ["housekeeping", "security"], unlocks: "Basements, Parking and the Snack Bar unlock." },
+  { stars: 3, population: 300, needs: ["housekeeping", "security"], unlocks: "Basements, Parking, the Snack Bar and the Clinic unlock." },
   // Was 1,000 people and 25 floors, but a tower that tall needs the very
   // express elevators this unlocks. At 15 floors, 15F can be the first sky
   // lobby.

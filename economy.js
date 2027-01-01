@@ -17,7 +17,7 @@
 // for Thursday to Sunday), each shop's takings for the day are banked (see
 // shops.js; cafés, restaurants and Snack Bars too), each hotel room with guests in it earns its night (see
 // hotels.js), and each elevator's upkeep and each staffed service room's
-// wages (Housekeeping and Security; rooms.js `wagesPerDay`, and security.js
+// wages (Housekeeping, Security and the Clinic; rooms.js `wagesPerDay`, and security.js
 // for when an office pays only half) are paid. Once a week,
 // at midnight at the end of Sunday, is payday: everything owed comes in at
 // once. Upkeep keeps coming every night whether or not anyone pays you, so
@@ -48,9 +48,9 @@ const MOVE_IN_RETRY_MINUTES = [30, 90]; // unreachable: look again this soon
 // When movers turn up. Makers come to see a studio during working hours
 // (weekdays, 8am–4pm); condo buyers can come any day until the evening,
 // and so can shopkeepers (shops open at weekends too) until 6pm, and new
-// housekeepers and guards (they work weekends too).
-const MOVE_IN_HOURS = { maker: [8, 16], resident: [8, 20], shopkeeper: [8, 18], housekeeper: [8, 18], guard: [8, 18] };
-const MOVE_IN_WEEKDAYS_ONLY = { maker: true, resident: false, shopkeeper: false, housekeeper: false, guard: false };
+// housekeepers, guards and medics (they work weekends too).
+const MOVE_IN_HOURS = { maker: [8, 16], resident: [8, 20], shopkeeper: [8, 18], housekeeper: [8, 18], guard: [8, 18], medic: [8, 18] };
+const MOVE_IN_WEEKDAYS_ONLY = { maker: true, resident: false, shopkeeper: false, housekeeper: false, guard: false, medic: false };
 const BANKRUPTCY_GRACE_DAYS = 7;
 
 const Economy = {
@@ -247,6 +247,7 @@ const Economy = {
     if (room.type === "cafe") Cafes.onClosed(room);
     if (room.type === "restaurant") Restaurants.onClosed(room);
     if (room.type === "snackbar") SnackBars.onClosed(room);
+    if (room.type === "clinic") Clinic.onClosed(room);
     if (ROOM_TYPES[room.type].salePrice) {
       const refund = this.soldFor(room);
       delete room.soldFor;

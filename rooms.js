@@ -52,12 +52,14 @@
 // guards, on nights, at half its `wagesPerDay`, until incidents begin in a
 // 3★ tower (milestone 16, incidents.js). From then on all four of its
 // `tenants` are there, two by day and two by night (`roundTheClock`), at the
-// full price.
+// full price. A Clinic (milestone 16, clinic.js) has a doctor and two nurses
+// (`shifts`), who look after people hurt in an incident and a few of the most
+// stressed. Its `reach` and `reachTiles` are how far its house calls go.
 //
 // Basements (milestone 13) can be dug from BASEMENTS_AT_STARS, down to
 // BASEMENT_FLOORS below ground, and digging costs DIG_COST_PER_TILE, twice
 // the cost of floor above ground. Studios, condos and hotel rooms need daylight
-// (`underground: false`); Parking (parking.js) goes nowhere else
+// (`underground: false`), and the Clinic stays above ground too; Parking (parking.js) goes nowhere else
 // (`basementOnly`). A car park has `spaces` for drivers' cars, and brings
 // them in on top of the walk-in visitors, or is kept for condo owners'.
 //
@@ -71,7 +73,7 @@
 //
 // The ground floor is the tower's front door, kept for the lobby and for
 // storefronts: studios, condos, hotel rooms, Housekeeping and Security
-// offices (`ground: false`) go on any floor above it. Only building is
+// offices and the Clinic (`ground: false`) go on any floor above it. Only building is
 // refused: one that an older save has down there stays, and works as ever.
 //
 // Decorations (milestone 14b) are just for looks: planters, benches, murals
@@ -159,6 +161,14 @@ const ROOM_TYPES = {
     wagesPerDay: 1600, // for all four; half that for two
     reach: 5, // floors above and below it protects
   },
+  clinic: {
+    name: "Clinic", width: 10, cost: 60000, color: "#cfeee6", underground: false, ground: false, tenants: 3, role: "medic", noise: 0, unlocksAt: 3,
+    // The doctor and a nurse by day (8am–8pm), and a nurse on call by night.
+    shifts: { day: [[7.25, 7.75], [20, 20.5]], night: [[19.25, 19.75], [8, 8.5]] },
+    wagesPerDay: 2000,
+    reach: 5, // floors above and below it a nurse makes house calls to...
+    reachTiles: 60, // ...and tiles either side
+  },
   parking: {
     name: "Parking", plural: "Car parks", width: 16, cost: 20000, color: "#9a9a92", tenants: 0, noise: 0, unlocksAt: 3, basementOnly: true,
     sized: true, bayWidth: 4, spacesPerBay: 5, costPerBay: 25000,
@@ -175,8 +185,8 @@ const ROOM_TYPES = {
 // cost `upkeepPerDay` to run, taken at the nightly tally; stairs are free.
 // Anything with a car (`capacity`, the most it holds) is a lift, run by
 // elevators.js. A Staff Lift (milestone 14b) is a narrow, cheaper lift with
-// a small car that only housekeepers and guards ride (`staffOnly`), so
-// they don't queue with everyone else; it unlocks with them, at 2★.
+// a small car that only housekeepers, guards and the clinic's staff ride
+// (`staffOnly`), so they don't queue with everyone else; it unlocks with them, at 2★.
 // `minutesPerFloor` is how long a car takes to pass a floor.
 //
 // An Express Elevator (milestone 15) is for tall towers: a big car, four

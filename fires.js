@@ -21,7 +21,8 @@
 // room or service room stays open. It costs nothing more: the bill is for
 // everything.
 //
-// Nobody ever dies. Hurt people recover (stress.js).
+// Nobody ever dies. Hurt people recover (stress.js), sooner with a clinic
+// to look after them (clinic.js).
 //
 // Knocking a burning kitchen down puts the fire out, and the bill as it
 // stands is still due, or demolishing and rebuilding would be cheaper than
@@ -105,9 +106,10 @@ const KitchenFires = {
     return World.rooms.filter((r) => r !== room && r.floor === room.floor && ROOM_TYPES[r.type].tenants > 0 && Stress.areNeighbours(room, r));
   },
 
-  // Whoever was fighting the fire can go.
+  // Whoever was fighting the fire can go, unless they're hurt and waiting
+  // for the clinic's nurse.
   release(room) {
-    for (const person of Incidents.peopleIn(room)) person.idleUntil = Clock.totalMinutes;
+    for (const person of Incidents.peopleIn(room)) if (!Clinic.isWaiting(person)) person.idleUntil = Clock.totalMinutes;
     Incidents.clearOut(room);
   },
 
@@ -129,7 +131,7 @@ const KitchenFires = {
         : `no guard could get there: ${Incidents.whyNoGuard()}`;
     const spread = spreadTo ? `it spread to the ${ROOM_TYPES[spreadTo.type].name} next door` : "it got out of hand";
     const people = hurt ? ` and ${hurt} ${hurt === 1 ? "person was" : "people were"} hurt` : "";
-    UI.announce(`${where}: ${who}. After ${IN_TIME_MINUTES} minutes ${spread}${people}. ${World.formatMoney(bill)} of repairs in all, ${reopens}.`);
+    UI.announce(`${where}: ${who}. After ${IN_TIME_MINUTES} minutes ${spread}${people}. ${World.formatMoney(bill)} of repairs in all, ${reopens}.${hurt ? Clinic.afterwards(hurt) : ""}`);
   },
 
   roomGone(incident) {

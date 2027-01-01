@@ -103,7 +103,12 @@ const Incidents = {
     const wages = ROOM_TYPES.security.wagesPerDay;
     UI.announce("In two weeks, fires can start in the kitchens of restaurants and cafés. " +
       `A guard who gets there within ${IN_TIME_MINUTES} minutes keeps the damage small. ` +
-      `So from then, each Security office has guards by day as well as by night, and costs ${World.formatMoney(wages)} a day instead of ${World.formatMoney(Security.wagesPerDay())}.${this.layoutAdvice()}`);
+      `So from then, each Security office has guards by day as well as by night, and costs ${World.formatMoney(wages)} a day instead of ${World.formatMoney(Security.wagesPerDay())}.${this.clinicAdvice()}${this.layoutAdvice()}`);
+  },
+
+  // For the notices, in a tower without one.
+  clinicAdvice() {
+    return Clinic.anyBuilt() ? "" : " A Clinic looks after anyone who's hurt.";
   },
 
   // The two weeks are up.
@@ -111,7 +116,7 @@ const Incidents = {
     this.rolledDay = Clock.day - 1; // so today's dice are rolled next
     Security.workRoundTheClock();
     UI.announce("Security guards now work around the clock, and each office costs " +
-      `${World.formatMoney(Security.wagesPerDay())} a day. From today, fires can start in the kitchens of restaurants and cafés.${this.layoutAdvice()}`);
+      `${World.formatMoney(Security.wagesPerDay())} a day. From today, fires can start in the kitchens of restaurants and cafés.${this.clinicAdvice()}${this.layoutAdvice()}`);
   },
 
   // " Guards would take 30 minutes or more to reach the kitchens on 3F and
@@ -177,7 +182,6 @@ const Incidents = {
   carryOn(now) {
     const incident = this.current;
     const kind = this.kinds[incident.kind];
-    if (incident.guard && !People.list.includes(incident.guard)) this.onGuardCutOff(incident.guard); // their office was demolished
     if (incident.arrivedAt !== null) {
       this.finish(incident.arrivedAt - incident.startedAt);
       return;
@@ -246,6 +250,13 @@ const Incidents = {
     this.current.lookAt = Clock.totalMinutes;
   },
 
+  // Called by people.js when a room's people have been taken out of the
+  // tower. If that was the guard's office, someone else goes. (At once, and
+  // not at the next step: the game may be paused, and saved like that.)
+  onPeopleGone() {
+    if (this.current && this.current.guard && !People.list.includes(this.current.guard)) this.onGuardCutOff(this.current.guard);
+  },
+
   // The guard on the way is leaving the job altogether.
   releaseGuard() {
     const { guard } = this.current;
@@ -288,12 +299,14 @@ const Incidents = {
   },
 
   // Send a storefront's visitors home, whether they're in it or on their
-  // way. Nobody pays, and it isn't held against the place.
+  // way, except any waiting for the clinic's nurse. Nobody pays, and it isn't
+  // held against the place.
   clearOut(room, staying = []) {
-    for (const person of People.list.filter((p) => p.role === "shopper" && p.room === room && !p.movingOut && !staying.includes(p))) People.sendAway(person);
-    if (room.type === "cafe") Cafes.onClosed(room, staying);
-    if (room.type === "restaurant") Restaurants.onClosed(room, staying);
-    if (room.type === "snackbar") SnackBars.onClosed(room);
+    for (const person of People.list.filter((p) => p.role === "shopper" && p.room === room && !p.movingOut && !staying.includes(p) && !Clinic.isWaiting(p))) People.sendAway(person);
+    const stay = [...staying, ...People.list.filter((p) => Clinic.isWaiting(p))];
+    if (room.type === "cafe") Cafes.onClosed(room, stay);
+    if (room.type === "restaurant") Restaurants.onClosed(room, stay);
+    if (room.type === "snackbar") SnackBars.onClosed(room, stay);
   },
 
   // Everyone in a room right now who isn't just leaving it: the people
@@ -302,17 +315,24 @@ const Incidents = {
     return People.list.filter((p) => {
       if (p.movingOut) return false;
       if (p.state === "inRoom") return p.room === room;
+      if (p.state === "atClinic") return p.clinic === room;
       if (p.state !== "eating") return false;
       return (p.role === "maker" ? p.lunchCafe : p.target === "snack" ? p.snackRoom : p.dinnerRoom) === room;
     });
   },
 
-  // Someone's hurt. Visitors from outside just go home; for everyone else,
-  // see stress.js.
+  // Someone's hurt. If there's a clinic that can, it looks after them
+  // (clinic.js). Visitors from outside go home, at once or once a nurse has
+  // been; for everyone else, see stress.js.
   hurt(person) {
     this.current.hurt++;
-    if (person.role !== "shopper") Stress.hurt(person);
-    else if (!person.movingOut) People.sendAway(person);
+    if (person.role !== "shopper") {
+      Stress.hurt(person);
+      Clinic.lookAfter(person);
+    } else if (!person.movingOut) {
+      if (Clinic.lookAfter(person)) Stress.hurtVisitor(person);
+      else People.sendAway(person);
+    }
   },
 
   // "tomorrow", or "on Thursday": when a closed room opens again.

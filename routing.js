@@ -11,8 +11,8 @@
 //   { type: "stairs" | "elevator", transitId, fromFloor, toFloor }
 //
 // (A ride in a staff lift is an "elevator" leg too: it runs the same way.)
-// Staff lifts (milestone 14b) are only for housekeepers and guards, so
-// only a plan made for them (`staff`) uses them; everyone else plans as if
+// Staff lifts (milestone 14b) are only for housekeepers, guards and medics
+// (isStaffRole), so only a plan made for them (`staff`) uses them; everyone else plans as if
 // they weren't there. An express elevator (milestone 15) is only a stop on
 // the floors its car serves (World.stopFloors). Staff take whichever way is quickest: a staff lift,
 // an elevator or the stairs.
@@ -49,7 +49,8 @@ const ELEVATOR_BOARD_COST = 15;
 const ELEVATOR_COST_PER_FLOOR = 1.5; // at an ordinary elevator's speed; see rideCost
 const TILES_PER_FELT_MINUTE = 6; // 3 tiles a minute, a queueing minute felt twice
 //
-// A guard on their way to an incident (milestone 16) doesn't mind what a
+// A guard on their way to an incident (milestone 16), or a nurse on a house
+// call, doesn't mind what a
 // trip feels like, only how long it takes. So their `pace` counts stairs and
 // queueing once, not twice, and a route's cost is then simply its minutes
 // (costMinutes). They queue like anyone else; they only choose differently.
@@ -181,7 +182,7 @@ const Routing = {
 
   // starts / goals: arrays of { floor, x }. Several starts or goals are
   // allowed (e.g. "any lobby") — the cheapest one wins. `staff`: the trip
-  // is a housekeeper's or a guard's, who can ride staff lifts too. `pace`:
+  // is one of the tower's staff's, who can ride staff lifts too. `pace`:
   // how the time is counted (see PACES).
   // Returns { start, goal, legs, cost } or null if there's no way through.
   plan(starts, goals, { staff = false, pace = PACES.felt } = {}) {
@@ -404,7 +405,8 @@ class RouteQueue {
   }
 }
 
-// Housekeepers and guards: the staff who can ride staff lifts.
+// Housekeepers, guards and the clinic's doctor and nurses: the staff who can
+// ride staff lifts.
 function isStaffRole(role) {
-  return role === "housekeeper" || role === "guard";
+  return role === "housekeeper" || role === "guard" || role === "medic";
 }

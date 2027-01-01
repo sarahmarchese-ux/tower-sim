@@ -34,11 +34,13 @@
 //   - Being hurt in an incident, such as a kitchen fire (milestone 16;
 //     incidents.js): HURT_STRESS at once. Rest doesn't take that part away
 //     until they've recovered, HURT_DAYS later: they can rest down to
-//     HURT_STRESS, but not below it.
+//     HURT_STRESS, but not below it. Once a clinic has seen them it takes a
+//     day instead (clinic.js).
 //   - Nowhere to park, for the residents of a sold condo, a little every
 //     night (parking.js), once a tower has been 3★ for a week.
 // What takes it away: resting, i.e. being at home in peace, or out of the
-// building; and, a little every night, a parking space for the condo.
+// building; a little every night, a parking space for the condo; and, for a
+// few people a day, a visit to the clinic.
 //
 // Each person also keeps a running total of the stress they've gained by
 // cause over the last CAUSE_DAYS days (`stressCauses`: one entry per game
@@ -226,6 +228,13 @@ const Stress = {
   hurt(person) {
     person.hurtUntil = Clock.totalMinutes + HURT_DAYS * MINUTES_PER_DAY;
     this.add(person, HURT_STRESS, "injuries");
+  },
+
+  // A visitor from outside who's staying for the clinic's nurse (clinic.js).
+  // They go home once they've been seen to, so there's no stress to keep.
+  hurtVisitor(person) {
+    person.hurtUntil = Clock.totalMinutes + HURT_DAYS * MINUTES_PER_DAY;
+    person.bought = 0; // done here: they won't pay on the way out
   },
 
   isHurt(person) {
