@@ -128,6 +128,15 @@ square in place of the posy, it covered 69%, which was too easy.
 **Speed.** With the window open, it took about 0.1 milliseconds a frame in the day-85
 tower, and the tower's own frames took no longer. Closed, it does nothing.
 
-To decide in the playtest: whether the drift feels gentle, whether a scrap should be the
-player's choice of fabric, and whether anybody ever gets the gold ribbon. The robot
-doesn't try for balance, and all 72 pairs matching may be too much to ask.
+**The gold ribbon can't really be earned yet.** No robot got one in 300 quilts of
+the one above, or in 600 by one that tries to match the two sides, whose best was 114
+of 144 squares. With patches at random, a patch's match may never come.
+
+**Suggested, not yet decided: patches come in pairs,** each followed by another the
+same. As every shape is its own mirror image, the second can always be sewn opposite
+the first. In a trial of 600 quilts, a robot doing just that got the ribbon in 11%, and
+typically matched 126 squares. One ignoring the pairs covered 23% of its quilts, against
+28% for the same robot with random patches, and its typical score was 326 against 318.
+
+To decide in the playtest: whether the drift feels gentle, and whether a scrap should
+be the player's choice of fabric.
