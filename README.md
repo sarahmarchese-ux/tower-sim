@@ -89,7 +89,14 @@ once, and one demolished; nothing extra for people who are out, hearing noise
 or have a burst pipe or an accident in their room, and hurt people still not
 resting below 25; burst pipes, smoke and guards passing them by; everyone
 making exactly the same trips with and without them; their tooltips; and
-saving and loading); kitchen fires (a notice at 3★ and two weeks before the first; about
+saving and loading); the decorations' small jobs (a bench's 4 seats going to
+those who've waited longest without changing the queue, once for each
+elevator, none for a staff lift or a stuck one, and a tenth less stress for
+the seated wait, saved mid-wait; a planter's tiles, one each, taking turns
+day by day, added to a lounge up to twice as fast and doing nothing more
+beside a common room; a mural's 6 extra visitors through opening hours, 12
+for two, none if it's too far; a fountain's 8 at a time, in a lobby it splits
+that still works from end to end; and their tooltips); kitchen fires (a notice at 3★ and two weeks before the first; about
 one a week for 480 people and two at most, never two at once; only in a
 kitchen that's serving; $10,000 and closed for the day with a guard in time,
 $50,000 and three days without one; spreading only to a room that touches the
@@ -185,7 +192,8 @@ with people in it, once with a guard to wind it up and once for the whole 2 hour
 (checking the messages, the tooltips of the shaft, the car and the guard, and that
 it's drawn in violet), builds a
 bench and a planter strip from the Decor button (and not a fountain in the
-basement) and a staff lift (locked before 2★; hovering it says it's staff
+basement; checking their tooltips, and that aiming a bench beside an elevator
+says it's near enough) and a staff lift (locked before 2★; hovering it says it's staff
 only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
 where it goes) and an express elevator from it (checking its price, its
 stops and its warnings), builds a common room and a lounge on 6F (checking the
@@ -216,6 +224,36 @@ npm run smoke
 (The game itself still needs no install; `package.json` is only for the tests.)
 
 ## Status
+
+**Decorations with a small job.** Decorations are still for looks, and a
+tower with none does fine, but each now helps a few people, never more at once
+than it has tiles. The rules and measurements are in
+[docs/decorations-plan.md](docs/decorations-plan.md).
+
+- **Bench:** within 4 tiles of an elevator, on its floor, the 4 people who
+  have waited longest sit down, and their wait feels 10% shorter. Nobody jumps
+  the queue. Two benches at one elevator count once.
+- **Planter and Planter Strip:** one person for each tile, resting in peace in
+  a home, studio or hotel room touching it, rests 50% faster. It adds to a
+  lounge's or common room's, up to twice as fast.
+- **Mural:** up to 6 extra visitors a day to the shops, cafés, restaurants and
+  Snack Bars on its floor, if it isn't too far from a lobby.
+- **Fountain:** touching the ground-floor lobby, up to 8 people at a time come
+  in past it with 1 stress off. A lobby split by one still works from end to
+  end.
+- **Hover one** to see whether it's doing its job there, and aim a bench to
+  see whether it's near enough.
+- In test runs (four each) with many added decorations, makers' stress went
+  from 17–18 to 15–16 in the day-61 tower and from 22–24 to 18–20 in day-85,
+  and residents' from 7–10 to 5–6 and from 19–21 to 12–17. Elevator waits went
+  up a quarter of a minute in day-61 (from the murals' extra visitors) and not
+  at all in day-85. With only the decorations day-61 already has, little
+  changed.
+- Older saves load and save back unchanged, and their decorations start
+  working at once.
+
+<details>
+<summary>Milestone 16, so far: incidents, Security and the Clinic</summary>
 
 **Milestone 16, so far: kitchen fires, guards who respond, a Clinic, burst
 pipes, workshop accidents and stuck elevators.** The first five slices of the [Milestone 16 plan](docs/milestone-16-plan.md). Things can now
@@ -385,6 +423,7 @@ purse.
   $63,000–86,000 a week on average. With three elevators knocked down as well,
   people were far more stressed than with the elevators and no amenities.
 - Older saves load and save back unchanged.
+</details>
 
 <details>
 <summary>After Milestone 15: parking for residents</summary>
@@ -501,8 +540,8 @@ tower to spend on, and new levers against stress.
   tile, any width), a **Planter** (2 tiles, $10,000), a **Bench** (4,
   $20,000), a **Mural** (6, $30,000) and a **Fountain** (8, $40,000).
   They go on any floor above ground, the ground floor included, but not
-  in basements. They're just for looks: no effect on stress, takings or
-  reviews. They don't pass noise: on a floor, noise only travels between
+  in basements. In 14b they were just for looks (each has a small job now:
+  see Status). They don't pass noise: on a floor, noise only travels between
   rooms that touch, so one between two rooms keeps them apart, as a gap
   does. (Noise to the floors above and below is as before.) Stairs and
   elevators can be built through them, as through a lobby, and
@@ -1162,6 +1201,9 @@ or visiting a GitHub Pages link.
   messages.
 - `clinic.js` — the Clinic: who comes to be seen, which trips are short
   enough, the nurse's house calls, what being seen does, and its tooltip.
+- `decorations.js` — decorations' small jobs: who sits on a bench, who has a
+  planter's tile, a mural's extra visitors, who a fountain calms, and their
+  tooltips.
 - `parking.js` — car parks: which one a driver uses, their spaces (5 a
   bay), which condos have a space in those kept for residents and what
   that does to their stress, the week's grace, and the car park's tooltip.
