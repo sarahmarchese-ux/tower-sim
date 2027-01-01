@@ -1,5 +1,5 @@
 // Simulation tests: the game's rules, checked without a browser. Run them
-// with `npm run sim` (no install needed). They take a few seconds.
+// with `npm run sim` (no install needed). They take about a minute.
 //
 // Each test loads the game's logic files (everything but input, ui,
 // render and main) into a fresh sandbox, with a seeded Math.random so a
@@ -16,14 +16,14 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "grid", "clock", "rooms", "world", "routing", "elevators", "people", "economy", "stress",
-  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "parking", "incidents", "fires", "clinic", "ratings", "save",
+  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "parking", "incidents", "fires", "pipes", "clinic", "ratings", "save",
 ];
 const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf8")).join("\n;\n");
 // The game's objects are top-level `const`s, which a sandbox doesn't expose
 // as properties, so the script hands them over itself.
 const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
-  SnackBars, Hotels, Housekeeping, Security, Parking, Incidents, KitchenFires, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
+  SnackBars, Hotels, Housekeeping, Security, Parking, Incidents, KitchenFires, BurstPipes, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
   RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, howToReach, parkingSpaces, roomWidth, roomCost,
   STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, PACES };`;
 
@@ -2633,6 +2633,563 @@ test("an older 3★ save gets the notice, two weeks, then day guards", () => {
   G.Incidents.start("kitchenFire", cafe);
   G.run(61);
   check(!G.Incidents.current && [10000, 50000].includes(money - G.World.money), `the fire cost ${money - G.World.money}`);
+});
+
+// --- Burst pipes (milestone 16) -----------------------------------------------
+
+// A 3★ tower of five floors with a lobby along all of 1F and two public
+// elevators. From the top: 5F has a Security office and Housekeeping (unless
+// they're 0); 4F a condo over a studio and a shop, a Twin over a Single and a
+// condo, and a condo over nothing but a planter; and 2F a condo over the
+// lobby. Everyone has moved in and incidents have begun, but none comes
+// unless a test starts it. Nobody books a hotel room by chance.
+function pipeTower({ offices = 1, housekeeping = 1, begun = true, dice = false } = {}) {
+  const G = newGame();
+  G.money(1e8);
+  G.Ratings.stars = 3;
+  for (let f = 0; f <= 4; f++) build(G, G.World.buildFloorRun(f, 0, 119), `floor ${f}`);
+  build(G, G.World.placeRoom("lobby", 0, 0, 120), "a lobby");
+  build(G, G.World.placeTransit("elevator", 30, 0, 4), "an elevator");
+  build(G, G.World.placeTransit("elevator", 110, 0, 4), "another elevator");
+  const place = (type, floor, tile) => {
+    build(G, G.World.placeRoom(type, floor, tile), `a ${type}`);
+    return G.World.rooms.at(-1);
+  };
+  const rooms = {
+    condo: place("condo", 3, 40), studio: place("sewing", 2, 40), shop: place("shop", 2, 48),
+    twin: place("twin", 3, 60), single: place("single", 2, 58), lower: place("condo", 2, 64),
+    lone: place("condo", 3, 84), planter: place("planter", 2, 86), low: place("condo", 1, 84),
+    office: offices ? place("security", 4, 10) : null, housekeeping: housekeeping ? place("housekeeping", 4, 20) : null,
+  };
+  const notices = [];
+  G.ctx.UI.announce = (text) => /^Break-in/.test(text) || notices.push(text);
+  G.Security.isValuable = () => false;
+  G.Parking.residentsFrom = 1e8;
+  G.Hotels.whoBooks = () => null;
+  if (begun) {
+    G.Incidents.startsAt = TUESDAY * 1440 + 9 * 60;
+    G.Incidents.kindsFrom = { kitchenFire: 0, burstPipe: 0 };
+  }
+  if (!dice) G.Incidents.roll = () => null;
+  const burst = (r) => G.Incidents.start("burstPipe", r);
+  // Guests who checked in just now, for three nights, and are in their room.
+  const checkIn = (r, party) => {
+    G.Hotels.checkIn(r, party);
+    r.nights = 3;
+    r.checkoutAt = (G.Clock.day + 3) * 1440 + 600;
+    G.World.setRoomStatus(r, "occupied");
+    const guests = G.People.list.filter((p) => p.role === "guest" && p.room === r && !p.movingOut);
+    for (const g of guests) stayIn(G, g, { arrived: true, outings: {}, dinnerDay: 99, snackDay: 99, snackAt: 0 });
+    return guests;
+  };
+  const living = (r) => G.People.list.filter((p) => p.room === r && !p.movingOut && p.role !== "shopper");
+  return { G, notices, burst, checkIn, living, ...rooms };
+}
+const noneCanGo = (G) => (G.Security.canRespond = () => false);
+
+test("a burst pipe with a guard in time: $5,000, and one room to clean", () => {
+  const { G, notices, burst, living, condo, studio, shop } = pipeTower();
+  G.runTo(TUESDAY, 20);
+  const money = G.World.money;
+  const before = G.World.rooms.filter((r) => r.closed || r.needsCleaning).length;
+  burst(condo);
+  const started = G.Clock.totalMinutes;
+  check(/^A pipe has burst in the Condo on 4F! A guard from 5F is on the way, about \d+ minutes? away\.$/.test(notices.at(-1)), `it was announced as "${notices.at(-1)}"`);
+  check(before === 0 && G.BurstPipes.isLeaking(condo) && !G.BurstPipes.isLeaking(studio), "the water is in the wrong room");
+  check(G.Housekeeping.waitingRooms().length === 0, "Housekeeping would clean a room with the water still running");
+  check(/^burst pipe, for \d+ minutes?: a guard is on the way, about/.test(G.Incidents.describeHere(condo)), `the tooltip says "${G.Incidents.describeHere(condo)}"`);
+  check(G.Incidents.describeScene() === "burst pipe at the Condo on 4F", `the guard's says "${G.Incidents.describeScene()}"`);
+  let plans = 0;
+  const plan = G.Routing.plan.bind(G.Routing);
+  G.Routing.plan = (...args) => {
+    if (args[2] && args[2].pace !== G.PACES.felt) plans++;
+    return plan(...args);
+  };
+  while (G.Incidents.current && G.Clock.totalMinutes < started + 70) G.run(0.25);
+  G.Routing.plan = plan;
+  const took = Math.round(G.Clock.totalMinutes - started);
+  check(plans <= 2, `the guard's way was planned ${plans} times on one trip`); // (looking again while queueing)
+  check(took < 30 && G.World.money === money - 5000, `after ${took} minutes it cost ${money - G.World.money}`);
+  check(notices.at(-1) === `Burst pipe in the Condo on 4F: a guard turned the water off in ${took} minutes. $5,000 of repairs, and one room to clean. Housekeeping will clean up.`, `it ended with "${notices.at(-1)}"`);
+  const wet = G.World.rooms.filter((r) => r.needsCleaning);
+  check(wet.length === 1 && wet[0] === condo && !G.World.rooms.some((r) => r.closed), "more than the one room was affected");
+  check(!shop.needsCleaning && !G.People.list.some((p) => G.Stress.isHurt(p)), "the shop got wet, or someone was hurt");
+  // Its owners live there as usual, and Housekeeping comes in the morning.
+  G.runTo(TUESDAY + 1, 3);
+  check(condo.status === "occupied" && living(condo).every((p) => p.state === "inRoom"), "the owners didn't sleep at home");
+  check(G.Housekeeping.describeRoom(condo) === "needs cleaning after a burst pipe", `it says "${G.Housekeeping.describeRoom(condo)}"`);
+  G.runTo(TUESDAY + 1, 12);
+  check(!("needsCleaning" in condo) && !("cleanersAt" in condo), "the condo wasn't cleaned by noon");
+});
+
+test("a burst pipe with nobody in time: $30,000, and the rooms below close for 2 days", () => {
+  const { G, notices, burst, living, condo, studio, shop, single, lower } = pipeTower();
+  G.runTo(TUESDAY, 15); // makers at work, shop open
+  noneCanGo(G);
+  const money = G.World.money;
+  const owed = studio.rentOwed;
+  const makers = living(studio);
+  check(makers.some((p) => p.state === "inRoom") && G.Shops.isOpen(shop), "nobody's at work below, so there's nobody to send home");
+  burst(condo);
+  G.run(29);
+  check(!G.World.rooms.some((r) => r.closed) && !G.BurstPipes.isLeaking(studio), "it came through before 30 minutes were up");
+  G.run(2);
+  check(G.Incidents.isClosed(studio) && G.Incidents.isClosed(shop) && !G.Incidents.isClosed(condo), "the rooms below didn't close");
+  check(!single.closed && !lower.closed && !single.needsCleaning, "a room that isn't under it was affected");
+  check(/^water coming through from the burst pipe above: no guard can get there/.test(G.Incidents.describeHere(studio)), `below it says "${G.Incidents.describeHere(studio)}"`);
+  check(!G.Shops.isOpen(shop), "a shop with the ceiling coming in is open");
+  check(G.World.money === money, "the bill came early");
+  G.run(30);
+  check(!G.Incidents.current && G.World.money === money - 30000, `after an hour it had cost ${money - G.World.money}`);
+  check(/^Burst pipe in the Condo on 4F: no guard could get there: none of them is at work\. After 30 minutes the water came through to the floor below\. \$30,000 of repairs in all\. 2 rooms below are closed, and open again on Thursday\. Housekeeping will clean up\.$/.test(notices.at(-1)), `it ended with "${notices.at(-1)}"`);
+  check(G.Incidents.describeClosed(studio) === "closed after a leak from above, opens again on Thursday", `the studio says "${G.Incidents.describeClosed(studio)}"`);
+  G.run(60);
+  check(makers.every((p) => p.state === "offsite") && !G.People.list.some((p) => p.role === "shopper" && p.room === shop), "people are still in a closed studio or shop");
+  // Shut all Wednesday; open on Thursday, with the same people.
+  const days = shop.weekDays;
+  for (let hour = 8; hour <= 20; hour += 2) {
+    G.runTo(2, hour);
+    check(makers.every((p) => p.state === "offsite") && !G.Shops.isOpen(shop), `someone was at work in a closed room at ${hour} on Wednesday`);
+  }
+  check(![condo, studio, shop].some((r) => r.needsCleaning), "Housekeeping didn't clean the three rooms on Wednesday");
+  G.runTo(3, 11);
+  check(!studio.closed && !shop.closed && shop.weekDays === days, "they aren't open again, or closed days count towards the shop's review");
+  check(makers.some((p) => p.state === "inRoom") && G.Shops.isOpen(shop), "nobody's back at work on Thursday");
+  check(G.World.rooms.filter((r) => r.status === "vacant").every((r) => G.ROOM_TYPES[r.type].role === "guest"), "somebody moved out over it");
+  check(studio.rentOwed > owed + 2 * 1500, "a closed studio stopped owing rent");
+});
+
+test("closed below: a condo's owners stay elsewhere, and a hotel room's guests check out", () => {
+  const { G, burst, checkIn, living, twin, single, lower } = pipeTower();
+  G.runTo(TUESDAY, 21);
+  noneCanGo(G);
+  const inTwin = checkIn(twin, "tourists");
+  const inSingle = checkIn(single, "buyer");
+  twin.reputation = single.reputation = 0.8;
+  const owners = living(lower);
+  // One owner is on the way home when it closes, and turns back.
+  const [late] = owners;
+  for (const p of owners) stayIn(G, p, { stress: 30 });
+  G.Elevators.forget(late);
+  late.state = "offsite";
+  const evening = G.World.money;
+  burst(twin);
+  G.run(0.5);
+  check(inTwin.length === 2 && twin.status === "vacant" && inTwin.every((g) => g.movingOut), "guests in a room with a burst pipe are still there");
+  check(single.status === "occupied", "the guests below left before the water came through");
+  G.run(28);
+  G.People.startTrip(late, "room");
+  check(late.route && late.target === "room", "the last owner isn't on the way home");
+  G.run(2);
+  check(G.Incidents.isClosed(lower) && late.target === "offsite", "an owner on the way home didn't turn back");
+  check(single.status === "vacant" && inSingle[0].movingOut && G.Incidents.isClosed(single), "a guest is staying in a closed room");
+  check(twin.reputation === 0.8 && single.reputation === 0.8, "a burst pipe spoiled a hotel room's reviews");
+  check(lower.status === "occupied" && owners.length === 3, "the condo's owners moved out");
+  G.run(75);
+  check(owners.every((p) => p.state === "offsite") && !G.People.list.includes(inSingle[0]), "someone is still in, over an hour later");
+  G.runTo(TUESDAY + 1, 0.2);
+  check(G.Economy.lastHotel === 0 && G.World.money < evening, "a night nobody slept there was paid for");
+  // No bookings while it's closed, however many want one. The twin upstairs
+  // isn't closed, so it can be booked as soon as it's clean.
+  G.Hotels.whoBooks = (r) => (r.type === "twin" ? "tourists" : "buyer");
+  const stress = owners.map((p) => p.stress);
+  for (let hour = 2; hour <= 22; hour += 4) {
+    G.runTo(2, hour);
+    check(owners.every((p) => p.state === "offsite") && single.status === "vacant" && single.nextGuestsAt == null, `at ${hour} on Wednesday somebody was staying in a closed room`);
+  }
+  check(twin.status !== "vacant" || twin.nextGuestsAt != null, "the twin wasn't booked again once it was clean");
+  check(owners.every((p, i) => p.stress < stress[i]), "the owners got no rest while they were away");
+  G.runTo(3, 5);
+  check(owners.every((p) => p.state === "inRoom") && lower.status === "occupied" && !lower.closed, "the owners didn't come home on Thursday");
+  G.runTo(3, 22);
+  check(single.status !== "vacant" || single.nextGuestsAt != null, "the Single wasn't booked once it opened");
+});
+
+test("a booking, a party on its way and a hurt guest when a hotel room's pipe bursts", () => {
+  const A = pipeTower();
+  A.G.runTo(TUESDAY, 15);
+  Object.assign(A.single, { nextGuestsAt: A.G.Clock.totalMinutes + 20, nextParty: "buyer", nextLevel: "normal" });
+  A.burst(A.single);
+  A.G.run(30);
+  check(A.single.status === "vacant" && A.single.nextGuestsAt === null && !("nextLevel" in A.single), "a party turned up to a flooded room");
+  const B = pipeTower();
+  B.G.runTo(TUESDAY, 15);
+  B.G.Hotels.checkIn(B.twin, "tourists");
+  B.G.run(1);
+  check(B.twin.status === "checkingIn", "the party isn't on its way up");
+  B.burst(B.twin);
+  B.G.run(90);
+  check(B.twin.status === "vacant" && !B.G.People.list.some((p) => p.role === "guest"), "a party on its way to a flooded room is still about");
+  // Hurt the day before, and waiting for the nurse: they're seen to first.
+  const C = pipeTower();
+  C.G.runTo(TUESDAY, 15);
+  const [guest] = C.checkIn(C.single, "buyer");
+  C.G.Clinic.waitForNurse(guest);
+  guest.waitsUntil = guest.idleUntil = C.G.Clock.totalMinutes + 80;
+  C.burst(C.single);
+  C.G.run(75);
+  check(C.single.status === "occupied" && guest.state === "inRoom" && !C.G.Incidents.current, "a guest waiting for the nurse was turned out");
+  C.G.run(10);
+  check(C.single.status === "vacant" && guest.movingOut, "they stayed on in a wet room");
+});
+
+test("what water does below: nothing to a lobby, a decoration or bare floor, and service rooms stay open", () => {
+  for (const which of ["lone", "low"]) {
+    const T = pipeTower();
+    T.G.runTo(TUESDAY, 20);
+    noneCanGo(T.G);
+    T.burst(T[which]);
+    T.G.run(61);
+    check(!T.G.World.rooms.some((r) => r.closed), `with its pipe burst, the ${which} condo closed something`);
+    check(T.G.World.rooms.filter((r) => r.needsCleaning).length === 1, "a lobby or a planter needs cleaning");
+    check(/There was nothing below that had to close\./.test(T.notices.at(-1)), `it ended with "${T.notices.at(-1)}"`);
+  }
+  // A Security office and Housekeeping underneath: wet, but open.
+  const { G, burst, office, housekeeping } = pipeTower();
+  build(G, G.World.buildFloorRun(5, 0, 119), "6F");
+  build(G, G.World.placeTransit("stairs", 60, 4, 5), "stairs");
+  build(G, G.World.placeRoom("condo", 5, 12), "a condo");
+  const top = G.World.rooms.at(-1);
+  G.runTo(TUESDAY + 1, 10);
+  check(top.status === "occupied", "the new condo isn't sold");
+  noneCanGo(G);
+  burst(top);
+  G.run(61);
+  check(office.needsCleaning && housekeeping.needsCleaning && !office.closed && !housekeeping.closed, "service rooms under it aren't wet and open");
+  check(G.Security.onDuty(office), "the guards left");
+  G.runTo(TUESDAY + 1, 17);
+  check(!G.World.rooms.some((r) => r.needsCleaning), "Housekeeping didn't clean up after it");
+});
+
+test("with no housekeepers, or none who can come, cleaners arrive from outside", () => {
+  const A = pipeTower({ housekeeping: 0 });
+  A.G.Hotels.whoBooks = (r) => (r.type === "twin" ? "tourists" : "buyer");
+  A.G.runTo(TUESDAY, 10);
+  noneCanGo(A.G);
+  A.burst(A.twin);
+  A.G.run(61);
+  check(/The tower has no housekeepers, so cleaners from outside will come on Thursday\. Housekeeping would be quicker\.$/.test(A.notices.at(-1)), `it ended with "${A.notices.at(-1)}"`);
+  check(A.G.Housekeeping.describeRoom(A.lower) === "needs cleaning after a burst pipe: cleaners from outside come on Thursday", `it says "${A.G.Housekeeping.describeRoom(A.lower)}"`);
+  A.G.runTo(TUESDAY + 1, 23.9);
+  check(A.twin.needsCleaning && A.single.needsCleaning && A.twin.nextGuestsAt == null && A.twin.status === "vacant", "a wet hotel room was booked, or cleaned itself early");
+  const money = A.G.World.money;
+  A.G.run(7);
+  check(!A.G.World.rooms.some((r) => r.needsCleaning || r.cleanersAt !== undefined || r.closed), "two days on, a room is still wet or closed");
+  check(A.G.World.money - money > -10000, "the cleaners sent a bill");
+  A.G.runTo(TUESDAY + 2, 22);
+  check([A.twin, A.single].every((r) => r.status !== "vacant" || r.nextGuestsAt != null), "the hotel rooms weren't booked again");
+  // Housekeepers who never get round to it.
+  const B = pipeTower();
+  B.G.runTo(TUESDAY, 20);
+  B.burst(B.condo);
+  B.G.Housekeeping.pick = () => null;
+  B.G.runTo(TUESDAY + 2, 0.5);
+  check(!B.condo.needsCleaning && B.condo.cleanersAt === undefined, "a room its housekeepers can't get to is wet for good");
+});
+
+test("the burst room, or one below, demolished or emptied, and a guard cut off", () => {
+  // Demolished in time, and too late: the bill so far is due, as for a fire.
+  for (const [minutes, bill] of [[2, 5000], [31, 30000]]) {
+    const A = pipeTower();
+    A.G.runTo(TUESDAY, 21); // the night guards have taken over
+    if (bill > 5000) noneCanGo(A.G);
+    A.burst(A.condo);
+    const guard = A.G.Incidents.current.guard;
+    A.G.run(minutes);
+    const money = A.G.World.money;
+    A.G.World.demolishAt(A.condo.floor, A.condo.tileStart);
+    check(!A.G.Incidents.current && A.G.World.money === money - bill, `demolished after ${minutes} minutes it cost ${money - A.G.World.money}`);
+    check(/^The Condo on 4F was demolished with its pipe burst, which stopped the water\./.test(A.notices.at(-1)), `it said "${A.notices.at(-1)}"`);
+    check(A.G.Incidents.isClosed(A.studio) === (bill > 5000), "the rooms below are in the wrong state");
+    A.G.run(60);
+    if (guard) check(guard.state === "inRoom", `the guard is ${guard.state}, not back in the office`);
+    A.G.runTo(TUESDAY + 2, 12);
+    check(!A.G.World.rooms.some((r) => r.closed || r.needsCleaning), "rooms below a demolished condo stayed closed or wet");
+  }
+  // A room below goes while it's leaking; another empties, and re-lets only
+  // once it's open.
+  const B = pipeTower();
+  B.G.runTo(TUESDAY, 12);
+  noneCanGo(B.G);
+  B.burst(B.condo);
+  B.G.run(31);
+  B.G.World.demolishAt(B.shop.floor, B.shop.tileStart);
+  B.G.Economy.moveOut(B.studio);
+  B.G.run(31);
+  check(/The Sewing Studio below is closed, and opens again on Thursday\./.test(B.notices.at(-1)), `it ended with "${B.notices.at(-1)}"`);
+  B.G.runTo(TUESDAY + 1, 20);
+  check(B.studio.status === "vacant", "new makers moved into a closed studio");
+  B.G.runTo(TUESDAY + 2, 17);
+  check(B.studio.status === "occupied", "nobody took the studio once it opened");
+  // Its owners leave, mid-burst: the guard still comes.
+  const C = pipeTower();
+  C.G.runTo(TUESDAY, 20);
+  C.burst(C.condo);
+  C.G.run(1);
+  C.G.Economy.moveOut(C.condo);
+  C.G.run(40);
+  check(/a guard turned the water off/.test(C.notices.at(-1)) && C.condo.needsCleaning, `with its owners gone: "${C.notices.at(-1)}"`);
+  // Cut off: both elevators go. The owners above and below are shut in, and
+  // stay at home rather than fret about it.
+  const D = pipeTower();
+  D.G.runTo(5, 1);
+  for (const p of [...D.living(D.lower), ...D.living(D.twin)]) stayIn(D.G, p, { stress: 0 });
+  D.burst(D.twin);
+  D.G.run(1);
+  for (const t of [...D.G.World.transit]) D.G.World.demolishAt(t.floorBottom, t.tileStart);
+  check(D.G.Incidents.current.guard === null, "a guard with no way there is still on the way");
+  D.G.run(120);
+  check(/no guard could get there: the guards at work have no way to get to it/.test(D.notices.at(-1)), `cut off, it ended with "${D.notices.at(-1)}"`);
+  check(D.G.Incidents.isClosed(D.lower) && D.living(D.lower).every((p) => p.state === "inRoom" && p.stress < 1), "owners with no way out are stressed by a closed door");
+  build(D.G, D.G.World.placeTransit("elevator", 30, 0, 4), "a new elevator");
+  D.G.run(90);
+  check(D.living(D.lower).every((p) => p.state === "offsite"), "the owners didn't leave once they could");
+});
+
+test("owners whose home is closed aren't judged at the weekly review", () => {
+  // On Sunday it's closed over the review; on Saturday it opens that midnight.
+  for (const [day, name] of [[6, "Sunday"], [5, "Saturday"]]) {
+    const { G, burst, living, condo, twin, lower } = pipeTower();
+    G.runTo(day, 20);
+    noneCanGo(G);
+    burst(twin);
+    G.run(65);
+    G.runTo(6, 23.5);
+    for (const r of [condo, lower]) for (const p of living(r)) p.stress = 90;
+    G.runTo(7, 0.2);
+    check(condo.status === "vacant" && lower.status === "occupied", `closed on ${name}: after the review the open condo is ${condo.status} and the closed one ${lower.status}`);
+  }
+});
+
+test("makers sent home from a closed studio in the afternoon don't turn back at the elevator", () => {
+  const { G, burst, living, condo, studio } = pipeTower();
+  G.runTo(TUESDAY, 15);
+  noneCanGo(G);
+  const makers = living(studio);
+  for (const p of makers) stayIn(G, p, { lunchAt: 12 * 60, lunchMinutes: 40, lunchDay: TUESDAY, lunchCafe: null, lunchDoneAt: null, leaveAt: 18 * 60 });
+  burst(condo);
+  G.run(31);
+  G.popups.length = 0;
+  let queued = false;
+  let back = false;
+  for (let i = 0; i < 240; i++) {
+    G.run(0.25);
+    if (makers.some((p) => p.state === "waitingForElevator")) queued = true;
+    if (makers.some((p) => p.route && p.target === "room")) back = true;
+  }
+  check(queued && !back && !G.popups.some((t) => /^Lunch at the desk/.test(t)), `makers leaving a closed studio: queued ${queued}, turned back ${back}`);
+  check(makers.every((p) => p.state === "offsite"), "the makers are still in an hour later");
+});
+
+test("burst pipes share the dice with fires: no more incidents, at any hour, in rooms that are lived in", () => {
+  const { G, condo, single, lower } = pipeTower({ dice: true });
+  build(G, G.World.placeRoom("restaurant", 1, 40), "a restaurant");
+  G.runTo(TUESDAY + 1, 0.1);
+  const population = G.People.population;
+  G.People.population = () => 480;
+  G.World.rooms.at(-1).status = "occupied";
+  const kinds = { kitchenFire: 0, burstPipe: 0 };
+  const hours = new Set();
+  for (let day = 0; day < 2800; day++) {
+    G.Clock.totalMinutes += 1440;
+    G.Incidents.newDay();
+    const { due } = G.Incidents;
+    if (!due) continue;
+    kinds[due.kind]++;
+    if (due.kind === "burstPipe") hours.add(Math.floor((due.at % 1440) / 60));
+    check(Math.floor(due.at / 1440) === G.Clock.day, "an incident was timed for another day");
+  }
+  const total = kinds.kitchenFire + kinds.burstPipe;
+  check(total > 340 && total < 460, `400 weeks at 480 people had ${total} incidents, expected about 400`);
+  check(kinds.burstPipe > total * 0.4 && kinds.burstPipe < total * 0.6, `${kinds.burstPipe} of ${total} were burst pipes, expected about half`);
+  check(hours.size === 24, `burst pipes came in ${hours.size} of the day's hours`);
+  G.People.population = population;
+  // Not in an unsold condo, or one that's closed or still wet.
+  check(G.BurstPipes.places().includes(condo) && G.BurstPipes.places().includes(single), "nowhere for a pipe to burst");
+  condo.status = "vacant";
+  single.cleanersAt = 1e9;
+  lower.closed = { until: 1e9, why: "leak" };
+  check(![condo, single, lower].some((r) => G.BurstPipes.places().includes(r)), "a pipe could burst in an unsold, wet or closed room");
+  // One that's due goes off by itself.
+  const T = pipeTower();
+  T.G.runTo(TUESDAY, 11);
+  T.G.Incidents.due = { kind: "burstPipe", at: T.G.Clock.totalMinutes + 5 };
+  T.G.run(6);
+  check(T.G.Incidents.current && T.G.Incidents.current.kind === "burstPipe" && T.G.Incidents.due === null, "a pipe that was due didn't burst");
+});
+
+test("the notices name burst pipes, and a tower already past its notice gets a short one and 3 days", () => {
+  const A = pipeTower({ begun: false });
+  A.G.Parking.residentsFrom = null;
+  A.G.runTo(0, 12);
+  const [notice] = A.notices.slice(-1);
+  check(/^In two weeks, fires can start in the kitchens of restaurants and cafés, and pipes can burst in condos and hotel rooms\. A guard who gets there/.test(notice), `the notice reads "${notice}"`);
+  A.G.runTo(14, 9.1);
+  check(/From today, fires can start in the kitchens of restaurants and cafés, and pipes can burst in condos and hotel rooms\./.test(A.notices.at(-1)), `when they began: "${A.notices.at(-1)}"`);
+  check(!A.notices.some((n) => /too\. If a guard/.test(n)), "a tower that had both in its notice was told again");
+
+  // Incidents begun before there were burst pipes: as its save would be.
+  const B = pipeTower({ dice: true });
+  B.G.runTo(TUESDAY + 1, 12);
+  B.G.Incidents.due = null;
+  const old = JSON.parse(B.G.SaveGame.exportText());
+  delete old.incidents.kindsFrom;
+  const text = JSON.stringify(old);
+  const H = newGame();
+  const notices = [];
+  H.ctx.UI.announce = (t) => notices.push(t);
+  check(H.SaveGame.load(text) && unsaved(H.SaveGame.exportText()) === unsaved(text), "a save from before burst pipes changed when loaded");
+  H.Security.isValuable = () => false;
+  H.People.population = () => 1e9; // as many as the dice allow
+  H.run(1);
+  check(notices.length === 1 && notices[0].startsWith("In 3 days, pipes can burst in condos and hotel rooms too. If a guard gets there within 30 minutes, there's one room to clean. If not, the rooms below close for 2 days."), `it was told ${JSON.stringify(notices)}`);
+  const from = H.Incidents.kindStartsAt("burstPipe");
+  check(from === (TUESDAY + 4) * 1440 + 9 * 60, `pipes can burst from ${from / 1440}`);
+  const timed = (day) => {
+    let n = 0;
+    for (let i = 0; i < 400; i++) {
+      H.Clock.totalMinutes = day * 1440 + 1;
+      const due = H.Incidents.roll();
+      if (due) n++;
+      if (due) check(due.at >= from, `a pipe was due at ${due.at / 1440}, before ${from / 1440}`);
+    }
+    return n;
+  };
+  const now = H.Clock.totalMinutes;
+  check(timed(TUESDAY + 3) === 0 && timed(TUESDAY + 4) > 0 && timed(TUESDAY + 5) > 0, "the three days' grace wasn't kept");
+  H.Clock.totalMinutes = now;
+  H.Incidents.roll = () => null;
+  H.run(1440);
+  check(notices.length === 1, "it was told twice");
+  check(JSON.parse(H.SaveGame.exportText()).incidents.kindsFrom.burstPipe === from, "the grace isn't saved");
+
+  // Partway through the two weeks: no sooner than the rest.
+  const C = pipeTower({ begun: false });
+  C.G.Incidents.startsAt = 10 * 1440 + 540;
+  C.G.runTo(0, 8);
+  check(C.G.Incidents.kindStartsAt("burstPipe") === C.G.Incidents.startsAt && /^In 10 days, pipes can burst/.test(C.notices.at(-1)), `partway through, it was told "${C.notices.at(-1)}"`);
+});
+
+test("condos and hotel rooms say when guards are too far away, without a long list", () => {
+  const { G, notices, condo, single, studio, lone } = pipeTower();
+  G.runTo(TUESDAY, 10);
+  check(/^guards about \d+ minutes away$/.test(G.Incidents.describeReach(condo)) && G.Incidents.reachWarning(single) === null, `a condo near the guards says "${G.Incidents.describeReach(condo)}"`);
+  check(G.Incidents.describeReach(studio) === null, "a studio says how far guards are");
+  G.Security.minutesTo = (r) => (r === lone ? 41 : 10);
+  check(/^Guards take about 41 minutes to get here\. If a pipe burst, the rooms below would get wet after 30\./.test(G.Incidents.reachWarning(lone)), `a far one warns "${G.Incidents.reachWarning(lone)}"`);
+  check(/reach the condos and hotel rooms on 4F: a Security office/.test(G.Incidents.layoutAdvice()), `the notice would say "${G.Incidents.layoutAdvice()}"`);
+  // Out of reach on many floors: how many rooms, not which floors.
+  const rooms = G.BurstPipes.rooms;
+  G.Security.minutesTo = () => 50;
+  G.BurstPipes.rooms = () => Array.from({ length: 9 }, (_, floor) => ({ floor }));
+  check(/to reach 9 of the 9 condos and hotel rooms: a Security/.test(G.Incidents.layoutAdvice()), `with nine floors it says "${G.Incidents.layoutAdvice()}"`);
+  G.BurstPipes.rooms = rooms;
+  check(notices.every((n) => !/undefined|NaN/.test(n)), "a notice has a gap in it");
+});
+
+test("a save made mid-burst, while rooms are closed, or just after demolishing something carries on the same", () => {
+  const same = (G, minutes, what) => {
+    const text = G.SaveGame.exportText();
+    const H = newGame();
+    check(H.SaveGame.load(text), `a save made ${what} didn't load`);
+    check(unsaved(H.SaveGame.exportText()) === unsaved(text), `a save made ${what} saves differently once loaded`);
+    G.reseed(9);
+    H.reseed(9);
+    H.Security.isValuable = G.Security.isValuable;
+    H.Security.canRespond = G.Security.canRespond;
+    H.Incidents.roll = G.Incidents.roll;
+    H.Hotels.whoBooks = G.Hotels.whoBooks;
+    G.run(minutes);
+    H.run(minutes);
+    check(unsaved(H.SaveGame.exportText()) === unsaved(G.SaveGame.exportText()), `a game reloaded from a save made ${what} drifted from the original`);
+    check(!H.World.rooms.some((r) => r.closed || r.cleanersAt !== undefined), `after a save made ${what}, a room is still closed or wet`);
+    return text;
+  };
+  const A = pipeTower();
+  A.G.runTo(TUESDAY, 20);
+  A.burst(A.condo);
+  A.G.run(3);
+  check(A.G.Incidents.current && A.G.Incidents.current.guard.route, "the guard isn't on the way");
+  same(A.G, 2 * 1440, "with a guard on the way to a burst pipe");
+
+  const B = pipeTower();
+  B.G.runTo(TUESDAY, 20);
+  B.checkIn(B.single, "buyer");
+  noneCanGo(B.G);
+  B.burst(B.twin);
+  B.G.run(40);
+  const text = same(B.G, 3 * 1440, "with water coming through");
+
+  // Paused, and something's demolished: each of these, mid-burst, and with a
+  // housekeeper in a wet studio.
+  for (const which of ["twin", "single", "lower", "housekeeping", "office", "elevators"]) {
+    const C = pipeTower();
+    C.G.runTo(TUESDAY, 20);
+    C.checkIn(C.single, "buyer");
+    C.burst(C.twin);
+    C.G.run(3);
+    const gone = which === "elevators" ? [...C.G.World.transit].map((t) => [t.floorBottom, t.tileStart]) : [[C[which].floor, C[which].tileStart]];
+    for (const [floor, tile] of gone) C.G.World.demolishAt(floor, tile);
+    same(C.G, 3 * 1440, `just after demolishing (${which}) mid-burst`);
+  }
+  const D = pipeTower();
+  D.G.runTo(TUESDAY, 20);
+  noneCanGo(D.G);
+  D.burst(D.condo);
+  D.G.runTo(TUESDAY + 1, 8.5);
+  const cleaning = () => D.G.People.list.find((p) => p.job === D.studio && p.cleaningAt === D.studio);
+  while (!cleaning() && D.G.Clock.hour < 17) D.G.run(1);
+  const cleaner = cleaning();
+  check(cleaner, "nobody came to clean the studio below");
+  D.G.World.demolishAt(D.studio.floor, D.studio.tileStart);
+  check(cleaner && cleaner.job === null, "a housekeeper is still cleaning a studio that's gone");
+  same(D.G, 2 * 1440, "just after demolishing a studio being cleaned");
+
+  const damaged = {
+    "a pipe burst in a room that isn't there": (d) => (d.incidents.current.roomId = 9999),
+    "cleaners coming at a word": (d) => (d.world.rooms.find((r) => r.cleanersAt).cleanersAt = "soon"),
+    "cleaners coming to a clean room": (d) => (d.world.rooms.find((r) => r.cleanersAt).needsCleaning = false),
+    "cleaners coming to a planter": (d) => Object.assign(d.world.rooms.find((r) => r.type === "planter"), { cleanersAt: 9000, needsCleaning: true }),
+    "an unknown kind of incident to come": (d) => (d.incidents.kindsFrom = { toString: 0 }),
+    "burst pipes from a word": (d) => (d.incidents.kindsFrom.burstPipe = "Friday"),
+    "nothing where the kinds should be": (d) => (d.incidents.kindsFrom = null),
+  };
+  for (const [what, damage] of Object.entries(damaged)) {
+    const d = JSON.parse(text);
+    damage(d);
+    check(!newGame().SaveGame.parse(JSON.stringify(d), true), `a save with ${what} loaded`);
+  }
+});
+
+test("pipes burst in the day-61 and day-85 towers, and nobody is left stuck", () => {
+  for (const name of ["day-61", "day-85"]) {
+    const G = newGame(5);
+    check(G.SaveGame.load(fs.readFileSync(path.join(ROOT, "tests", "saves", `${name}.json`), "utf8")), `${name} didn't load`);
+    G.Incidents.startsAt = G.Clock.totalMinutes;
+    G.Incidents.kindsFrom = { kitchenFire: 0, burstPipe: 0 };
+    G.Incidents.roll = () => null;
+    G.run(60);
+    const condos = () => G.World.rooms.filter((r) => r.type === "condo" && r.status === "occupied").length;
+    const before = condos();
+    // The one with the most to drip on, and nobody to go.
+    const { canRespond } = G.Security;
+    noneCanGo(G);
+    const count = (r) => G.BurstPipes.roomsBelow(r).filter((b) => G.BurstPipes.closesWhenWet(b)).length;
+    const worst = G.BurstPipes.places().sort((a, b) => count(b) - count(a))[0];
+    const money = G.World.money;
+    G.Incidents.start("burstPipe", worst);
+    while (G.Incidents.current) G.run(1);
+    G.Security.canRespond = canRespond;
+    const closed = G.World.rooms.filter((r) => r.closed);
+    check(closed.length === count(worst) && closed.length > 0, `${name}: ${closed.length} rooms closed under it, expected ${count(worst)}`);
+    check(Math.abs(money - G.World.money) >= 29000 && money - G.World.money <= 31000, `${name}: it cost ${money - G.World.money}`);
+    G.runTo(G.Clock.day + 2, 3);
+    check(!G.World.rooms.some((r) => r.closed || r.cleanersAt !== undefined), `${name}: a room is still closed or wet after two days`);
+    const owners = G.People.list.filter((p) => p.role === "resident" && closed.includes(p.room) && !p.movingIn && !p.movingOut);
+    check(owners.every((p) => p.state === "inRoom" || p.route), `${name}: owners didn't come home`);
+    check(condos() >= before - 1, `${name}: ${before - condos()} condos emptied in two days`);
+    check(G.People.list.every((p) => G.World.rooms.includes(p.room)), `${name}: someone belongs to a room that's gone`);
+  }
 });
 
 // --- Saving -----------------------------------------------------------------

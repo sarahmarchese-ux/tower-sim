@@ -325,10 +325,14 @@ const Stress = {
     return RENT_LEVELS[level] ? RENT_LEVELS[level].line : STRESS_RED;
   },
 
-  // Once a week: rooms whose people are past their line move out.
+  // Once a week: rooms whose people are past their line move out. One that was
+  // closed after an incident on the day just ended (even if it opens this
+  // midnight) isn't judged: its people are away, and the trip out may be what
+  // put them over.
   weeklyReview() {
+    const dayStart = (Economy.lastTallyDay - 1) * MINUTES_PER_DAY;
     for (const room of [...World.rooms]) {
-      if (room.status !== "occupied" || isHotel(room)) continue;
+      if (room.status !== "occupied" || isHotel(room) || Incidents.isClosed(room, dayStart)) continue;
       const average = this.roomAverage(room);
       if (average !== null && average >= this.moveOutLine(room)) Economy.moveOut(room, "Moved out", { stressed: true });
     }

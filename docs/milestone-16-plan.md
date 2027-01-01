@@ -1,9 +1,10 @@
 # Milestone 16 plan: incidents, Security and the clinic
 
-Scoped on 2026-12-31. Slice 1, kitchen fires and the guards who respond, and
-slice 2, the clinic, are built (see
-[What slice 1 built](#what-slice-1-built) and
-[What slice 2 built](#what-slice-2-built)). Milestone 17 is tools
+Scoped on 2026-12-31. Slice 1, kitchen fires and the guards who respond,
+slice 2, the clinic, and slice 3, burst pipes, are built (see
+[What slice 1 built](#what-slice-1-built),
+[What slice 2 built](#what-slice-2-built) and
+[What slice 3 built](#what-slice-3-built)). Milestone 17 is tools
 and polish (see [roadmap.md](roadmap.md)).
 
 ## Goal
@@ -140,7 +141,7 @@ trial on real towers, with several runs.
 2. **The clinic.** Done. The room, its staff and hours, visits, house calls and
    recovery. Second, so it can be ready before the two weeks' grace runs
    out.
-3. **Burst pipes.** Water to the floor below, and cleaning by Housekeeping.
+3. **Burst pipes.** Done. Water to the floor below, and cleaning by Housekeeping.
 4. **Workshop accidents.** One rule, four stories.
 5. **Stuck elevators.** Last, and gently: elevators are already the biggest
    cause of stress. A slow rescue is fair when the offices are badly
@@ -239,15 +240,15 @@ ordinary weeks happened to have no fire at all.
   `incidents.js`. The notice, dice, guards, closed rooms, hurt people and
   saving are shared. If several kinds could happen on a day, one is picked,
   each as likely as the next.
-- **The two messages** name kitchen fires only (`giveNotice` and `begin`), so
-  each slice should add its own kind. A tower whose incidents have already
-  begun won't get another notice, so decide whether a new kind needs one.
+- **The notices** name every kind, from its `canHappen`. A tower that had its
+  notice before a kind existed gets a short one by itself, from `newNotice`,
+  and a few days' grace (since slice 3).
 - **The clinic** looks after anyone passed to `Incidents.hurt`, so a workshop
   accident's makers need nothing more. Anything that empties a room should
   leave those who are waiting for the nurse (`Clinic.isWaiting`), as
   `Incidents.clearOut` does.
-- **Burst pipes** can close the rooms below with `Incidents.closeRoom`, which
-  closes studios and storefronts. Condos and hotel rooms have no "closed" yet.
+- **Closing a room** with `Incidents.closeRoom` works for studios, storefronts
+  and, since slice 3, condos and hotel rooms.
 - **Workshop accidents** can use `closeRoom` as it is.
 - **Stuck elevators** happen in a shaft, not a room. An incident has a `room`,
   which is saved by its id, and `Incidents.scene` is its middle, so those two
@@ -328,3 +329,103 @@ kitchens out of reach of the nurse and too far to walk from. In both towers
 the kitchens are spread over the whole width, and one clinic's 60 tiles cover
 about 60% of its floors in the day-61 tower. So where it goes matters, and a
 tower this wide has a use for a second one.
+
+## What slice 3 built
+
+Burst pipes are in `pipes.js`, with the decided costs, 30 minutes and 2 days.
+What was settled on the way:
+
+- **Where and when.** In sold condos, and hotel rooms guests can get to, at
+  any time of day or night. An unsold condo has its water turned off. On a day
+  when a fire could happen too, each is as likely as the other. The number of
+  incidents is unchanged.
+- **The burst room stays open** and only needs cleaning, in time or not. A
+  condo's owners live round it. A hotel room's guests check out at once. They
+  keep the nights they've slept, which were paid for each midnight, they
+  don't pay for tonight, and there's no review. A booking for later today goes
+  elsewhere.
+- **"Below"** is every room on the floor underneath with at least a tile under
+  the burst room, let or not. Studios, storefronts, condos and hotel rooms
+  close. Housekeeping, Security and the Clinic get wet but stay open, as they
+  do with smoke. A lobby, sky lobby, car park, decoration, shaft, stairs or
+  bare floor takes no harm, and the message says nothing had to close.
+- **"2 days" is today and tomorrow,** as 3 days was for a kitchen, so rooms open
+  again at midnight, 1 to 2 days later.
+- **What closed means.** A condo's owners stay elsewhere, out of the building,
+  and come home when it opens. They rest meanwhile, so it costs them no stress
+  but the trip out. Hotel guests check out as above, and nobody can book. Makers
+  and keepers stay at home, and a studio still owes its rent. Nobody new moves
+  in until it opens.
+- **Nobody is judged at the weekly review** if their room was closed on the day
+  before it. That now goes for studios closed by smoke too.
+- **Owners with no way out** of the building stay at home, closed or not:
+  failing to leave is stressful.
+- **Cleaning.** Housekeeping cleans the burst room and those it dripped on, once
+  the water has stopped. If it hasn't by the midnight two days on, cleaners come
+  from outside, free. That's when rooms below reopen anyway, so what a tower
+  with no housekeepers loses is a night or two in the burst hotel room. The
+  message says so.
+- **The short notice** comes as soon as a tower that had the old notice is
+  played. The first burst can come at 9am three days later, or when the two
+  weeks are up if that's later.
+- **The slow-guard warning** is on a condo's or hotel room's tooltip. The notices
+  name floors up to six, and after that say "24 of the 62 condos and hotel
+  rooms".
+- **A bug found on the way:** makers sent home from a studio closed in the
+  afternoon could take the elevator queue for a lunch queue, give up, and walk
+  back in. Smoke could already do that. They go home now.
+- **In a save,** a wet room has `cleanersAt`, and `incidents` has `kindsFrom`:
+  which kinds the tower has been told about. `SAVE_VERSION` is unchanged, and
+  older saves load and save back the same.
+
+### Measured
+
+A burst in every sold condo and hotel room, in a mixed order round the clock,
+about two hours apart:
+
+| Tower | Test bursts | In time | Median | Slowest | Estimated / taken, on average | Rooms closed by a late one |
+| --- | --- | --- | --- | --- | --- | --- |
+| Day-61 | 62 | 37 | 24 min | 47 min | 25 / 25 min | 1, once 2 |
+| Day-85 | 49 | 33 | 17 min | 38 min | 24 / 20 min | 1, twice 2 |
+
+Rooms were closed for 1.1 to 2 days, 1.5 on average. Of the 41 late ones, all
+but 2 were in a room whose tooltip warns of it, and only 1 of the 40 rooms with
+a warning was reached in time.
+
+Ordinary play, over three weeks once incidents had begun, eight runs each in the
+day-61 tower and four in the day-85 one. "Before" is slice 2. Each cell is the
+range over the runs, then the average:
+
+| | Day-61 before | Day-61 after | Day-85 before | Day-85 after |
+| --- | --- | --- | --- | --- |
+| Fires a week | 0.7 | 0.3 | 0.3 | 0.3 |
+| Burst pipes a week | – | 0.3 | – | 0.4 |
+| Burst pipes in time | – | 7 of 8 | – | 4 of 5 |
+| Cost of burst pipes a week | – | $2,700 | – | $4,200 |
+| Cost of all incidents a week | $12,100 | $7,700 | $10,000 | $10,800 |
+| Rooms closed by leaks, all runs | – | 1 | – | 1 |
+| Rooms that emptied, a run | 15–20 (17.9) | 17–21 (18.3) | 11–20 (16.0) | 10–20 (15.8) |
+| Average public elevator wait, minutes | 7.28–7.36 (7.32) | 7.32–7.41 (7.35) | 7.76–7.84 (7.80) | 7.74–7.82 (7.78) |
+| Makers and residents in the red at 8am | 17–20 (18.7) | 18–24 (20.4) | 40–48 (43.2) | 38–48 (40.6) |
+| Money made a week | $1.14–1.19 million | $1.16–1.20 million | $1.59–1.62 million | $1.59–1.61 million |
+
+The day-61 tower's extra one or two people in the red look like chance. With
+incidents turned off, the old and new code played the same three weeks to
+exactly the same result, twice, and those two runs had 21 and 25 in the red.
+
+With a burst every day, far more than the game ever has (four runs each):
+
+| | Day-61 | Day-85 |
+| --- | --- | --- |
+| In time | 60 of 86 | 56 of 84 |
+| Cost a week | $90,000 | $93,000 |
+| Rooms closed by leaks, all runs | 29 | 31 |
+| Rooms that emptied, a run | 18–20 (18.8) | 11–18 (14.5) |
+| Average public elevator wait, minutes | 7.33–7.38 (7.36) | 7.70–7.81 (7.75) |
+| Makers and residents in the red at 8am | 17–25 (20.6) | 39–43 (41.1) |
+
+In two of those runs of each tower, 1 of the 32 closed rooms had emptied by the
+end: a condo whose owners were too stressed at a later review.
+
+**For the playtest:** a late burst usually closes only one room in these towers. At $30,000 against
+about $1.2 million a week, a burst pipe is more a story than a cost.

@@ -35,7 +35,7 @@ const UI = {
     const nurse = !Pointer.dragging && !Tool.current && this.nurseUnderPointer();
 
     if (guard) {
-      tip.textContent = `Security guard · on the way to the fire at the ${placeName(Incidents.current.room)}`;
+      tip.textContent = `Security guard · on the way to the ${Incidents.describeScene()}`;
       this.addLine(tip, guard.state === "waitingForElevator" ? "Queueing for an elevator, like everyone else. A staff lift can save them the wait." : `${Incidents.guardAway()[0].toUpperCase()}${Incidents.guardAway().slice(1)}`);
     } else if (nurse) {
       tip.textContent = `Nurse · on a house call to someone at the ${Clinic.whereabouts(nurse.patient)}`;
@@ -87,9 +87,10 @@ const UI = {
         this.addWarning(tip, "A Snack Bar next door, above or below is noisy 10am–9pm, every day, evenings included. Leave a gap or a floor between them: residents and guests come down to eat there anyway.");
       }
       if (isHotel(room) && room.needsCleaning && !Housekeeping.staffed()) {
-        this.addWarning(tip, "Can't be booked until it's cleaned, and the tower has no housekeepers. Build Housekeeping, near the hotel rooms.");
+        const without = room.cleanersAt === undefined ? "and the tower has no housekeepers" : `and with no housekeepers that won't be until cleaners come from outside ${dayLabel(room.cleanersAt)}`;
+        this.addWarning(tip, `Can't be booked until it's cleaned, ${without}. Build Housekeeping, near the hotel rooms.`);
       }
-      const slowGuards = !KitchenFires.isBurning(room) && Incidents.reachWarning(room);
+      const slowGuards = !Incidents.isHappeningIn(room) && !Incidents.isClosed(room) && Incidents.reachWarning(room);
       if (slowGuards) this.addWarning(tip, slowGuards);
       const noWalkIns = room.type === "clinic" && Clinic.warning(room);
       if (noWalkIns) this.addWarning(tip, noWalkIns);
@@ -220,8 +221,13 @@ const UI = {
   describeRoom(room) {
     const type = ROOM_TYPES[room.type];
     const parts = [type.name];
-    if (KitchenFires.isBurning(room)) parts.push(KitchenFires.describe(room));
-    else if (Incidents.isClosed(room)) parts.push(Incidents.describeClosed(room));
+    if (Incidents.isHappeningIn(room)) parts.push(Incidents.describeHere(room));
+    else if (Incidents.isClosed(room)) {
+      parts.push(Incidents.describeClosed(room));
+      if (type.role === "resident" && room.status === "occupied") parts.push("its owners are staying elsewhere until then");
+    }
+    // (A hotel room's status says so itself.)
+    if (room.cleanersAt !== undefined && !isHotel(room) && !Incidents.isHappeningIn(room)) parts.push(Housekeeping.describeRoom(room));
     if (isHotel(room)) parts.push(...this.describeHotel(room));
     else if (room.status === "vacant") parts.push(type.role === "shopkeeper" ? "looking for a shopkeeper" : vacantLabel(type).toLowerCase());
     else if (room.status === "movingIn") parts.push("moving in");
@@ -363,7 +369,7 @@ const UI = {
   describeSecurity(room) {
     const covered = Security.roomsCovered(room);
     const guard = Incidents.current && Incidents.current.guard;
-    const away = guard && guard.room === room ? [`a guard is on the way to the fire at the ${placeName(Incidents.current.room)}`] : [];
+    const away = guard && guard.room === room ? [`a guard is on the way to the ${Incidents.describeScene()}`] : [];
     const offDuty = Incidents.begun() ? "off duty (guards on their way in)" : "off duty (guards work 8pm–6am)";
     return [
       Security.onDuty(room) ? "on duty" : offDuty,

@@ -26,7 +26,7 @@
 // having none, tells on condo owners (parking.js).
 //
 // A room closed after an incident (milestone 16; incidents.js) keeps its
-// tenants and still owes its rent. A storefront isn't judged on the days it
+// tenants and still owes its rent, and isn't judged at the weekly review. A storefront isn't judged on the days it
 // was closed, and one with no keeper doesn't look for one until it reopens.
 //
 // Rent levels (milestone 14b; rooms.js: RENT_LEVELS) set what a studio pays

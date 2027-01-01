@@ -39,15 +39,18 @@
 //     the tower has one, and a snack at lunchtime some days, if there's a
 //     Snack Bar), then check out and leave.
 //   - Housekeepers (milestone 12) work 9am to 5pm every day. Between jobs
-//     they wait in their Housekeeping room; when a hotel room needs
-//     cleaning, one of them goes and cleans it (housekeeping.js).
+//     they wait in their Housekeeping room; when a hotel room (or
+//     one that a burst pipe has soaked) needs cleaning, one of them goes and
+//     cleans it (housekeeping.js).
 //   - Security guards (milestone 12) work nights, 8pm to 6am, in their
 //     Security office, and commute in and out like makers (security.js).
 //     Once incidents begin in a 3★ tower (milestone 16), two more work days,
 //     so someone is there around the clock, and one of them goes to each
 //     incident (incidents.js).
 //   - The keeper of a storefront closed after an incident, and the makers of
-//     a studio, stay at home until it opens again.
+//     a studio, stay at home until it opens again. A closed condo's owners
+//     stay elsewhere, out of the building, and come home when it opens. (If
+//     they're shut in, with no way to a lobby, they stay where they are.)
 //   - A clinic's doctor and nurses (milestone 16) work in two shifts, like
 //     guards. A nurse goes out on house calls, and makers, residents and
 //     guests who are hurt or very stressed sometimes visit the clinic
@@ -73,7 +76,7 @@
 //   eating             — a maker having lunch at a café or Snack Bar
 //                        (`lunchCafe`), a resident or guest at dinner
 //                        (`dinnerRoom`), or at a Snack Bar (`snackRoom`)
-//   cleaning           — a housekeeper cleaning a hotel room (`job`)
+//   cleaning           — a housekeeper cleaning a room (`job`)
 //   atIncident         — a guard at the scene of an incident
 //   atClinic           — a patient at the clinic (`clinic`)
 //   onCall             — a nurse with a patient (`patient`)
@@ -290,7 +293,7 @@ const People = {
     if (room.type === "cafe") Cafes.onClosed(room);
     if (room.type === "restaurant") Restaurants.onClosed(room);
     if (room.type === "snackbar") SnackBars.onClosed(room);
-    if (isHotel(room)) Housekeeping.onRoomGone(room);
+    Housekeeping.onRoomGone(room);
     if (room.type === "lobby") this.onLobbyRemoved();
     if (room.type === "clinic") Clinic.onClosed(room);
     else Clinic.onPeopleGone();
@@ -312,6 +315,20 @@ const People = {
   // the next floor; see finishTrip).
   moveOut(room) {
     for (const person of this.list.filter((p) => p.room === room)) this.sendAway(person);
+  },
+
+  // A room has closed after an incident (incidents.js): any of its people on
+  // their way to it turn back. (New tenants moving in carry on, and leave
+  // once they've put their boxes down. Visitors and guests are seen to by
+  // incidents.js and hotels.js.)
+  onRoomClosed(room) {
+    for (const person of this.list) {
+      if (person.room !== room || isVisitor(person) || person.movingIn || person.movingOut || !person.route || person.target !== "room") continue;
+      const want = this.desiredLocation(person, Clock.totalMinutes);
+      if (want === "room") continue;
+      person.target = want;
+      this.reroute(person);
+    }
   },
 
   // One person leaves the building for good.
@@ -401,8 +418,13 @@ const People = {
       return outing && t >= outing[0] && t < outing[1] ? "offsite" : "room";
     }
     const weekend = day % 7 >= 5;
-    // Closed after an incident: its keeper or makers go home until it opens.
-    if ((person.role === "maker" || person.role === "shopkeeper") && Incidents.isClosed(person.room, t)) return "offsite";
+    // Closed after an incident: its keeper, makers or owners keep away until
+    // it opens. Owners with no way out are left at home: trying and failing to
+    // leave is stressful.
+    if (Incidents.isClosed(person.room, t)) {
+      if (person.role === "maker" || person.role === "shopkeeper") return "offsite";
+      if (person.role === "resident" && (person.state === "offsite" || Routing.isReachable(person.room))) return "offsite";
+    }
     if (person.role === "maker") {
       if (weekend || minute < person.arriveAt || minute >= person.leaveAt) return "offsite";
       if (minute >= person.lunchAt && minute < person.lunchAt + person.lunchMinutes) {
