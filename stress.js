@@ -36,6 +36,9 @@
 //     until they've recovered, HURT_DAYS later: they can rest down to
 //     HURT_STRESS, but not below it. Once a clinic has seen them it takes a
 //     day instead (clinic.js).
+//   - Being stuck in an elevator (stuck.js): a little as it stops, and a lot
+//     more once it's been 30 minutes. The time itself isn't counted as part
+//     of the trip, or as waiting.
 //   - Nowhere to park, for the residents of a sold condo, a little every
 //     night (parking.js), once a tower has been 3★ for a week.
 // What takes it away: resting, i.e. being at home in peace, or out of the
@@ -83,6 +86,7 @@ const STRESS_CAUSES = {
   noRoute: "no route",
   breakIns: "break-ins",
   injuries: "injuries",
+  stuck: "a stuck elevator",
   parking: "nowhere to park",
 };
 

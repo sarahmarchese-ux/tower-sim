@@ -88,13 +88,14 @@ const Security = {
   // building, whether in their office or on the way to (or from) it.
   canRespond(person) {
     return person.role === "guard" && !person.movingIn && !person.movingOut && person.state !== "offsite" &&
-      this.onShift(person, Clock.minuteOfDay);
+      this.onShift(person, Clock.minuteOfDay) && !StuckElevators.holds(person);
   },
 
   // About how many minutes a guard takes to get to this room from the
   // nearest office with guards, with the usual waits for elevators;
   // Infinity if they can't. Kept until the building or the offices change,
-  // since a room's tooltip asks every frame.
+  // since a room's tooltip asks every frame. For a shaft (stuck.js) it's how
+  // long they'd take to free its car, without riding it.
   minutesTo(room) {
     const offices = World.rooms.filter((r) => r.type === "security" && r.status === "occupied");
     const key = `${World.version}:${offices.map((r) => r.id)}`;
@@ -104,11 +105,15 @@ const Security = {
     }
     if (!this._minutes.has(room.id)) {
       const middle = (r) => ({ floor: r.floor, x: r.tileStart + roomWidth(r) / 2 });
-      const route = Routing.plan(offices.map(middle), [middle(room)], { staff: true, pace: PACES.typical });
-      this._minutes.set(room.id, route ? Routing.costMinutes(route.cost) : Infinity);
+      const minutes = (to, avoid = null) => {
+        const route = Routing.plan(offices.map(middle), [to], { staff: true, pace: PACES.typical, avoid });
+        return route ? Routing.costMinutes(route.cost) : Infinity;
+      };
+      this._minutes.set(room.id, room.kind === undefined ? minutes(middle(room)) : StuckElevators.typicalMinutes(room, (door) => minutes(door, room)));
     }
     return this._minutes.get(room.id);
   },
+
 
   update() {
     if (Ratings.stars < THEFTS_FROM_STARS || Clock.hour >= BREAK_IN_HOURS[1]) return;

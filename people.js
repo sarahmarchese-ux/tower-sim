@@ -86,7 +86,9 @@
 //   riding             — inside an elevator car
 //
 // Someone who has queued for an elevator for REPLAN_MINUTES (`queuedSince`)
-// looks again for a quicker way, and every REPLAN_MINUTES after that.
+// looks again for a quicker way, and every REPLAN_MINUTES after that. If the
+// elevator gets stuck they look sooner (stuck.js), and nobody inside one that's
+// stuck can get out and go another way until it's freed.
 //
 // `tripWaitMinutes` and `tripStairsMinutes` add up time spent queueing and
 // climbing on the current trip, and `tripStartedAt` is when they set off;
@@ -338,7 +340,7 @@ const People = {
     if (Incidents.isResponder(person)) Incidents.releaseGuard(); // nor a guard to an incident
     Clinic.onSentAway(person); // nor anyone to the clinic, or a nurse to a patient
     if (person.state === "offsite") this.remove(person);
-    else if (["inRoom", "cleaning", "atClinic", "onCall"].includes(person.state)) person.idleUntil = Clock.totalMinutes + randomBetween(MOVER_GAP_MINUTES);
+    else if (["inRoom", "cleaning", "atIncident", "atClinic", "onCall"].includes(person.state)) person.idleUntil = Clock.totalMinutes + randomBetween(MOVER_GAP_MINUTES);
     else if (person.role === "shopper" && person.target === "room" && (person.state === "walking" || person.state === "waitingForElevator")) {
       person.target = "offsite";
       this.reroute(person);
@@ -388,7 +390,7 @@ const People = {
     if (place === "cleaning") return person.job ? [{ floor: person.job.floor, x: person.workX }] : [];
     if (place === "clinic") return person.clinic ? [{ floor: person.clinic.floor, x: person.clinicX }] : [];
     if (place === "call") return person.patient ? [Clinic.bedside(person.patient)] : [];
-    if (place === "incident") return Incidents.isResponder(person) ? [Incidents.scene()] : [];
+    if (place === "incident") return Incidents.isResponder(person) ? Incidents.scenes() : [];
     if (person.parking) return [Parking.carPoint(person)]; // a driver comes and goes by car
     return Routing.lobbyPoints();
   },
@@ -625,6 +627,7 @@ const People = {
         }
         person.state = "waitingForElevator";
         person.queuedSince = Clock.totalMinutes;
+        StuckElevators.onQueued(person, leg.transitId);
         Elevators.call(person, leg);
       }
     }
@@ -807,7 +810,11 @@ const People = {
   // staff lifts, and a guard on the way to an incident or a nurse on a house
   // call goes by the clock, not by how the trip feels (routing.js: PACES).
   planFor(person, target = person.target) {
-    return { staff: isStaffRole(person.role), pace: target === "incident" || target === "call" ? PACES.hurry : PACES.felt };
+    return {
+      staff: isStaffRole(person.role),
+      pace: target === "incident" || target === "call" ? PACES.hurry : PACES.felt,
+      avoid: target === "incident" ? Incidents.stuckShaft() : null,
+    };
   },
 
   // Where someone on a trip could set off again from: the floor they're
@@ -832,9 +839,37 @@ const People = {
   },
 
   reroute(person, removed) {
+    if (StuckElevators.holds(person)) {
+      this.endRouteAtCar(person);
+      return;
+    }
+    StuckElevators.onLeftQueue(person);
     const from = this.standingPoint(person, removed);
     Elevators.forget(person);
     this.startTrip(person, person.target, from);
+  },
+
+  // Someone shut in a stuck elevator who has to go another way, or somewhere
+  // else, can't yet. Their route ends where the car lets them off, so it
+  // doesn't go by anything that's been demolished, and they'll work out the
+  // rest when they're freed (isOnCourse).
+  endRouteAtCar(person) {
+    const leg = person.route.legs[person.legIndex];
+    const { transit } = Elevators.cars.get(leg.transitId);
+    person.route = {
+      ...person.route,
+      goal: { floor: leg.toFloor, x: Routing.stopX(transit, leg.toFloor) },
+      legs: person.route.legs.slice(0, person.legIndex + 1),
+    };
+  },
+
+  // Does the route of someone in an elevator still take them where they're
+  // going, by a stop it still has and ways that are still there?
+  isOnCourse(person) {
+    const { goal, legs } = person.route;
+    const { transit } = Elevators.cars.get(legs[person.legIndex].transitId);
+    return World.stopFloors(transit).includes(legs[person.legIndex].toFloor) && this.routeStillWalkable(person) &&
+      this.pointsFor(person, person.target).some((p) => p.floor === goal.floor && goal.x >= (p.xMin ?? p.x) && goal.x <= (p.xMax ?? p.x));
   },
 
   // Everyone who lives or works here: not movers still on their way in,
