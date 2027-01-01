@@ -1052,6 +1052,42 @@ try {
     check(JSON.stringify(decor) === JSON.stringify(["bench@3:16:4", "planterStrip@3:20:6"]), `decorations built: ${decor}`);
     check(before - (await page.evaluate(() => World.money)) === 20000 + 6 * 5000, "a bench and 6 tiles of planter strip didn't cost $50,000");
 
+    // Each says what it does, and whether it's doing it there.
+    const hover = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      const at = await spot(tile, floor);
+      await page.mouse.move(at.x, at.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      return page.textContent("#tooltip");
+    };
+    const farBench = await hover(17, 3);
+    check(/^Bench · 4 seats.*No elevator near enough/.test(farBench), `the far bench's tooltip reads "${farBench}"`);
+    const strip = await hover(22, 3);
+    check(/^Planter Strip · 6 people resting in peace next door rest 50% faster/.test(strip), `the planter strip's tooltip reads "${strip}"`);
+
+    // Aiming a bench beside the elevator (on a bit of floor built for it,
+    // left of the shaft) says it's near enough; built, it says what it does.
+    const cameraX = await page.evaluate(() => {
+      const x = Camera.x;
+      World.buildFloorRun(3, -4, -1);
+      Camera.x -= 8 * Grid.TILE_SIZE;
+      return x;
+    });
+    await settle();
+    await pickTool("bench");
+    const aim = await hover(-4, 3);
+    check(/Near enough to seat an elevator line/.test(aim), `aiming a bench beside the elevator reads "${aim}"`);
+    await clickAt(-4, 3);
+    await page.keyboard.press("Escape");
+    const seated = await hover(-3, 3);
+    check(/^Bench · 4 seats for an elevator line: waits feel 10% shorter sitting down · \d of 4 taken$/.test(seated), `the bench's tooltip reads "${seated}"`);
+    await pickTool("demolish");
+    await clickAt(-3, 3);
+    await page.keyboard.press("Escape");
+    await page.evaluate((x) => (Camera.x = x), cameraX);
+    await settle();
+    await page.mouse.move(5, 5);
+
     // A staff lift beside the Twin, 4F–5F, through to the Security office's
     // floor: $10,000 + $500 a floor. Hovering it says it's staff only.
     before = await page.evaluate(() => World.money);

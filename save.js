@@ -367,6 +367,7 @@ const SaveGame = {
         personIds.add(person.id);
         check(PERSON_STATES.includes(person.state), "a person is doing something unknown");
         check([person.floor, person.x, person.stress].every(Number.isFinite), "a person's numbers are damaged");
+        check(person.tripSeatedMinutes === undefined || (Number.isFinite(person.tripSeatedMinutes) && person.tripSeatedMinutes >= 0), "how long someone sat is damaged");
         check(person.hurtUntil === undefined || Number.isFinite(person.hurtUntil), "when a person recovers is damaged");
         check(person.role === "guard" || (person.state !== "atIncident" && person.target !== "incident"), "someone who isn't a guard is at an incident");
         // A visit to the clinic, or a nurse's patient (who may come later in
@@ -544,6 +545,7 @@ const SaveGame = {
         Object.assign(Incidents, incidents);
         Camera.x = camera.x;
         Camera.y = camera.y;
+        Decorations.reset();
         Shops.refreshOpen(); // the game starts paused, so the shops' open/closed signs need this now...
         Stress.refreshWorking(); // ...and the noise readout (which needs to know which cafés and restaurants are open)
         this.lastSavedDay = Clock.day;

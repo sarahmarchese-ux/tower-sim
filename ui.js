@@ -43,7 +43,9 @@ const UI = {
       tip.textContent = `Nurse · on a house call to someone at the ${Clinic.whereabouts(nurse.patient)}`;
       if (nurse.state === "waitingForElevator") this.addLine(tip, "Queueing for an elevator, like everyone else. A staff lift can save them the wait.");
     } else if (room && ROOM_TYPES[room.type].decoration && !Pointer.dragging && !shaft && !Tool.current) {
-      tip.textContent = `${ROOM_TYPES[room.type].name} · just for looks · the rooms either side of it don't hear each other's noise`;
+      const { text, warning } = Decorations.describe(room);
+      tip.textContent = text;
+      if (warning) this.addWarning(tip, warning);
     } else if (room && room.type === "skyLobby" && !Pointer.dragging && !shaft && !Tool.current) {
       this.describeSkyLobby(tip, room);
     } else if (room && room.type === "parking" && !Pointer.dragging) {

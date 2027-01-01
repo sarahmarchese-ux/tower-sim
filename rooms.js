@@ -83,9 +83,9 @@
 // offices, the Clinic and amenities (`ground: false`) go on any floor above it. Only building is
 // refused: one that an older save has down there stays, and works as ever.
 //
-// Decorations (milestone 14b) are just for looks: planters, benches, murals
-// and fountains, unlocked from the start, on any floor above ground. They
-// have no tenants, make no noise and pass none (noise on a floor only
+// Decorations (milestone 14b) are for looks first: planters, benches, murals
+// and fountains, unlocked from the start, on any floor above ground. Each
+// also has a small job (decorations.js). They have no tenants, make no noise and pass none (noise on a floor only
 // travels between rooms that touch, so one between two rooms keeps them
 // apart, as a gap does), and stairs and elevators can go through them, as
 // through the lobby. A Planter Strip is dragged along a floor, any width,

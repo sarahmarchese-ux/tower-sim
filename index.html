@@ -433,11 +433,11 @@
 
   <!-- Decorations, opened from the toolbar's Decor button (ui.js). -->
   <div id="decorbar">
-    <button data-tool="planterStrip" title="Drag along a floor for a row of plants, any width. Just for looks: rooms either side don't hear each other's noise, as with any gap. Stairs and elevators can go through it. Not in basements.">Planter Strip<small>drag · $5,000/tile</small></button>
-    <button data-tool="planter" title="Just for looks, 2 tiles. Rooms either side don't hear each other's noise, as with any gap. Stairs and elevators can go through it. Not in basements.">Planter<small>$10,000</small></button>
-    <button data-tool="bench" title="Just for looks, 4 tiles. Rooms either side don't hear each other's noise, as with any gap. Stairs and elevators can go through it. Not in basements.">Bench<small>$20,000</small></button>
-    <button data-tool="mural" title="Just for looks, 6 tiles. Rooms either side don't hear each other's noise, as with any gap. Stairs and elevators can go through it. Not in basements.">Mural<small>$30,000</small></button>
-    <button data-tool="fountain" title="Just for looks, 8 tiles. Rooms either side don't hear each other's noise, as with any gap. Stairs and elevators can go through it. Not in basements.">Fountain<small>$40,000</small></button>
+    <button data-tool="planterStrip" title="Drag along a floor for a row of plants, any width. For each tile, one person resting in a home, studio or hotel room right beside it rests 50% faster. Keeps noise apart, like a gap; lifts and stairs go through. Not in basements.">Planter Strip<small>drag · $5,000/tile</small></button>
+    <button data-tool="planter" title="2 tiles: 2 people resting in a home, studio or hotel room right beside it rest 50% faster. Keeps noise apart, like a gap; lifts and stairs go through. Not in basements.">Planter<small>$10,000</small></button>
+    <button data-tool="bench" title="4 seats, within 4 tiles of an elevator on its floor: those who've waited longest sit, and their wait feels 10% shorter. Keeps noise apart, like a gap; lifts and stairs go through. Not in basements.">Bench<small>$20,000</small></button>
+    <button data-tool="mural" title="6 tiles. Brings up to 6 extra visitors a day to the shops, cafés, restaurants and Snack Bars on its floor, if it isn't too far. Keeps noise apart, like a gap; lifts and stairs go through. Not in basements.">Mural<small>$30,000</small></button>
+    <button data-tool="fountain" title="8 tiles. In the ground-floor lobby, up to 8 people at a time come in past it with 1 stress off. Keeps noise apart, like a gap; lifts and stairs go through. Not in basements.">Fountain<small>$40,000</small></button>
   </div>
 
   <div id="toolbar">
@@ -461,7 +461,7 @@
     <button data-tool="commonRoom" class="locked" title="A kettle, comfy chairs and a pinboard. Makers at work on its floor and 3 floors above and below rest twice as fast. Nobody has to visit it, and two in reach count once, so spread them out. On 2F or higher. Upkeep is paid every midnight.">Common Room<small>$40,000 · $500/day · 3★</small></button>
     <button data-tool="lounge" class="locked" title="Sofas, a knitting circle and a tea urn. Residents at home on its floor and 3 floors above and below rest half as fast again, as long as it's quiet. Nobody has to visit it, and two in reach count once, so spread them out. On 2F or higher. Upkeep is paid every midnight.">Lounge<small>$250,000 · $5,000/day · 4★</small></button>
     <button data-tool="parking" class="locked" title="A car park for the basement, dragged along the floor in bays of 4 tiles and 5 spaces. Drivers come to the shops, café and restaurant on top of the walk-ins, half as many again, while it has free spaces. They park and ride or climb up from here, so shops and food near it do best. Or keep it for residents: each sold condo wants a space from 3★, so click a car park with nothing picked to choose. Free to use and to run.">Parking<small>drag · $25k per 5 spaces · 3★</small></button>
-    <button id="decor-btn" title="Planters, benches, murals and fountains: just for looks. Rooms either side of one don't hear each other's noise, as with any gap, and stairs and elevators can go through them. Not in basements.">Decor<small>from $5,000</small></button>
+    <button id="decor-btn" title="Planters, benches, murals and fountains: for looks, and each helps a few people. They keep noise apart, like a gap, and stairs and elevators go through them. Not in basements.">Decor<small>from $5,000</small></button>
     <button data-tool="stairs">Stairs<small>$5,000</small></button>
     <button data-tool="elevator" title="Drag up or down to build a shaft. Drag from the top or bottom of a shaft to extend it ($1k per floor).">Elevator<small>drag · $20k + $1k/floor · $1k/day</small></button>
     <button data-tool="expressElevator" class="locked" title="Fast, with a car for 16 and no limit on height, for tall towers. A trip that includes a ride in one feels 20 minutes shorter, so it adds less stress. It stops only where a Lobby or Sky Lobby lies under its whole shaft (6 tiles), and at its lowest basement floor. Costs $2,500 a day to run. Drag up or down to build it; drag from its end to extend it ($2k per floor).">Express<small>$40k + $2k/floor · 4★</small></button>
@@ -487,6 +487,7 @@
   <script src="housekeeping.js"></script>
   <script src="security.js"></script>
   <script src="amenities.js"></script>
+  <script src="decorations.js"></script>
   <script src="parking.js"></script>
   <script src="incidents.js"></script>
   <script src="fires.js"></script>

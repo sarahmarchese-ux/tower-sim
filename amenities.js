@@ -16,16 +16,16 @@
 // they've recovered. Nobody away from their room gets any more from it, and
 // nor does anyone with a fire, a leak or an accident in their room right now.
 //
-// Two in reach count once. Anything else that helps people rest (planters
-// beside a room may one day; see docs/roadmap.md) should be added in
-// restBonus() below. Bonuses add up rather than multiply, and stop at
+// Two in reach count once. Planters beside a room help too, a person for each
+// tile (decorations.js), and anything else that helps people rest should be
+// added in restBonus() below. Bonuses add up rather than multiply, and stop at
 // MAX_REST_BONUS, so no pile of them can make up for bad elevators.
 //
 // What's in reach only changes when the building does, so it's worked out
 // then (World.version) and kept. Nothing here is saved: it all follows from
 // where the rooms are.
 
-const MAX_REST_BONUS = 1; // rest is never more than twice as fast, whatever helps (to be tuned, once more than one thing does)
+const MAX_REST_BONUS = 1; // rest is never more than twice as fast, whatever helps (to be tuned)
 
 const Amenities = {
   _version: -1,
@@ -60,9 +60,11 @@ const Amenities = {
   },
 
   // How much faster the people of this room rest while they're in it: 0 for
-  // no faster, 0.5 for half as fast again.
-  restBonus(room) {
-    const bonus = this.isInReach(room) ? ROOM_TYPES[this.kindFor(room)].restBonus : 0;
+  // no faster, 0.5 for half as fast again. With a `person`, theirs, including
+  // a planter's tile if they have one.
+  restBonus(room, person) {
+    let bonus = this.isInReach(room) ? ROOM_TYPES[this.kindFor(room)].restBonus : 0;
+    if (person && Decorations.hasPlanter(person)) bonus += PLANTER_REST_BONUS;
     return Math.min(MAX_REST_BONUS, bonus);
   },
 
