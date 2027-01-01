@@ -78,8 +78,11 @@ matinee.
    is the riskiest part: building, demolishing, drawing, noise, smoke, leaks and saves.
 2. **The showings:** who goes, seats, tickets, films and posters.
 
+## Decided
+
+- **Two floors tall** (2027-01-01). It needs 24 clear tiles on two floors, one above the
+  other.
+
 ## Still to decide
 
-1. Two floors tall, or one. Two looks the part, but needs 24 clear tiles on two floors, one
-   above the other, and more work to build.
-2. Whether $1,500,000 and $25,000 a day feel right.
+- Whether $1,500,000 and $25,000 a day feel right.
