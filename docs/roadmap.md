@@ -25,21 +25,24 @@ Tools for understanding and managing a big tower:
 To decide when it's scoped: which graphs and over what period, what the
 overview panel shows, and how a tower's name is shown and saved.
 
-## Amenities for residents (drafted, not yet placed)
+## Amenities for residents (built, to be tuned)
 
 A Residents' Lounge, a Makers' Common Room, and parking that condo owners
-come to expect. The draft is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
+come to expect. The plan is in [amenities-plan.md](amenities-plan.md). It isn't decided yet
 which milestone it belongs to. Decided on 2026-12-31: condo owners expect
 parking from 3★, the lounge unlocks at 4★, and the common room at 3★.
-Resident parking is built; the other two aren't yet.
+All three are built, and next comes a playtest to tune them together. One
+lounge or common room covers 7 floors at any width, so two of each reach
+everybody in a 14-floor tower.
 
 ## 4★ rewards and the road to 5★ (intended, not yet scoped)
 
-Reaching 4★ should feel like a reward. Today it unlocks sky lobbies and
-express elevators, and nothing comes after it. Decided on 2026-12-31:
+Reaching 4★ should feel like a reward. Today it unlocks sky lobbies,
+express elevators and the Residents' Lounge, and nothing comes after it. Decided on 2026-12-31:
 
 - 4★ also unlocks these perks:
-  - **The Residents' Lounge** ([amenities-plan.md](amenities-plan.md)).
+  - **The Residents' Lounge** ([amenities-plan.md](amenities-plan.md)), which
+    is built.
   - **An arcade**, with a quilt game and a dungeon adventure to play in it
     (see Entertainment below).
   - **A Rooftop Garden**, on the top floor only. It cheers up residents on
@@ -67,8 +70,8 @@ day-72 tower, 77–89% were out of the red each morning over eight days (three
 runs), so a tower of about 480 people would pass already. The test is
 keeping it up while growing: taken straight to 25 floors and 955 people,
 with a sky lobby and two or four expresses, only 52–55% were by the
-weekend (three runs). The target needs setting again once the amenities
-are in.
+weekend (three runs). The amenities are in now, so the target needs setting
+again.
 
 A hotel "full house" isn't part of 5★, so nobody has to build a big hotel.
 It could be a smaller goal along the way.
@@ -155,7 +158,9 @@ Decided on 2026-12-31:
 - **Bench:** a wait for the elevator feels 10% shorter to the people sitting
   on it. Nobody jumps the queue.
 - **Planter and Planter Strip:** one person for each tile, in the homes,
-  studios and hotel rooms touching it, rests 50% faster.
+  studios and hotel rooms touching it, rests 50% faster. (With a lounge or a
+  common room in reach too, the bonuses add up, and stop at twice as fast:
+  see [amenities-plan.md](amenities-plan.md).)
 - **Mural:** up to 6 extra visitors a day come to the shops, cafés,
   restaurants and Snack Bars on its floor, if it isn't too far.
 - **Fountain:** in a lobby, up to 8 people at a time come in through it a

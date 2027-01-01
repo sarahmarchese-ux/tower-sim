@@ -202,8 +202,9 @@ const Security = {
   },
 
   // "2F–12F" for an office's tooltip: its reach, as far as the tower goes.
+  // (An amenity's works the same way: amenities.js.)
   coverageLabel(office) {
-    const reach = ROOM_TYPES.security.reach;
+    const reach = ROOM_TYPES[office.type].reach;
     const built = [...World.floors].filter(([, tiles]) => tiles.size).map(([floor]) => floor);
     const low = Math.max(office.floor - reach, Math.min(...built));
     const high = Math.min(office.floor + reach, Math.max(...built));

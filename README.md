@@ -82,7 +82,14 @@ and 1 off with one, a single space going to the condo sold first, no
 drivers in a residents' car park and no condos in a visitors' one, a car
 park switched with drivers parked, a condo changing hands, demolition,
 residents making exactly the same trips either way, and saving and
-loading); kitchen fires (a notice at 3★ and two weeks before the first; about
+loading); the Residents' Lounge and the Makers' Common Room (their stars,
+prices, upkeep and floors; residents resting 1.5 times as fast and makers
+twice as fast within 3 floors, and nobody further off; two in reach counting
+once, and one demolished; nothing extra for people who are out, hearing noise
+or have a burst pipe or an accident in their room, and hurt people still not
+resting below 25; burst pipes, smoke and guards passing them by; everyone
+making exactly the same trips with and without them; their tooltips; and
+saving and loading); kitchen fires (a notice at 3★ and two weeks before the first; about
 one a week for 480 people and two at most, never two at once; only in a
 kitchen that's serving; $10,000 and closed for the day with a guard in time,
 $50,000 and three days without one; spreading only to a room that touches the
@@ -141,7 +148,7 @@ tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
 and plays it for a day: drivers come, shops sell, money goes up, and it
 keeps its people and its third star. Then it loads it again, adds a staff
-lift, a planter strip, a 2-bay car park and rent levels, checks that saves
+lift, a planter strip, a 2-bay car park, a common room, a lounge and rent levels, checks that saves
 and reloads the same, and plays on. It loads a second real tower too,
 `tests/saves/day-61.json` (3★ on a Friday morning: 212 tiles wide, about
 340 people, 13 elevators and a staff lift, 22 car parks and 13 cafés),
@@ -160,7 +167,7 @@ café, the restaurant sells dinners, some to residents or guests, and a
 housekeeper cleans a room after a checkout), forces break-ins (checking the
 money, the message and the stress tooltip), builds a Security office and
 runs three nights with every valuable room tried every night (nothing is
-taken), checks the 3★ and 4★ checklists and the basement, Parking, Snack Bar and Clinic locks,
+taken), checks the 3★ and 4★ checklists and the basement, Parking, Snack Bar, Clinic and Common Room locks,
 digs a basement, builds a Snack Bar on B1, drags out a 4-bay car park
 ($100,000, 20 spaces), runs it (and the Snack Bar) for 2 days, clicks it to
 keep it for residents and then for visitors again (checking its tooltip and
@@ -181,7 +188,9 @@ bench and a planter strip from the Decor button (and not a fountain in the
 basement) and a staff lift (locked before 2★; hovering it says it's staff
 only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
 where it goes) and an express elevator from it (checking its price, its
-stops and its warnings), clicks a studio with no tool to open its rent panel and sets its
+stops and its warnings), builds a common room and a lounge on 6F (checking the
+lounge's 4★ lock, their prices, the floors shaded while aiming, and their
+tooltips and those of a condo and studios in and out of reach), clicks a studio with no tool to open its rent panel and sets its
 floor to Low, demolishes the bench and staff lift for half back, hovers every room with people in it
 and the elevator shaft, checks a shop's tooltip says when visitors stayed
 away, and tries the controls: Space, 1 and 3, WASD and
@@ -349,6 +358,33 @@ it hurts.
 - Older saves load and save back unchanged. A save made just after
   demolishing an elevator or stairs, with someone still on a trip that had
   used it, sometimes wouldn't load. It does now.
+
+**Also new: a Residents' Lounge and a Makers' Common Room.** Two more slices of
+the [amenities plan](docs/amenities-plan.md), for the people rather than the
+purse.
+
+- **The Makers' Common Room** unlocks at 3★: a kettle, comfy chairs and a
+  pinboard. It costs $40,000 and $500 a day, and makers in reach rest twice as
+  fast while they're at work.
+- **The Residents' Lounge** unlocks at 4★: sofas, a knitting circle and a tea
+  urn. It costs $250,000 and $5,000 a day, and residents in reach rest half as
+  fast again while they're at home, as long as it's quiet.
+- **Each reaches its own floor and 3 floors above and below**, all the way
+  along. They're 12 tiles wide and go on 2F or higher. Two in reach count once,
+  so spread them out.
+- **Nobody makes a trip to one**, so they add nothing to the elevator queues,
+  and they have no staff.
+- Hold the tool to see the floors one would reach and how many condos or
+  studios that is, or hover one you've built. A condo or studio says whether it
+  has one in reach.
+- **They're a comfort, not a cure for long waits.** Over two weeks and four
+  runs each, with everybody in reach, makers in the red each morning went from
+  25–31 to 17–23 in the day-85 test tower and from 12–14 to 6–12 in the day-61
+  one. Residents in the red went from 13–17 to 7–14, and from 5–6 to 1–3.
+  Elevator waits stayed the same. It took two of each, which cost the towers
+  $63,000–86,000 a week on average. With three elevators knocked down as well,
+  people were far more stressed than with the elevators and no amenities.
+- Older saves load and save back unchanged.
 
 <details>
 <summary>After Milestone 15: parking for residents</summary>
@@ -1064,7 +1100,7 @@ or visiting a GitHub Pages link.
   / keyboard controls that scroll it.
 - `rooms.js` — the room and transit catalogue: widths, costs, colors, tenant
   counts, rent, sale prices and upkeep (starting numbers, for tuning),
-  decorations, the staff lift, the express elevator, car parks by the bay, sky lobbies, and rent
+  amenities, decorations, the staff lift, the express elevator, car parks by the bay, sky lobbies, and rent
   levels.
 - `world.js` — the building's actual state (floors, rooms, stairs,
   elevators, money) and the placement rules. Announces every change so
@@ -1109,6 +1145,9 @@ or visiting a GitHub Pages link.
 - `security.js` — night-time break-ins, the Security offices whose
   guards stop them within 5 floors, the guards' shifts, and how long they'd
   usually take to get to a room.
+- `amenities.js` — the Residents' Lounge and the Makers' Common Room: which
+  condos and studios they reach, how much faster people there rest, and their
+  tooltips.
 - `incidents.js` — what every kind of incident shares: the notice and the
   two weeks before they start, how often they come, which guard goes, rooms
   closed afterwards, and hurt people.
@@ -1128,10 +1167,11 @@ or visiting a GitHub Pages link.
   that does to their stress, the week's grace, and the car park's tooltip.
 - `ratings.js` — the star rating, its population targets and the rooms
   or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
-  rooms; 3★ unlocks basements, Parking, the Snack Bar and the Clinic; 4★ asks for a tower
-  15 floors high).
+  rooms; 3★ unlocks basements, Parking, the Snack Bar, the Clinic and the Makers'
+  Common Room; 4★ asks for a tower 15 floors high, and unlocks sky lobbies,
+  express elevators and the Residents' Lounge).
 - `stress.js` — each person's stress: trips (and what an express ride
-  takes off one), noise, break-ins, injuries, nowhere to park, rest, what
+  takes off one), noise, break-ins, injuries, nowhere to park, rest (faster with an amenity in reach), what
   caused it over the last week, and the weekly review that decides who
   moves out (at the line their rent level sets).
 - `save.js` — saving the whole game to the browser and loading it back,
@@ -1145,7 +1185,7 @@ or visiting a GitHub Pages link.
   controls, status hint, tooltips, the rent panel, and the same panel for
   who a car park is for.
 - `render.js` — draws everything each frame: the sky (colored by time of
-  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, and a live green/red placement preview.
+  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the floors a room reaches, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
   people, shops, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.

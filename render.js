@@ -13,7 +13,8 @@
 // residents, and kitchen fires, rooms closed after one, and the guard on
 // the way, and the Clinic, its nurse and how far house calls go, and burst
 // pipes, the rooms they drip on and the puddles they leave, and workshop
-// accidents, each craft's in its own way, and stuck elevators (milestone 16).
+// accidents, each craft's in its own way, and stuck elevators (milestone 16),
+// and the Residents' Lounge, the Makers' Common Room and the floors they reach.
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -47,7 +48,7 @@ function draw() {
   drawFires(w, h);
   drawBurstPipe(w, h);
   drawAccident(w, h);
-  drawSecurityCoverage(w, h);
+  drawFloorCoverage(w, h);
   drawClinicCoverage(w, h);
   drawMoneyPopups(w, h);
   drawHoverPreview(w, h);
@@ -242,6 +243,10 @@ function drawRooms(w, h) {
       ctx.textAlign = "center";
     } else if (room.type === "clinic") {
       drawClinic(room, box);
+    } else if (room.type === "lounge") {
+      drawLounge(box);
+    } else if (room.type === "commonRoom") {
+      drawCommonRoom(box);
     } else if (room.type === "parking") {
       drawParkedCars(room, box);
     }
@@ -683,6 +688,141 @@ function drawClinic(room, box) {
   for (let i = 0; i < 3; i++) ctx.fillRect(couch - 4 + i * 4, floorY - 15, 3, 14);
 }
 
+// Inside a Residents' Lounge: a sofa at one end, a knitting circle round a
+// basket of wool in the middle, and a tea urn steaming on its table at the
+// other. (A floor is 32 pixels high, and the room's name takes the top 15.)
+function drawLounge(box) {
+  const floorY = box.bottom - 1;
+  ctx.fillStyle = "rgba(160, 70, 60, 0.45)"; // a rug under the lot
+  ctx.fillRect(box.left + 6, floorY - 2, box.width - 12, 2);
+
+  drawSofa(box.left + 10, floorY, 46, "#b4534a");
+
+  // Three chairs round the basket, each with something on the needles.
+  const middle = box.left + box.width * 0.54;
+  const knitting = [["#4f7cac", -46], ["#e0a030", 30], ["#7a9e5b", 52]];
+  for (const [wool, at] of knitting) {
+    const x = middle + at;
+    const back = at < 0 ? x : x + 12; // they face the basket
+    ctx.fillStyle = "#8a6242";
+    ctx.fillRect(x, floorY - 7, 14, 3);
+    ctx.fillRect(back, floorY - 15, 2, 15);
+    ctx.fillRect(at < 0 ? x + 12 : x, floorY - 5, 2, 5);
+    ctx.fillStyle = wool;
+    ctx.fillRect(x + 3, floorY - 10, 8, 5);
+    ctx.strokeStyle = "#f7f1e3";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + 3, floorY - 15);
+    ctx.lineTo(x + 9, floorY - 9);
+    ctx.moveTo(x + 11, floorY - 15);
+    ctx.lineTo(x + 5, floorY - 9);
+    ctx.stroke();
+  }
+  for (const [wool, dx, dy] of [["#d6336c", -5, 9], ["#4f7cac", 5, 9], ["#f0c040", 0, 12]]) {
+    ctx.fillStyle = wool;
+    ctx.beginPath();
+    ctx.arc(middle + dx, floorY - dy, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#9a7048";
+  ctx.fillRect(middle - 11, floorY - 8, 22, 8);
+
+  // The urn, with its tap, and two cups.
+  const table = box.right - 52;
+  ctx.fillStyle = "#6b4a33";
+  ctx.fillRect(table, floorY - 7, 44, 2);
+  ctx.fillRect(table + 3, floorY - 5, 2, 5);
+  ctx.fillRect(table + 39, floorY - 5, 2, 5);
+  ctx.fillStyle = "#c7ccd1";
+  ctx.fillRect(table + 6, floorY - 18, 11, 11);
+  ctx.fillRect(table + 9, floorY - 20, 5, 2); // its lid
+  ctx.fillStyle = "#4b5258";
+  ctx.fillRect(table + 17, floorY - 11, 4, 2); // its tap
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(table + 25, floorY - 11, 5, 4);
+  ctx.fillRect(table + 34, floorY - 11, 5, 4);
+  drawSteam(table + 27, floorY - 12);
+  drawSteam(table + 36, floorY - 12);
+}
+
+// Inside a Makers' Common Room: a pinboard on the wall with notes all over
+// it, comfy chairs under it, and a kettle and mugs on a counter.
+function drawCommonRoom(box) {
+  const floorY = box.bottom - 1;
+  const counter = box.left + 8;
+  ctx.fillStyle = "#7c5a3c";
+  ctx.fillRect(counter, floorY - 9, 62, 9);
+  ctx.fillStyle = "#e9dfcb";
+  ctx.fillRect(counter - 2, floorY - 11, 66, 2);
+  // The kettle: a round body with a spout and a handle over the top.
+  ctx.fillStyle = "#c0392b";
+  ctx.beginPath();
+  ctx.arc(counter + 16, floorY - 11, 7, Math.PI, 0);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(counter + 21, floorY - 12);
+  ctx.lineTo(counter + 28, floorY - 17);
+  ctx.lineTo(counter + 22, floorY - 15);
+  ctx.fill();
+  ctx.strokeStyle = "#3a2a20";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(counter + 16, floorY - 16, 4, Math.PI, 0);
+  ctx.stroke();
+  drawSteam(counter + 30, floorY - 17);
+  for (const [i, mug] of ["#4f7cac", "#f0c040", "#7a9e5b"].entries()) {
+    ctx.fillStyle = mug;
+    ctx.fillRect(counter + 37 + i * 8, floorY - 15, 5, 4);
+  }
+
+  const board = box.left + box.width * 0.42;
+  ctx.fillStyle = "#8a6242";
+  ctx.fillRect(board, box.top + 15, 62, 13);
+  ctx.fillStyle = "#d9b380";
+  ctx.fillRect(board + 1.5, box.top + 16.5, 59, 10);
+  const notes = ["#ffffff", "#ffe27a", "#f4a6c0", "#a9d6f5", "#ffffff", "#b8e0a0"];
+  notes.forEach((note, i) => {
+    const y = box.top + 18 + (i % 2) * 2;
+    ctx.fillStyle = note;
+    ctx.fillRect(board + 5 + i * 9, y, 6, 6);
+    ctx.fillStyle = "#c0392b";
+    ctx.fillRect(board + 7 + i * 9, y, 2, 1.5); // its pin
+  });
+
+  drawSofa(box.right - 88, floorY, 24, "#3f7f86");
+  drawSofa(box.right - 52, floorY, 24, "#d08a3c");
+  ctx.fillStyle = "#7c5a3c"; // a little table at the end
+  ctx.fillRect(box.right - 22, floorY - 8, 13, 2);
+  ctx.fillRect(box.right - 17, floorY - 6, 3, 6);
+}
+
+// A sofa, or a comfy chair if it's short: a back, a seat and two fat arms.
+function drawSofa(x, floorY, width, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 3, floorY - 15, width - 6, 9);
+  ctx.fillRect(x, floorY - 11, 5, 9);
+  ctx.fillRect(x + width - 5, floorY - 11, 5, 9);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+  ctx.fillRect(x + 5, floorY - 7, width - 10, 2); // the cushions catch the light
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 5, floorY - 5, width - 10, 3);
+  ctx.fillStyle = "#3a2a20";
+  ctx.fillRect(x + 3, floorY - 2, 2, 2);
+  ctx.fillRect(x + width - 5, floorY - 2, 2, 2);
+}
+
+// A wisp of steam, swaying.
+function drawSteam(x, y) {
+  const sway = 1.5 * Math.sin(performance.now() / 400 + x);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + sway * 2, y - 3, x, y - 6);
+  ctx.stroke();
+}
+
 // The clinic's badge: a teal heart with a white pulse.
 function drawHeart(x, y, size) {
   ctx.fillStyle = "#1f8f7c";
@@ -1019,21 +1159,26 @@ function vacantLabel(type) {
 
 // Hovering a Security office, or holding the Security tool, shades the
 // floors it protects (its own and `reach` above and below): every
-// office's, and the one about to be placed.
-function drawSecurityCoverage(w, h) {
+// office's, and the one about to be placed. The same goes for a Residents'
+// Lounge and a Makers' Common Room, each in a colour of its own.
+const COVERAGE_COLORS = { security: "rgba(90, 140, 230, 0.12)", lounge: "rgba(240, 130, 60, 0.18)", commonRoom: "rgba(150, 200, 40, 0.18)" };
+
+function drawFloorCoverage(w, h) {
   const hovered = Pointer.floor !== null && World.roomAt(Pointer.floor, Pointer.tile);
+  let typeKey = Tool.current;
   let floors = [];
-  if (Tool.current === "security") {
-    floors = World.rooms.filter((room) => room.type === "security").map((room) => room.floor);
+  if (COVERAGE_COLORS[typeKey]) {
+    floors = World.rooms.filter((room) => room.type === typeKey).map((room) => room.floor);
     if (Pointer.floor !== null) floors.push(Pointer.floor);
-  } else if (hovered && hovered.type === "security") {
+  } else if (hovered && COVERAGE_COLORS[hovered.type]) {
+    typeKey = hovered.type;
     floors = [hovered.floor];
   }
   if (!floors.length) return;
-  const reach = ROOM_TYPES.security.reach;
+  const { reach } = ROOM_TYPES[typeKey];
   const covered = new Set();
   for (const floor of floors) for (let f = floor - reach; f <= floor + reach; f++) covered.add(f);
-  ctx.fillStyle = "rgba(90, 140, 230, 0.12)";
+  ctx.fillStyle = COVERAGE_COLORS[typeKey];
   for (const floor of covered) {
     const top = Camera.worldToScreenY(Grid.floorToY(floor + 1));
     const bottom = Camera.worldToScreenY(Grid.floorToY(floor));
@@ -1181,6 +1326,12 @@ function drawHoverPreview(w, h) {
   }
   const check = World.canPlaceRoom(Tool.current, Pointer.floor, Pointer.tile);
   Pointer.buildCheck = check;
+  // An amenity says who it would reach before it's paid for.
+  if (type.helps && check.ok) {
+    const planned = { type: Tool.current, floor: Pointer.floor };
+    const { shared } = Amenities.roomsReached(planned);
+    Pointer.buildNote = `${type.name}: ${World.formatMoney(type.cost)} · ${Amenities.describeReach(planned)}${shared ? `, ${shared} with one in reach already` : ""}`;
+  }
   const tileEnd = Pointer.tile + type.width - 1;
   drawAreaPreview(Pointer.floor, Pointer.floor, Pointer.tile, tileEnd, check.ok);
 }
