@@ -1,12 +1,12 @@
 # 4★ rewards plan: the Rooftop Garden and the Makers' Market
 
-Drafted on 2027-01-01. Both are 4★ perks (see "4★ rewards and the road to
-5★" in [roadmap.md](roadmap.md)). Nothing here is built yet. What was decided
-before this plan is marked; the rest is a proposal, with numbers to tune.
+Drafted and agreed on 2027-01-01. Both are 4★ perks (see "4★ rewards and the
+road to 5★" in [roadmap.md](roadmap.md)). Nothing here is built yet. The
+rules are decided; the numbers are starting points, to tune in playtests.
 
 ## The Rooftop Garden
 
-- **Decided:** it unlocks at 4★, goes on the top floor only, cheers up
+- It unlocks at 4★, goes on the top floor only, cheers up
   residents on the floors below, and nobody travels to it.
 - It works differently from the Residents' Lounge, so that owning both is
   worth it. The lounge makes rest faster. The garden gives everyone at home
@@ -20,7 +20,7 @@ before this plan is marked; the rest is a proposal, with numbers to tune.
   growing the tower never punishes the player for having one.
 - It can share a floor with a sky lobby.
 
-| | Proposed |
+| | Starting point |
 | --- | --- |
 | Width | 16 tiles |
 | Cost | $300,000 |
@@ -42,7 +42,7 @@ elevators.
 
 ## The Makers' Market
 
-- **Decided:** it unlocks at 4★, it's a weekend event in the lobby, and it
+- It unlocks at 4★, it's a weekend event in the lobby, and it
   brings a crowd of shoppers.
 - The player holds one from the ground-floor lobby: click a stretch of
   lobby at least 24 tiles wide and choose "Hold a market". It runs on
@@ -58,7 +58,7 @@ elevators.
   it: their stalls are run by friends and family.
 - One market a weekend, however many lobbies there are.
 
-| | Proposed |
+| | Starting point |
 | --- | --- |
 | Cost | $20,000 a weekend |
 | Crowd | 1 visitor a day for each rented studio, up to 200, and half as many again with all four crafts |
@@ -79,12 +79,6 @@ visitors between 10am and 4pm:
 | 150 | 2 | 8.4 |
 
 It already has about 3,500 visitors a day at weekends, so 1 in 5 is safe.
-
-## Still to decide
-
-1. Whether these numbers and rules feel right.
-2. Whether the market should be held by clicking a lobby, as above, or be a
-   room of its own.
 
 ## Build slices
 

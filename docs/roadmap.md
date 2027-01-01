@@ -49,7 +49,8 @@ express elevators and the Residents' Lounge, and nothing comes after it. Decided
     the floors below, and nobody has to travel to it.
   - **A Makers' Market**, a weekend event in the lobby that brings a crowd
     of shoppers.
-  - The garden and the market are drafted in [rewards-plan.md](rewards-plan.md).
+  - The garden and the market are planned in [rewards-plan.md](rewards-plan.md),
+    agreed on 2027-01-01.
 - 4★ brings more goals to work towards, leading to a 5★.
 
 **5★ asks for three things.** The goals are decided; the numbers are first
@@ -95,10 +96,7 @@ paid every day. First guesses, to tune on real towers:
 $20,000 + $1,000. They cost $2,500 a day to run, against $1,000.
 
 To decide when it's scoped: whether sky lobbies (free) should cost
-something, how far down the garden reaches and what happens to it when
-the tower grows taller, what the market costs and how its crowd gets to
-the shops without swamping the elevators, whether there are
-smaller goals on the way, what time of day the happy goal is checked, what
+something, whether there are smaller goals on the way, what time of day the happy goal is checked, what
 5★ unlocks, and which milestone this belongs to.
 
 ## Entertainment (intended, not yet scoped)
