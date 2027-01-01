@@ -535,3 +535,9 @@ With an accident every weekday, far more than the game ever has (three runs each
 
 **For the playtest:** towers of this size had an accident only about every two months. So it may be
 worth looking at whether players meet all four crafts' stories often enough.
+
+**The day-89 tower** (184 studios, 3 Security offices), for a week in four runs,
+three of them with an accident nearly every weekday: guards were in time for 14 of
+14, in 6–27 minutes, 18 in the middle. 14 of the studios would usually take 30
+minutes or more, most of them on the lowest and highest floors. The elevator wait
+stayed at 9.0 minutes.
