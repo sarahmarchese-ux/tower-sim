@@ -152,7 +152,7 @@ const simulate = (minutes) =>
   }, minutes);
 
 // Scrap Basket, in the Arcade at this tile and floor: opened with a click while
-// it's shut for the night, played with keys and buttons, closed and opened
+// it's shut for the night, picked from the list of games, played with keys and buttons, closed and opened
 // again, finished, and seen on the wall.
 async function playQuilt(tile, floor) {
   const open = () => page.evaluate(() => ArcadeWindow.game !== null);
@@ -171,10 +171,13 @@ async function playQuilt(tile, floor) {
   const p = await spot(tile, floor);
   await page.mouse.move(p.x, p.y);
   await settle();
-  check(/Click it to play Scrap Basket/.test(await page.textContent("#tooltip")), `the arcade's tooltip doesn't say it can be played: "${await page.textContent("#tooltip")}"`);
+  check(/Click it to play Scrap Basket, the quilt game, or Below B10, the dungeon adventure/.test(await page.textContent("#tooltip")), `the arcade's tooltip doesn't say it can be played: "${await page.textContent("#tooltip")}"`);
 
   await clickAt(tile, floor);
-  check(await open() && (await page.isVisible("#quilt-how")), "clicking the arcade didn't open it at how to play");
+  check(await open() && (await page.isVisible("#arcadelist")) && (await page.textContent("#arcadewindow-title")) === "The Arcade", "clicking the arcade didn't open it at the list of games");
+  check((await page.locator("#arcadelist button").allTextContents()).every((text, i) => text.startsWith(["Scrap Basket", "Below B10"][i]) && text.endsWith("Not played yet")), `the list of games reads ${await page.locator("#arcadelist button").allTextContents()}`);
+  await page.click("#arcadelist button >> nth=0");
+  check(await page.isVisible("#quilt-how") && !(await page.isVisible("#arcadelist")), "Scrap Basket doesn't start at how to play");
   check((await page.textContent("#arcadewindow-title")) === "Scrap Basket", "the window has the wrong title");
   await page.keyboard.press("Space"); // presses Start sewing, and nothing else
   await settle();
@@ -207,6 +210,21 @@ async function playQuilt(tile, floor) {
   await page.click("#arcadewindow-pause");
   await settle();
   check((await speed()) === 0 && /paused/.test(await page.textContent("#arcadewindow-clock")) && (await page.textContent("#arcadewindow-pause")) === "Play tower", "the window doesn't show the tower is paused");
+
+  // The row along the top has room for the widest time there is.
+  const wide = await page.evaluate(async () => {
+    const { label } = Clock;
+    const frame = document.querySelector("#arcadewindow .frame");
+    const over = [];
+    for (const day of ["Mon", "Wed"]) {
+      Clock.label = () => `${day} 12:50 PM`;
+      ArcadeWindow._showTower();
+      over.push(frame.scrollWidth - frame.clientWidth);
+    }
+    Clock.label = label;
+    return Math.max(...over);
+  });
+  check(wide === 0, `the window's contents are ${wide} pixels too wide`);
 
   // Turning while an arrow is held doesn't stop the slide, and nothing's drawn
   // while nothing moves.
@@ -331,14 +349,194 @@ async function playQuilt(tile, floor) {
     return SaveGame.load(SaveGame.exportText()) && JSON.stringify(Quilts.snapshot()) === before;
   }), "the quilts didn't survive a save and a reload");
 
-  // A tower that stops after a problem, or goes bankrupt, doesn't shut anyone in.
+}
+
+// Once the games have been played: a tower that stops after a problem, or goes
+// bankrupt, doesn't shut anyone in. Leaves them as if nobody had.
+async function goBankruptPlaying(tile, floor) {
+  const open = () => page.evaluate(() => ArcadeWindow.game !== null);
   await clickAt(tile, floor);
   await page.evaluate(() => { const { clear } = SaveGame; SaveGame.clear = () => {}; UI.showGameOver(); SaveGame.clear = clear; });
   check(!(await open()) && (await page.isVisible("#gameover")), "going bankrupt left the arcade's window open");
   await page.evaluate(() => {
     document.getElementById("gameover").classList.remove("shown");
     Quilts.restore({ best: null, noHurry: false, current: null });
+    Dungeon.restore({ go: null, best: 0, tangles: 0, dice: null });
   });
+}
+
+// Below B10, in the same Arcade, which opens at the quilt game as that was played last:
+// a go with the keys, and another with the mouse, closed and opened in between.
+async function playDungeon(tile, floor) {
+  const go = () => page.evaluate(() => Dungeon.go && structuredClone(Dungeon.go));
+  const speed = () => page.evaluate(() => Clock.speed);
+  const camera = () => page.evaluate(() => `${Camera.x},${Camera.y}`);
+  const ready = () => page.waitForFunction(() => DungeonView._wait === 0, null, { timeout: 5000 });
+  const press = async (...keys) => {
+    for (const key of keys) await page.keyboard.press(key);
+  };
+  // Put the go somewhere, as if it had been played to there.
+  const set = async (put) => {
+    await page.evaluate((put) => {
+      Object.assign(Dungeon.go, { doors: null, fight: null, chest: null }, put);
+      DungeonView._show();
+    }, put);
+  };
+  const text = (id) => page.textContent(`#dungeon-${id}`);
+
+  await page.evaluate(() => UI.setSpeed(0));
+  await clickAt(tile, floor);
+  check(await page.isVisible("#quilt"), "the arcade doesn't open again at the game last played");
+  await page.click("#arcadewindow-games");
+  check(/A quilt in progress · best \d+ points/.test(await page.textContent("#arcadelist button >> nth=0")), "the list doesn't say how the quilt is going");
+  await press("ArrowRight", "ArrowRight", "Space");
+  check((await page.textContent("#arcadewindow-title")) === "Below B10" && (await page.isVisible("#dungeon-card")) && !(await page.isVisible("#quilt")), "the arrows and Space don't pick Below B10, starting with how to play");
+  const view = await camera();
+  await press("Space"); // presses Pick a maker, and nothing else
+  check(!(await page.isVisible("#dungeon-card")) && (await page.isVisible("#dungeon-makers")) && (await go()) === null, "how to play doesn't lead to picking a maker");
+  check(/15% more/.test(await page.textContent('[data-maker="jewellery"]')), "the makers don't say what they're good at");
+
+  // With the keys: pottery, down to two doors.
+  await press("ArrowRight", "Space");
+  let now = await go();
+  check(now.maker === "pottery" && now.floor === 1 && now.phase === "doors" && now.hearts === 14, `picking the second maker began ${JSON.stringify(now)}`);
+  check((await text("hearts")) === "♥ 14/14" && (await text("floor")) === "B11", "the hearts or the floor aren't shown");
+  await ready();
+  await set({ floor: 3, hearts: 6, treasure: 30, doors: [{ room: "monster", kind: "pincushion" }, { room: "rest" }] });
+  check(/Walking Pincushion8 health\nHits for 3 to 6\n◆ 16 if you beat it/.test(await text("door-0")) && /A rest5 hearts back\n♥ 6 → 11/.test(await text("door-1")), `the doors read "${await text("door-0")}" and "${await text("door-1")}"`);
+  await press("ArrowRight", "ArrowLeft", "Space");
+  check((await go()).phase === "fight", "Space didn't open the door picked");
+  await ready();
+  // The dice as they're set say what's coming, and then it comes.
+  await set({ phase: "fight", fight: { kind: "pincushion", health: 8, blow: 5, rolled: [3, 4, 2], hits: [true, true, true], again: true } });
+  check(/hit you for 5/.test(await text("blow")) && /that beats it! ◆ 16/.test(await text("will-hit")) && /never lands/.test(await text("will-hurt")), "the fight doesn't say that all three dice would beat it");
+  await press("ArrowRight", "ArrowDown");
+  check(JSON.stringify((await go()).fight.hits) === "[true,false,true]" && /Block/.test(await page.textContent('[data-die="1"]')) && /Hit/.test(await page.textContent('[data-die="0"]')), "Down didn't set the second die to block");
+  check(/You hit for 5: its health 8 → 3/.test(await text("will-hit")) && /You block 4 of 5: ♥ 6 → 5/.test(await text("will-hurt")), `the fight says "${await text("will-hit")}" and "${await text("will-hurt")}"`);
+  for (let i = 0; i < 4; i++) await page.keyboard.down("Space"); // held, it's one round
+  await page.keyboard.up("Space");
+  now = await go();
+  check(now.hearts === 5 && now.fight.health === 3 && /You hit the Walking Pincushion for 5. It gets you for 1 heart/.test(await text("say")), `the round left ${JSON.stringify(now)} and said "${await text("say")}"`);
+  // A choice made in the same breath as the last isn't taken.
+  await press("Space");
+  check(JSON.stringify(await go()) === JSON.stringify(now), "a second press straight after the first fought another round unseen");
+  await ready();
+  await press("ArrowRight", "ArrowRight", "ArrowRight", "Space");
+  check((await go()).fight.again === false && (await page.isDisabled("#dungeon-again")), "Roll again can't be picked and pressed with the keys");
+  check((await speed()) === 0 && (await camera()) === view, "the keys reached the tower behind the dungeon");
+
+  // A die can be turned over at once, though, and it's the one picked.
+  await page.evaluate(() => Object.assign(DungeonView, { _wait: 400, _picked: 0 }));
+  await page.click('[data-die="2"]');
+  check((await go()).fight.hits[2] === false && /picked/.test(await page.getAttribute('[data-die="2"]', "class")), "a die can't be turned over just after a round");
+
+  // The tower's messages go over the picture, and nothing else.
+  await page.evaluate(() => UI.announce("A long message from the tower. ".repeat(9)));
+  for (const size of [{ width: 1280, height: 800 }, { width: 740, height: 360 }, { width: 375, height: 667 }]) {
+    await page.setViewportSize(size);
+    await settle();
+    const wrong = await page.evaluate(dungeonAstray);
+    check(wrong.length === 0, `at ${size.width}x${size.height}, in a fight with a message showing: ${wrong}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.click("#banner");
+  check(!(await page.isVisible("#banner")), "a message over the picture can't be dismissed");
+  await ready();
+
+  // Nothing moves by itself, and closed and opened again it's the same.
+  const left = await page.evaluate(() => JSON.stringify(Dungeon.snapshot()));
+  await page.keyboard.press("Escape");
+  check(!(await page.isVisible("#arcadewindow")), "Escape didn't close the dungeon");
+  await page.waitForTimeout(600);
+  check(await page.evaluate((left) => SaveGame.load(SaveGame.exportText()) && JSON.stringify(Dungeon.snapshot()) === left, left), "the go didn't survive closing, a save and a reload");
+  await clickAt(tile, floor);
+  check((await page.isVisible("#dungeon-fight")) && !(await page.isVisible("#dungeon-card")), "opened again, the fight isn't where it was left");
+  await page.waitForTimeout(600);
+  check((await page.evaluate(() => JSON.stringify(Dungeon.snapshot()))) === left, "the fight went on by itself");
+
+  // With the mouse: the dice, the last blow, and up to the stairs.
+  await set({ phase: "fight", fight: { kind: "pincushion", health: 4, blow: 5, rolled: [3, 1, 4], hits: [true, true, true], again: false } });
+  await page.click('[data-die="2"]');
+  await page.click('[data-die="0"]');
+  await page.click('[data-die="0"]');
+  check(JSON.stringify((await go()).fight.hits) === "[true,true,false]", "clicking a die doesn't turn it over, and back");
+  await page.click("#dungeon-fight");
+  now = await go();
+  check(now.phase === "stairs" && now.treasure === 46 && /You beat the Walking Pincushion, and find ◆ 16/.test(await text("say")), `beating it left ${JSON.stringify(now)}`);
+  await ready();
+  await page.click("#dungeon-deeper");
+  check((await go()).floor === 4 && (await text("floor")) === "B14", "Deeper didn't go down a floor");
+  await ready();
+  // A door in the picture opens too; then a chest.
+  await set({ phase: "doors", doors: [{ room: "rest" }, { room: "chest" }] });
+  const scene = await page.locator("#dungeon-scene").boundingBox();
+  const at = await page.evaluate(({ width, height }) => {
+    const { size, left, top } = DungeonView._stage(width, height);
+    return { x: left + 225 * size, y: top + 120 * size };
+  }, scene);
+  await page.mouse.click(scene.x + at.x, scene.y + at.y);
+  check((await go()).phase === "chest" && /Drawer 1 of 3. Roll 2 or more to find ◆ 13. A 1 is the trap: ♥ 5 → 4/.test(await text("odds")), `a click on the door in the picture left "${await text("odds")}"`);
+  await ready();
+  await page.evaluate(() => (Dungeon.dice = 5));
+  await page.click("#dungeon-drawer");
+  check(/You roll a \d/.test(await text("say")), `opening a drawer said "${await text("say")}"`);
+  await ready();
+  await set({ phase: "chest", chest: { opened: 1 } });
+  await page.click("#dungeon-leave");
+  await ready();
+  const { treasure } = await go();
+  await page.click("#dungeon-home");
+  check((await page.isVisible("#dungeon-new")) && new RegExp(`Home from B14, with all ◆ ${treasure} of your treasure. That's your best yet!`).test(await text("verdict")), `going home said "${await text("verdict")}"`);
+  check((await text("best")) === String(treasure), "the best treasure isn't shown");
+  await ready();
+
+  // Another go, to the Great Tangle; and one that ends in the laundry basket.
+  for (const [health, hearts, says] of [[3, 9, /You've beaten the Great Tangle!/], [36, 1, /carried back up in a laundry basket, with ◆ 20 of your ◆ 40/]]) {
+    await page.click("#dungeon-new");
+    await ready();
+    await page.click('[data-maker="woodwork"]');
+    await ready();
+    await set({ phase: "stairs", floor: 9, treasure: 40, hearts });
+    check(/Deeper, to B20The Great Tangle: 36 health/.test(await text("deeper")), "the stairs to B20 don't say what's there");
+    await page.click("#dungeon-deeper");
+    await page.evaluate((health) => {
+      Object.assign(Dungeon.go.fight, { health, blow: 12 });
+      DungeonView._show();
+    }, health);
+    await ready();
+    check(health < 9 || /You'd be carried out!/.test(await text("will-hurt")), "the fight doesn't warn that it would be the end");
+    await page.click("#dungeon-fight");
+    check(says.test(await text("verdict")), `that go ended with "${await text("verdict")}"`);
+    await ready();
+  }
+  check((await text("tangles")) === "1" && (await text("best")) === "140", "the Great Tangle, or its 100 treasure, wasn't counted");
+  // Every picture there is can be drawn.
+  await page.evaluate(() => {
+    for (const kind of Object.keys(DUNGEON_MONSTERS)) for (const t of [0, 1.5, 4.2]) paintMonster(byId("dungeon-scene").getContext("2d"), kind, 100, 100, 1, t);
+  });
+  await page.click("#arcadewindow-games");
+  check(/best treasure 140 · 1 Great Tangle beaten/.test(await page.textContent("#arcadelist button >> nth=1")), "the list doesn't say how the dungeon is going");
+  await page.keyboard.press("Escape");
+}
+
+// What's wrong with the dungeon's layout, run in the page: buttons off the screen
+// or too small for a finger, and anything needed that's under a message.
+function dungeonAstray() {
+  const boxOf = (el) => el.getBoundingClientRect();
+  const shown = (selector) => [...document.querySelectorAll(selector)].filter((el) => el.offsetParent);
+  const name = (el) => el.id || el.dataset.die || el.className || el.textContent;
+  const astray = shown("#arcadewindow button, #dungeon-say, #dungeon-blow, #dungeon-will, #dungeon-status").filter((el) => {
+    const box = boxOf(el);
+    return box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight || (el.tagName === "BUTTON" && (box.height < 38 || box.width < 38));
+  });
+  const frame = document.querySelector("#arcadewindow .frame");
+  if (frame.scrollWidth > frame.clientWidth) astray.push(frame);
+  const news = boxOf(document.getElementById("banner"));
+  const hidden = !document.getElementById("banner").classList.contains("shown") ? [] : shown("#arcadewindow .head, #dungeon-status, #dungeon-say, #dungeon-panel, #dungeon-card, #arcadelist .games").filter((el) => {
+    const box = boxOf(el);
+    return box.left < news.right - 1 && box.right > news.left + 1 && box.top < news.bottom - 1 && box.bottom > news.top + 1;
+  });
+  return [...astray.map((el) => `${name(el)} is off the screen or too small`), ...hidden.map((el) => `${name(el) || el.className} is under the message`)];
 }
 
 try {
@@ -1621,9 +1819,10 @@ try {
     await settle();
   });
 
+  // Three steps with the same arcade, on a stretch of 3F and 6F of its own, past the
+  // rest of the tower. It's taken down after the last.
+  let arcadeBefore = null;
   await step("an Arcade on 2F or 3F at 4★, refused higher up", async () => {
-    // On a stretch of 3F and 6F of its own, past the rest of the tower. Taken
-    // down after.
     const before = await page.evaluate(() => {
       const kept = { stars: Ratings.stars, money: World.money, y: Camera.y, speed: Clock.speed, right: Math.max(...World.floors.get(2)) + 1 };
       UI.setSpeed(0);
@@ -1634,6 +1833,7 @@ try {
       Camera.y -= 3 * Grid.FLOOR_HEIGHT;
       return kept;
     });
+    arcadeBefore = before;
     const at = before.right + 1;
     const tipAt = async (tile, floor) => {
       await page.mouse.move(5, 5);
@@ -1675,14 +1875,20 @@ try {
     });
     tip = await tipAt(at + 4, 2);
     check(/^Arcade · closed \(open 11am–11pm\)/.test(tip), `the shut arcade's tooltip reads "${tip}"`);
-    await playQuilt(at + 4, 2);
+  });
+
+  await step("Scrap Basket, in the Arcade", () => playQuilt(arcadeBefore.right + 5, 2));
+
+  await step("Below B10, in the Arcade", async () => {
+    await playDungeon(arcadeBefore.right + 5, 2);
+    await goBankruptPlaying(arcadeBefore.right + 5, 2);
     await page.evaluate((kept) => {
       for (const floor of [5, 2]) for (let tile = kept.right; tile <= kept.right + 17; tile++) while (World.demolishAt(floor, tile).ok);
       Ratings.stars = kept.stars;
       World.money = kept.money;
       Camera.y = kept.y;
       UI.setSpeed(kept.speed);
-    }, before);
+    }, arcadeBefore);
     await page.mouse.move(5, 5);
     await settle();
   });
@@ -2114,6 +2320,7 @@ try {
     // Scrap Basket by touch, upright and on its side: everything fits, and a
     // finger held on a button repeats it.
     await tab.evaluate(() => ArcadeWindow.open());
+    await tab.tap("#arcadelist button >> nth=0");
     await tab.tap("#quilt-start");
     await tab.tap("#quilt-time");
     for (const size of [{ width: 375, height: 620 }, { width: 667, height: 340 }, { width: 375, height: 420 }]) {
@@ -2130,6 +2337,57 @@ try {
       const sewn = await tab.evaluate(() => Quilts.current.sewn);
       await tab.tap('[data-action="drop"]');
       check((await tab.evaluate(() => Quilts.current.sewn)) === sewn + 1, "a tap on Drop didn't drop one patch");
+    }
+
+    // Below B10 by touch: each screen of it fits, a message showing or not, and taps play it.
+    await tab.tap("#arcadewindow-games");
+    await tab.tap("#arcadelist button >> nth=1");
+    const ready = () => tab.waitForFunction(() => DungeonView._wait === 0, null, { timeout: 5000 });
+    for (const size of [{ width: 375, height: 667 }, { width: 740, height: 360 }]) {
+      await tab.setViewportSize(size);
+      const fits = async (what) => {
+        for (const message of ["", "A long message from the tower. ".repeat(6)]) {
+          await tab.evaluate((message) => (message ? UI.announce(message) : document.getElementById("banner").classList.remove("shown")), message);
+          await tab.waitForTimeout(50);
+          const wrong = await tab.evaluate(dungeonAstray);
+          check(wrong.length === 0, `on a phone ${size.width} wide, ${what}${message && " with a message showing"}: ${wrong}`);
+        }
+      };
+      if (await tab.isVisible("#dungeon-start")) {
+        await fits("how to play");
+        await tab.tap("#dungeon-start");
+      } else {
+        await tab.tap("#dungeon-new");
+        await ready();
+      }
+      await fits("picking a maker");
+      await tab.tap('[data-maker="sewing"]');
+      await fits("the doors");
+      await tab.evaluate(() => {
+        Object.assign(Dungeon.go, { floor: 9, doors: [{ room: "monster", kind: "crackedJug" }, { room: "chest" }] });
+        DungeonView._show();
+      });
+      await ready();
+      await tab.tap("#dungeon-door-0");
+      await ready();
+      await tab.tap('[data-die="0"]');
+      check(await tab.evaluate(() => Dungeon.is("fight") && !Dungeon.go.fight.hits[0]), "taps don't open a door and turn a die over");
+      await fits("a fight");
+      await tab.evaluate(() => (Dungeon.go.fight.health = 1));
+      await tab.tap("#dungeon-fight");
+      await ready();
+      await fits("the stairs");
+      await tab.evaluate(() => {
+        Object.assign(Dungeon.go, { phase: "chest", chest: { opened: 2 }, hearts: 1 });
+        DungeonView._show();
+      });
+      await fits("a chest");
+      await tab.tap("#dungeon-leave");
+      await ready();
+      await tab.tap("#dungeon-home");
+      await ready();
+      check(await tab.evaluate(() => Dungeon.go.end === "home"), "a tap on Go home didn't");
+      await fits("home again");
     }
     await phone.close();
   });

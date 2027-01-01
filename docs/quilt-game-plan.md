@@ -7,7 +7,8 @@ Its name is Scrap Basket.
 
 ## Decided before this plan
 
-- It opens in a window by clicking a built arcade with nothing picked. The
+- It opens in a window by clicking a built arcade with nothing picked (and then, since the
+  second game was built, choosing it from the list). The
   tower carries on behind, its messages still show, and there's a pause button
   for the tower.
 - Patches fall, and you fit them into a quilt. Its name, look and rules are

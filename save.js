@@ -52,6 +52,10 @@
 // nothing to keep. Damaged quilts are dropped and the tower still loads: a
 // little game isn't worth losing a tower over.
 //
+// The dungeon adventure (dungeon.js) has `dungeon` in just the same way: its
+// dice, the best treasure, how many Great Tangles are beaten, and the go in
+// progress. It's left out until somebody has played.
+//
 // Incidents (milestone 16) work the same way. `incidents` holds when they
 // begin, today's roll of the dice and the one happening now, if any, with
 // its rooms (or, for a stuck elevator, its shaft) and guard as ids; it's left out until the notice that starts the
@@ -230,6 +234,7 @@ const SaveGame = {
       incidents: Incidents.startsAt === null ? undefined : this.incidentsSnapshot(),
       market: this.marketSnapshot(),
       quilts: Quilts.snapshot(),
+      dungeon: Dungeon.snapshot(),
     };
   },
 
@@ -580,6 +585,7 @@ const SaveGame = {
         Object.assign(market, { booking, running, till, last });
       }
       const quilts = Quilts.parse(data.quilts);
+      const dungeon = Dungeon.parse(data.dungeon);
       const camera = { x: number(data.camera.x), y: number(data.camera.y) };
       // New rooms, shafts and people get ids past every one in use.
       const worldNextId = Math.max(number(data.world.nextId), Math.max(0, ...ids) + 1);
@@ -610,6 +616,7 @@ const SaveGame = {
         Object.assign(Market, market);
         Market.reset();
         Quilts.restore(quilts);
+        Dungeon.restore(dungeon);
         Camera.x = camera.x;
         Camera.y = camera.y;
         RooftopGarden.reset(); // after the clock and the building are in
