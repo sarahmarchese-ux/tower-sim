@@ -49,6 +49,7 @@ express elevators and the Residents' Lounge, and nothing comes after it. Decided
     the floors below, and nobody has to travel to it.
   - **A Makers' Market**, a weekend event in the lobby that brings a crowd
     of shoppers.
+  - The garden and the market are drafted in [rewards-plan.md](rewards-plan.md).
 - 4★ brings more goals to work towards, leading to a 5★.
 
 **5★ asks for three things.** The goals are decided; the numbers are first
