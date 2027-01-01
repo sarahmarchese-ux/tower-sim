@@ -328,3 +328,12 @@ kitchens out of reach of the nurse and too far to walk from. In both towers
 the kitchens are spread over the whole width, and one clinic's 60 tiles cover
 about 60% of its floors in the day-61 tower. So where it goes matters, and a
 tower this wide has a use for a second one.
+
+**The day-89 tower** (645 people, 14 floors, 374 tiles wide), for a week, two
+runs each, with no clinic, one on 6F or a second on 9F as well. The clinics
+saw 6 people a day with one and 14–16 with two. People in the red each morning
+(26–28% of makers and residents), average stress and the 9-minute elevator
+wait were the same in all three. With a late fire every day, in one run each,
+hurt people recovered in 1.4 days on average with two clinics and 3.1 with
+none. So in a tower this busy a clinic is for the hurt, and barely touches
+everyday stress.
