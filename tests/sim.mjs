@@ -28,7 +28,7 @@ const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf
 // as properties, so the script hands them over itself.
 const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
-  SnackBars, Hotels, Housekeeping, Security, Amenities, Decorations, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
+  SnackBars, Hotels, Housekeeping, Security, Amenities, RooftopGarden, Decorations, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
   RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, howToReach, parkingSpaces, roomWidth, roomCost,
   STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES };`;
 
@@ -83,6 +83,7 @@ function newGame(seed = 1) {
       G.Hotels.update();
       G.Security.update();
       G.Stress.update(step);
+      G.RooftopGarden.update();
       G.Economy.update();
       G.Ratings.update();
       G.Parking.update(step);
@@ -1873,6 +1874,246 @@ test("what a Lounge, a Common Room, a condo and a studio say about it, and a sav
   check(strip(H.SaveGame.exportText()) === strip(saved), "a save with a lounge and a common room saves differently once loaded");
   const studios = H.World.rooms.filter((r) => r.type === "pottery" && H.Amenities.isInReach(r)).map((r) => r.floor).join();
   check(studios === "7,8,9,10,11", `once loaded, the common room reaches studios on ${studios}`);
+});
+
+// --- The Rooftop Garden (docs/rewards-plan.md) ------------------------------
+
+// The amenity tower (12 floors, a condo and a studio on each from 2F up),
+// with a garden on the top floor, 12F, reaching 7F–11F. It's 7pm unless
+// `hour` says otherwise, and the notices go to `notices`.
+function gardenTower({ garden = true, hour = 19 } = {}) {
+  const tower = amenityTower();
+  const { G } = tower;
+  const notices = [];
+  G.ctx.UI.announce = (text) => notices.push(text);
+  G.Clock.totalMinutes = hour * 60;
+  G.RooftopGarden.reset();
+  if (garden) build(G, G.World.placeRoom("roofGarden", 11, 30), "a garden on 12F");
+  // Sets everyone's stress, then moves the clock to `to` (an hour of day 0)
+  // and lets the garden look; returns the floors whose people lost something.
+  const liftedAt = (to, who = tower.resident) => {
+    const floors = [...Array(11).keys()].map((i) => i + 1);
+    for (const f of floors) who(f).stress = 50;
+    G.Clock.totalMinutes = to * 60;
+    G.RooftopGarden.update();
+    return floors.filter((f) => who(f).stress < 50).join();
+  };
+  return { ...tower, notices, liftedAt, garden: () => room(G, "roofGarden") };
+}
+
+test("the Rooftop Garden: 4★, $300,000, 16 tiles, and only on the top floor", () => {
+  const { G } = gardenTower({ garden: false });
+  const reason = (floor, tile = 30) => G.World.canPlaceRoom("roofGarden", floor, tile).reason;
+  G.Ratings.stars = 3;
+  check(reason(11) === "Rooftop Gardens unlock at 4★: grow the tower to 600 people, 15 floors high", `at 3★ a garden says "${reason(11)}"`);
+  G.Ratings.stars = 4;
+  const roof = "The Rooftop Garden needs open sky: build it on the top floor, 12F";
+  G.World.buildFloorRun(-1, 0, 99);
+  for (const floor of [10, 5, 0, -1, 12]) check(reason(floor) === roof, `on floor ${floor}: "${reason(floor)}"`);
+
+  // Bare floor counts as built: one tile higher up makes that the top floor.
+  G.World.buildFloorRun(12, 99, 99);
+  check(reason(11) === "The Rooftop Garden needs open sky: build it on the top floor, 13F", `under one tile of floor: "${reason(11)}"`);
+  check(reason(12) === "Build the floor here first", `on a scrap of roof: "${reason(12)}"`);
+  build(G, G.World.demolishAt(12, 99), "demolishing the tile");
+
+  // A sky lobby can share the floor.
+  G.ROOM_TYPES.skyLobby.everyFloors = 12;
+  build(G, G.World.placeRoom("skyLobby", 11, 50, 20), "a sky lobby on 12F");
+  const money = G.World.money;
+  build(G, G.World.placeRoom("roofGarden", 11, 30), "a garden on 12F");
+  check(money - G.World.money === 300000, `a garden cost ${money - G.World.money}`);
+  check(G.World.roomAt(11, 45)?.type === "roofGarden" && G.World.roomAt(11, 46)?.type !== "roofGarden", "a garden isn't 16 tiles wide");
+
+  // A tower that's only a ground floor has no roof for it.
+  const H = newGame();
+  H.money(1e9);
+  H.Ratings.stars = 4;
+  H.World.buildFloorRun(0, 0, 40);
+  const ground = H.World.canPlaceRoom("roofGarden", 0, 0).reason;
+  check(ground === "The Rooftop Garden needs open sky: build it on 2F or higher: build a floor above the ground floor first", `in a one-floor tower: "${ground}"`);
+});
+
+test("at 8pm, residents and guests at home on the 5 floors below a garden lose 4 stress", () => {
+  const { G, resident, maker, liftedAt, garden } = gardenTower();
+  check(liftedAt(19.99) === "", "the lift came before 8pm");
+  const atEight = liftedAt(20);
+  check(atEight === "6,7,8,9,10", `at 8pm, condos on floors ${atEight} were lifted`);
+  check(resident(6).stress === 46, `the lift took ${50 - resident(6).stress}`);
+  check(liftedAt(21) === "" && liftedAt(23.9) === "", "a second lift the same evening");
+  // Next evening, once more, all the way along the floor (the condos are at
+  // one end, the garden 30 tiles along). Makers don't get it.
+  check(liftedAt(24 + 20, maker) === "", "makers got the lift");
+
+  // Not at home: out, at dinner, on the way, or moving in or out.
+  let day = 2;
+  const next = () => 24 * day++ + 20;
+  for (const change of [{ state: "offsite" }, { state: "eating" }, { state: "walking" }, { movingIn: true }, { movingOut: true }]) {
+    Object.assign(resident(8), { state: "inRoom", movingIn: false, movingOut: false }, change);
+    check(liftedAt(next()) === "6,7,9,10", `a resident with ${JSON.stringify(change)} was lifted`);
+  }
+  Object.assign(resident(8), { state: "inRoom", movingIn: false, movingOut: false });
+
+  // A hotel guest in their room gets it too.
+  build(G, G.World.placeRoom("single", 9, 55), "a single room on 10F");
+  const guest = { id: 5000, role: "guest", room: G.World.roomAt(9, 55), slot: 0, state: "inRoom", stress: 30, floor: 9, x: 56, movingIn: false, movingOut: false };
+  G.World.setRoomStatus(guest.room, "occupied");
+  G.People.list.push(guest);
+  liftedAt(next());
+  check(guest.stress === 26, `a guest went from 30 to ${guest.stress}`);
+
+  // Never below 0, and someone hurt no lower than 25, as ever.
+  G.Clock.totalMinutes = next() * 60 - 60;
+  G.RooftopGarden.update();
+  resident(6).stress = 1.5;
+  resident(7).stress = 27;
+  resident(7).hurtUntil = G.Clock.totalMinutes + 3 * G.MINUTES_PER_DAY;
+  G.Clock.totalMinutes += 60;
+  G.RooftopGarden.update();
+  check(resident(6).stress === 0 && resident(7).stress === G.HURT_STRESS, `1.5 went to ${resident(6).stress}, and someone hurt at 27 to ${resident(7).stress}`);
+  delete resident(7).hurtUntil;
+
+  // Noise is no matter, and it adds to a lounge: a one-off, apart from rest.
+  build(G, G.World.placeRoom("lounge", 9, 62), "a lounge on 10F");
+  build(G, G.World.placeRoom("woodwork", 9, 26), "a woodwork studio next door to the condo");
+  // Two gardens count once.
+  build(G, G.World.placeRoom("roofGarden", 11, 60), "a second garden");
+  G.Clock.totalMinutes = next() * 60;
+  for (const f of [8, 9]) resident(f).stress = 50;
+  G.RooftopGarden.update();
+  check(resident(8).stress === 46 && resident(9).stress === 46, `with a lounge, noise and two gardens: ${resident(8).stress} and ${resident(9).stress}`);
+  check(/^Another Rooftop Garden/.test(G.RooftopGarden.warning(garden())), "a second garden doesn't warn");
+});
+
+test("the 8pm lift happens once: across saving and reloading, at any pace, and from the next evening if built late", () => {
+  // Saved either side of 8pm, and run on: one lift each, the same as unsaved.
+  for (const hour of [19.5, 20 - 1 / 240, 20, 20.5]) {
+    const { G, resident } = gardenTower();
+    G.People.update = () => {}; // everyone stays put, with nothing to add to their stress
+    G.Economy.update = () => {};
+    const stress = (H) => H.People.list.filter((p) => p.role === "resident").map((p) => p.stress);
+    G.run(hour * 60 - G.Clock.totalMinutes);
+    const H = newGame();
+    H.People.update = () => {};
+    H.Economy.update = () => {};
+    check(H.SaveGame.load(G.SaveGame.exportText()), `a save at ${hour} didn't load`);
+    for (const game of [G, H]) game.run(22 * 60 - game.Clock.totalMinutes);
+    // Two hours of rest (1 stress off) and one lift of 4, above 7F.
+    const lost = 50 - H.World.rooms.filter((r) => r.type === "condo" && r.floor === 8).map((r) => H.People.list.find((p) => p.room === r).stress)[0];
+    const expected = 4 + G.REST_PER_HOUR * (22 - 19);
+    check(Math.abs(lost - expected) < 0.01 && stress(H).join() === stress(G).join(), `saved at ${hour}, reloaded lost ${lost} (expected ${expected}); unsaved ${50 - resident(8).stress}`);
+  }
+
+  // However big the step that passes 8pm, it's one lift, and it isn't missed.
+  const { liftedAt, resident } = gardenTower({ hour: 7 });
+  check(liftedAt(23) === "6,7,8,9,10" && resident(6).stress === 46, "a long step past 8pm didn't give one lift");
+
+  // Built just after 8pm, it waits for tomorrow.
+  const late = gardenTower({ garden: false });
+  check(late.liftedAt(20) === "", "lifted with no garden");
+  late.G.Clock.totalMinutes = 20 * 60 + 1;
+  build(late.G, late.G.World.placeRoom("roofGarden", 11, 30), "a garden at 8:01pm");
+  check(late.liftedAt(22) === "", "a garden built after 8pm lifted that night");
+  check(late.liftedAt(44) === "6,7,8,9,10", "and it didn't lift the next evening");
+});
+
+test("floor above a garden stops it: no lift, no upkeep, one notice, all its money back", () => {
+  const { G, notices, liftedAt, garden } = gardenTower();
+  const midnight = (day) => {
+    const money = G.World.money;
+    G.Economy.lastTallyDay = day;
+    G.Economy.tally();
+    return money - G.World.money;
+  };
+  // Upkeep for an evening open to the sky, and only then.
+  build(G, G.World.demolishAt(0, 4), "demolishing the elevator"); // so the garden's upkeep is all there is to pay
+  liftedAt(20);
+  check(midnight(1) === 4000, "an open garden didn't cost $4,000 a day");
+  check(G.RooftopGarden.demolishNote(garden()) === "Demolish the Rooftop Garden: $150,000 back", `open: "${G.RooftopGarden.demolishNote(garden())}"`);
+  check(/reaches 7F–11F: 5 residents and 0 guests live there · at 8pm each day, those at home there lose 4 stress · open sky · \$4,000 a day to run · nobody has to visit it$/.test(G.RooftopGarden.describe(garden())), `open it says "${G.RooftopGarden.describe(garden())}"`);
+  check(G.RooftopGarden.describeRoom(G.World.roomAt(6, 10)) === "Rooftop Garden above: 4 stress off at home at 8pm", "a condo in reach doesn't say so");
+  check(G.RooftopGarden.describeRoom(G.World.roomAt(5, 10)) === null, "a condo out of reach says it's in reach");
+
+  // One tile of bare floor above, anywhere.
+  G.World.buildFloorRun(12, 99, 99);
+  check(!G.RooftopGarden.hasOpenSky(garden()), "floor above didn't cover it");
+  G.World.buildFloorRun(12, 98, 98);
+  G.World.buildFloorRun(13, 98, 98);
+  check(notices.length === 1 && /^Your Rooftop Garden on 12F has lost its open sky.*\$300,000/.test(notices[0]), `notices: ${JSON.stringify(notices)}`);
+  check(liftedAt(44) === "", "a covered garden lifted");
+  check(midnight(2) === 0, "a covered garden charged upkeep");
+  check(/no open sky, so it isn't working/.test(G.RooftopGarden.describe(garden())) && /\$300,000 back/.test(G.RooftopGarden.warning(garden())), "its tooltip doesn't say it's covered");
+  check(G.RooftopGarden.describeRoom(G.World.roomAt(6, 10)) === null, "a condo still counts on a covered garden");
+  check(G.RooftopGarden.demolishNote(garden()) === "Demolish the Rooftop Garden: all $300,000 back, as it has lost its sky", `covered: "${G.RooftopGarden.demolishNote(garden())}"`);
+
+  // A save made while it's covered says nothing new when it's loaded.
+  G.Economy.lastTallyDay = G.Clock.day; // (put back after the tallies by hand)
+  const everyone = G.People.list;
+  G.People.list = []; // (they were put there by hand, without all a save needs)
+  const H = newGame();
+  const told = [];
+  H.ctx.UI.announce = (text) => told.push(text);
+  check(H.SaveGame.load(G.SaveGame.exportText()), "a save with a covered garden didn't load");
+  H.World.buildFloorRun(12, 97, 97);
+  check(!told.length && !H.RooftopGarden.hasOpenSky(room(H, "roofGarden")), `loading it announced ${JSON.stringify(told)}`);
+
+  // Take the floor away and it works again; cover it again and it says so again.
+  for (const [floor, tile] of [[13, 98], [12, 98], [12, 99]]) build(G, G.World.demolishAt(floor, tile), "demolishing the floor above");
+  G.People.list = everyone;
+  check(liftedAt(68) === "6,7,8,9,10", "uncovered, it didn't work again");
+  G.World.buildFloorRun(12, 99, 99);
+  check(notices.length === 2, `covered twice, ${notices.length} notices`);
+
+  // Demolished after its lift, it pays for the evening there and then.
+  build(G, G.World.demolishAt(12, 99), "the floor above");
+  liftedAt(92);
+  G.World.buildFloorRun(12, 99, 99);
+  check(/all \$300,000 back, as it has lost its sky, less \$4,000 upkeep for this evening$/.test(G.RooftopGarden.demolishNote(garden())), `after 8pm: "${G.RooftopGarden.demolishNote(garden())}"`);
+  const evening = G.World.money;
+  build(G, G.World.demolishAt(11, 30), "a garden after its lift");
+  check(G.World.money - evening === 296000, `demolishing it after its lift gave ${G.World.money - evening}`);
+  build(G, G.World.demolishAt(12, 99), "the floor above");
+  build(G, G.World.placeRoom("roofGarden", 11, 30), "the garden back");
+  G.World.buildFloorRun(12, 99, 99);
+
+  // Building, covering and demolishing never makes money.
+  build(G, G.World.demolishAt(12, 99), "the floor above");
+  build(G, G.World.demolishAt(11, 30), "the garden");
+  const before = G.World.money;
+  build(G, G.World.placeRoom("roofGarden", 11, 30), "a garden again");
+  G.World.buildFloorRun(12, 99, 99);
+  build(G, G.World.demolishAt(11, 30), "a covered garden");
+  build(G, G.World.demolishAt(12, 99), "the floor above");
+  check(G.World.money === before - 100, `build, cover, demolish changed money by ${G.World.money - before}`);
+});
+
+test("a garden's upkeep note is saved between 8pm and midnight, and the day-61 and day-85 towers can have one", () => {
+  const strip = (text) => JSON.stringify({ ...JSON.parse(text), savedAt: 0 });
+  for (const name of ["day-61", "day-85"]) {
+    const text = fs.readFileSync(path.join(ROOT, "tests", "saves", `${name}.json`), "utf8");
+    const G = newGame();
+    check(G.SaveGame.load(text), `the ${name} save didn't load`);
+    check(!G.SaveGame.exportText().includes("upkeepDue"), `${name} gained a garden's note`);
+    G.Ratings.stars = 4;
+    G.money(1e9);
+    const top = G.World.height() - 1;
+    const roof = top + 1;
+    G.World.buildFloorRun(roof, 60, 90);
+    build(G, G.World.placeRoom("roofGarden", roof, 60), `a garden on ${name}`);
+    const day = G.Clock.day;
+    G.runTo(day, 21);
+    const saved = G.SaveGame.exportText();
+    check(JSON.parse(saved).world.rooms.find((r) => r.type === "roofGarden").upkeepDue === true, `${name}: no upkeep note at 9pm`);
+    const H = newGame();
+    check(H.SaveGame.load(saved), `${name} with a garden didn't load`);
+    check(strip(H.SaveGame.exportText()) === strip(saved), `${name} with a garden saves differently once loaded`);
+    H.runTo(day + 1, 1);
+    check(!H.SaveGame.exportText().includes("upkeepDue"), `${name}: the note is still there after midnight`);
+
+    const damaged = JSON.parse(saved);
+    damaged.world.rooms.find((r) => r.type === "lobby").upkeepDue = true;
+    check(!newGame().SaveGame.parse(JSON.stringify(damaged), true), "a save with upkeep due on a lobby loaded");
+  }
 });
 
 // --- Incidents: kitchen fires, and guards who respond (milestone 16) --------
@@ -4570,7 +4811,7 @@ test("4★ needs both 600 people and 15 floors, and is never lost", () => {
   build(G, G.World.buildFloorRun(14, 0, 9), "15F");
   G.Ratings.update();
   check(G.Ratings.stars === 4, `600 people in 15 floors made ${G.Ratings.stars}★, not 4★`);
-  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators, sky lobbies and the Residents' Lounge unlock\./.test(banners[0]),
+  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators, sky lobbies, the Residents' Lounge and the Rooftop Garden unlock\./.test(banners[0]),
     `the 4★ banner: ${JSON.stringify(banners)}`);
   check(G.Ratings.nextTarget() === null, "there's a target after 4★");
 

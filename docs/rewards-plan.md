@@ -1,8 +1,9 @@
 # 4★ rewards plan: the Rooftop Garden and the Makers' Market
 
 Drafted and agreed on 2027-01-01. Both are 4★ perks (see "4★ rewards and the
-road to 5★" in [roadmap.md](roadmap.md)). Nothing here is built yet. The
-rules are decided; the numbers are starting points, to tune in playtests.
+road to 5★" in [roadmap.md](roadmap.md)). The Rooftop Garden is built and
+waiting to be playtested; the Makers' Market isn't built yet. The rules are
+decided; the numbers are starting points, to tune in playtests.
 
 ## The Rooftop Garden
 
@@ -39,6 +40,37 @@ A trial in the day-103 tower, over mornings 3 to 9, as if a garden reached
 
 So 4 is the starting point: enough to notice, without taking over from the
 elevators.
+
+The day-103 tower already has bare floor on 16F, above a sky lobby on 15F, so
+its top floor is 16F and a garden there would reach 11F to 15F, not the 10F to
+14F of the trial.
+
+### As built
+
+- **Top floor** means the highest built floor, bare floor included. It reaches
+  the 5 floors below it, not its own floor, so a condo beside the garden gets
+  nothing.
+- **Who gets the lift:** condo residents and hotel guests in their own room at
+  8pm. Noise and incidents don't stop it. Someone hurt goes no lower than 25
+  stress, as with rest.
+- **Upkeep** ($4,000) is paid at midnight for each evening the garden was open
+  to the sky at 8pm. So a covered garden costs nothing, and neither does one
+  built after 8pm, until the next evening. Demolishing it between 8pm and
+  midnight pays that evening's $4,000 there and then, or building over it,
+  demolishing it and building it again would get the lift for about $100.
+- **Covered,** it says so on the room, in its tooltip and in one notice, and
+  demolishing it gives all $300,000 back.
+- A condo or hotel room in reach says so in its tooltip.
+- It blocks elevator shafts and stairs through its 16 tiles, like the lounge.
+
+In test runs (five each, mornings 3 to 16) with the two saved towers given 4★:
+
+| | Residents in reach, average stress | All residents | In the red |
+| --- | --- | --- | --- |
+| Day-61, no garden | 10–16 | 9–11 | 3–6% |
+| Day-61, garden on 14F (42 residents in reach) | 7–10 | 7–9 | 2–4% |
+| Day-85, no garden | 24–29 | 20–24 | 12–19% |
+| Day-85, garden on a new 15F (about 60 in reach) | 16–23 | 14–20 | 8–15% |
 
 ## The Makers' Market
 
@@ -82,5 +114,5 @@ It already has about 3,500 visitors a day at weekends, so 1 in 5 is safe.
 
 ## Build slices
 
-1. **The Rooftop Garden.**
+1. **The Rooftop Garden.** Built; to be playtested.
 2. **The Makers' Market.**

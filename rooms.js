@@ -63,6 +63,12 @@
 // from the first midnight. Anything that unlocks at 4★ or higher costs more,
 // to build and to run, so the lounge is much the dearer of the two.
 //
+// The Rooftop Garden (4★; docs/rewards-plan.md, in amenities.js) goes only on
+// the tower's top floor (`openSky`). Each evening it takes `eveningLift`
+// stress off the residents and guests at home on the `reachBelow` floors
+// under it. Floor built above it stops it working; it then costs no upkeep,
+// and demolishing it refunds all it cost (roomRefund).
+//
 // Basements (milestone 13) can be dug from BASEMENTS_AT_STARS, down to
 // BASEMENT_FLOORS below ground, and digging costs DIG_COST_PER_TILE, twice
 // the cost of floor above ground. Studios, condos and hotel rooms need daylight
@@ -186,6 +192,12 @@ const ROOM_TYPES = {
     name: "Makers' Common Room", width: 12, cost: 40000, color: "#c8cf9e", underground: false, ground: false, tenants: 0, noise: 0, unlocksAt: 3,
     helps: "maker", reach: 3, restBonus: 1, // at work, twice as fast
     upkeepPerDay: 500,
+  },
+  // Starting numbers, still to be tuned in playtests.
+  roofGarden: {
+    name: "Rooftop Garden", width: 16, cost: 300000, color: "#cfe3b4", underground: false, ground: false, tenants: 0, noise: 0, unlocksAt: 4,
+    openSky: true, reachBelow: 5, eveningLift: 4,
+    upkeepPerDay: 4000, // only for an evening it had open sky (economy.js)
   },
   parking: {
     name: "Parking", plural: "Car parks", width: 16, cost: 20000, color: "#9a9a92", tenants: 0, noise: 0, unlocksAt: 3, basementOnly: true,
@@ -313,9 +325,12 @@ function transitCost(kind, floorBottom, floorTop) {
 // Demolishing a room refunds half its build cost — except a condo that has
 // been sold. It belongs to its owners now, so knocking it down gets you
 // nothing back. Otherwise selling, demolishing and rebuilding the same
-// condo would pay better than building anything new.
+// condo would pay better than building anything new. A Rooftop Garden that
+// has been built over gives back all it cost, so growing the tower never
+// punishes the player for having one.
 function roomRefund(room) {
   const type = ROOM_TYPES[room.type];
+  if (type.openSky && !RooftopGarden.hasOpenSky(room)) return roomCost(room);
   if (type.salePrice && room.status === "occupied") return 0;
   return roomCost(room) / 2;
 }

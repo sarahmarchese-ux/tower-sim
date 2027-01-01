@@ -30,6 +30,7 @@ function advanceSimulation(minutes) {
     Hotels.update();
     Security.update();
     Stress.update(step);
+    RooftopGarden.update(); // the 8pm lift, before midnight takes its upkeep
     Economy.update();
     Ratings.update();
     Parking.update(step);

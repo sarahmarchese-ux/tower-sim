@@ -14,7 +14,8 @@
 // the way, and the Clinic, its nurse and how far house calls go, and burst
 // pipes, the rooms they drip on and the puddles they leave, and workshop
 // accidents, each craft's in its own way, and stuck elevators (milestone 16),
-// and the Residents' Lounge, the Makers' Common Room and the floors they reach.
+// and the Residents' Lounge, the Makers' Common Room, the Rooftop Garden and
+// the floors they reach.
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -288,7 +289,8 @@ function drawRooms(w, h) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     // (A residents' car park says so here: its cars take up the rest.)
-    const label = room.forResidents ? `${type.name}: residents` : type.name;
+    const label = room.forResidents ? `${type.name}: residents`
+      : type.openSky && !RooftopGarden.hasOpenSky(room) ? `${type.name}: no open sky` : type.name;
     ctx.fillText(label, box.left + box.width / 2, box.top + 9, box.width - 6);
     if (Incidents.isClosed(room)) {
       if (!Incidents.isHappeningIn(room)) drawClosedRoom(room, box); // let or not
@@ -314,6 +316,8 @@ function drawRooms(w, h) {
       drawLounge(box);
     } else if (room.type === "commonRoom") {
       drawCommonRoom(box);
+    } else if (room.type === "roofGarden") {
+      drawRoofGarden(box, RooftopGarden.hasOpenSky(room));
     } else if (room.type === "parking") {
       drawParkedCars(room, box);
     }
@@ -813,6 +817,113 @@ function drawLounge(box) {
   drawSteam(table + 36, floorY - 12);
 }
 
+// A Rooftop Garden, open to the air: brick flower beds, two little trees, a
+// bench and a string of lights on two poles, which glow from dusk until
+// morning. Built over, it's greyed out under a low ceiling, with its flowers
+// closed, its trees bare and the lights off.
+const GARDEN_BLOOMS = ["#e0567a", "#f2c230", "#ffffff", "#8f6bd1", "#f28c3a"];
+
+function drawRoofGarden(box, open) {
+  const floorY = box.bottom - 1;
+  const dark = Clock.hour >= 18.5 || Clock.hour < 6;
+  if (!open) {
+    ctx.fillStyle = "#b9b8b0";
+    ctx.fillRect(box.left + 1, box.top + 15, box.width - 2, box.height - 16);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.18)"; // shade from the floor above
+    ctx.lineWidth = 2;
+    for (let x = box.left + 8; x < box.right - 12; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, box.top + 16);
+      ctx.lineTo(x + 9, box.top + 22);
+      ctx.stroke();
+    }
+  } else {
+    if (dark) {
+      ctx.fillStyle = "rgba(25, 35, 80, 0.42)"; // under the night sky, leaving the name's strip light
+      ctx.fillRect(box.left + 1, box.top + 15, box.width - 2, box.height - 16);
+    }
+    ctx.fillStyle = "#8fb872"; // lawn
+    ctx.fillRect(box.left + 1, floorY - 3, box.width - 2, 3);
+  }
+
+  // Two trees, one near each end: a trunk and a round crown, or bare twigs.
+  for (const x of [box.left + 14, box.right - 16]) {
+    ctx.fillStyle = "#7a5636";
+    ctx.fillRect(x - 1.5, floorY - 10, 3, 10);
+    if (open) {
+      for (const [dx, dy, r, color] of [[-4, 11, 5, "#4f8a45"], [4, 12, 5, "#5d9a4f"], [0, 15, 5, "#6fae5b"]]) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x + dx, floorY - dy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.strokeStyle = "#7a5636";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (const [dx, dy] of [[-5, 15], [0, 17], [5, 14]]) {
+        ctx.moveTo(x, floorY - 9);
+        ctx.lineTo(x + dx, floorY - dy);
+      }
+      ctx.stroke();
+    }
+  }
+
+  // A flower bed either side of the bench.
+  for (const start of [0.17, 0.62]) {
+    const left = box.left + box.width * start;
+    const width = box.width * 0.2;
+    ctx.fillStyle = "#b0603f";
+    ctx.fillRect(left, floorY - 5, width, 5);
+    for (let i = 0; i * 7 + 3 < width; i++) {
+      const x = left + 3 + i * 7;
+      ctx.fillStyle = open ? "#3f7d3a" : "#6f705c";
+      ctx.fillRect(x, floorY - 9, 1.5, 4);
+      ctx.fillStyle = open ? GARDEN_BLOOMS[i % GARDEN_BLOOMS.length] : "#8a8676";
+      ctx.beginPath();
+      ctx.arc(x + 0.75, floorY - (open ? 10 : 7), open ? 2.6 : 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // The bench, in the middle.
+  const middle = box.left + box.width * 0.5;
+  ctx.fillStyle = "#8a6242";
+  ctx.fillRect(middle - 13, floorY - 7, 26, 2);
+  ctx.fillRect(middle - 13, floorY - 12, 26, 2);
+  for (const dx of [-12, 10]) ctx.fillRect(middle + dx, floorY - 12, 2, 12);
+
+  // String lights, sagging between two poles and the middle.
+  const top = box.top + 15;
+  ctx.fillStyle = "#5b5f66";
+  for (const x of [box.left + 27, box.right - 29]) ctx.fillRect(x, top, 1.5, floorY - top);
+  const ends = [box.left + 27, middle, box.right - 28];
+  for (let s = 0; s < 2; s++) {
+    const [from, to] = [ends[s], ends[s + 1]];
+    ctx.strokeStyle = "rgba(40, 40, 40, 0.7)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(from, top);
+    ctx.quadraticCurveTo((from + to) / 2, top + 9, to, top);
+    ctx.stroke();
+    for (let i = 1; i < 5; i++) {
+      const t = i / 5;
+      const x = from + (to - from) * t;
+      const y = top + 18 * t * (1 - t) + 1.5; // on the curve just drawn
+      if (open && dark) {
+        ctx.fillStyle = "rgba(255, 220, 120, 0.35)";
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = !open ? "#77766f" : dark ? "#ffe9a0" : "#f4a93c";
+      ctx.beginPath();
+      ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 // Inside a Makers' Common Room: a pinboard on the wall with notes all over
 // it, comfy chairs under it, and a kettle and mugs on a counter.
 function drawCommonRoom(box) {
@@ -1228,7 +1339,9 @@ function vacantLabel(type) {
 // floors it protects (its own and `reach` above and below): every
 // office's, and the one about to be placed. The same goes for a Residents'
 // Lounge and a Makers' Common Room, each in a colour of its own.
-const COVERAGE_COLORS = { security: "rgba(90, 140, 230, 0.12)", lounge: "rgba(240, 130, 60, 0.18)", commonRoom: "rgba(150, 200, 40, 0.18)" };
+const COVERAGE_COLORS = {
+  security: "rgba(90, 140, 230, 0.12)", lounge: "rgba(240, 130, 60, 0.18)", commonRoom: "rgba(150, 200, 40, 0.18)", roofGarden: "rgba(230, 110, 170, 0.16)",
+};
 
 function drawFloorCoverage(w, h) {
   const hovered = Pointer.floor !== null && World.roomAt(Pointer.floor, Pointer.tile);
@@ -1242,9 +1355,14 @@ function drawFloorCoverage(w, h) {
     floors = [hovered.floor];
   }
   if (!floors.length) return;
-  const { reach } = ROOM_TYPES[typeKey];
+  const { reach, openSky } = ROOM_TYPES[typeKey];
   const covered = new Set();
-  for (const floor of floors) for (let f = floor - reach; f <= floor + reach; f++) covered.add(f);
+  for (const floor of floors) {
+    // A Rooftop Garden only reaches downwards, and not from where it can't go.
+    if (openSky) {
+      if (floor === World.height() - 1) for (const f of RooftopGarden.floorsReached(floor)) covered.add(f);
+    } else for (let f = floor - reach; f <= floor + reach; f++) covered.add(f);
+  }
   ctx.fillStyle = COVERAGE_COLORS[typeKey];
   for (const floor of covered) {
     const top = Camera.worldToScreenY(Grid.floorToY(floor + 1));
@@ -1398,6 +1516,10 @@ function drawHoverPreview(w, h) {
     const planned = { type: Tool.current, floor: Pointer.floor };
     const { shared } = Amenities.roomsReached(planned);
     Pointer.buildNote = `${type.name}: ${World.formatMoney(type.cost)} · ${Amenities.describeReach(planned)}${shared ? `, ${shared} with one in reach already` : ""}`;
+  }
+  // A Rooftop Garden says which floors it would reach.
+  if (type.openSky && check.ok) {
+    Pointer.buildNote = `${type.name}: ${World.formatMoney(type.cost)} · ${RooftopGarden.describeReach({ floor: Pointer.floor })}`;
   }
   // A bench says whether anyone would sit on it there.
   if (Tool.current === "bench" && check.ok) {

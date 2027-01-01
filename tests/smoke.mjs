@@ -1375,6 +1375,62 @@ try {
     await settle();
   });
 
+  await step("a Rooftop Garden on the top floor at 4★", async () => {
+    // On a 6F of its own again, which is the top floor, with the condo on 3F
+    // in reach. Taken down after.
+    const before = await page.evaluate(() => {
+      const kept = { stars: Ratings.stars, money: World.money, y: Camera.y, speed: Clock.speed };
+      UI.setSpeed(0);
+      Ratings.stars = 4;
+      World.money += 500000;
+      World.buildFloorRun(5, 0, 39);
+      Camera.y -= 3 * Grid.FLOOR_HEIGHT;
+      return kept;
+    });
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const at = await spot(tile, floor);
+      await page.mouse.move(at.x, at.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      return page.textContent("#tooltip");
+    };
+    await settle();
+    await pickTool("roofGarden");
+    let tip = await tipAt(2, 2);
+    check(tip === "The Rooftop Garden needs open sky: build it on the top floor, 6F", `aiming a garden at 3F says "${tip}"`);
+    tip = await tipAt(2, 5);
+    check(/^Rooftop Garden: \$300,000 · reaches 1F–5F: \d+ residents? and \d+ guests? live there$/.test(tip), `aiming a garden at 6F says "${tip}"`);
+    const money = await page.evaluate(() => World.money);
+    await clickAt(2, 5);
+    await page.keyboard.press("Escape");
+    check(money - (await page.evaluate(() => World.money)) === 300000, "a garden didn't cost $300,000");
+    tip = await tipAt(6, 5);
+    check(/^Rooftop Garden · reaches 1F–5F: .* at 8pm each day.* lose 4 stress · open sky · \$4,000 a day/.test(tip), `the garden's tooltip reads "${tip}"`);
+    // Floor above covers it; Demolish says it gives everything back.
+    await page.evaluate(() => World.buildFloorRun(6, 0, 3));
+    tip = await tipAt(6, 5);
+    check(/no open sky, so it isn't working/.test(tip), `a covered garden's tooltip reads "${tip}"`);
+    check(/lost its open sky/.test(await page.textContent("#banner")), "no notice that the garden was covered");
+    await pickTool("demolish");
+    tip = await tipAt(6, 5);
+    check(/^Demolish the Rooftop Garden: all \$300,000 back/.test(tip), `demolishing a covered garden says "${tip}"`);
+    const held = await page.evaluate(() => World.money);
+    await clickAt(6, 5);
+    await page.keyboard.press("Escape");
+    check((await page.evaluate(() => World.money)) - held === 300000, "a covered garden didn't give $300,000 back");
+
+    await page.evaluate((kept) => {
+      for (const floor of [6, 5]) for (let tile = 0; tile < 40; tile++) while (World.demolishAt(floor, tile).ok);
+      Ratings.stars = kept.stars;
+      World.money = kept.money;
+      Camera.y = kept.y;
+      UI.setSpeed(kept.speed);
+    }, before);
+    await page.mouse.move(5, 5);
+    await settle();
+  });
+
   await step("hover every room with people in it, and the elevator shaft", async () => {
     const rooms = await page.evaluate(() =>
       World.rooms.filter((r) => ROOM_TYPES[r.type].tenants > 0).map((r) => ({ type: r.type, floor: r.floor, tile: r.tileStart })),

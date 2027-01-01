@@ -55,6 +55,12 @@ const UI = {
       if (warning) this.addWarning(tip, warning);
       const wanted = Parking.residentsNote(room);
       if (wanted) this.addLine(tip, wanted);
+    } else if (room && ROOM_TYPES[room.type].openSky && !Pointer.dragging) {
+      // With the Demolish tool, what it would give back comes first.
+      if (Tool.current === "demolish") this.addLine(tip, RooftopGarden.demolishNote(room));
+      this.addLine(tip, RooftopGarden.describe(room));
+      const warning = RooftopGarden.warning(room);
+      if (warning) this.addWarning(tip, warning);
     } else if (room && ROOM_TYPES[room.type].helps && !Pointer.dragging) {
       tip.textContent = Amenities.describe(room);
       const warning = Amenities.warning(room);
@@ -322,6 +328,8 @@ const UI = {
     if (space) parts.push(space);
     const amenity = Amenities.describeRoom(room);
     if (amenity) parts.push(amenity);
+    const garden = RooftopGarden.describeRoom(room);
+    if (garden) parts.push(garden);
     if (type.role === "resident" || type.role === "guest") {
       // Studios are only noisy while their makers work, and restaurants
       // while they serve dinner, so show those too.
