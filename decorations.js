@@ -14,12 +14,18 @@
 //   - Fountain: in a lobby, up to 8 people at a time come in through it with
 //     1 stress off.
 //
+// Decorations can also earn a floor a ribbon beside its number (render.js),
+// and a notice the first time: gold if all the floor's decorations mirror each
+// other left and right ("beautifully balanced"), and otherwise an ordinary one
+// for a matching display anywhere on it. That's only for show, and changes
+// nothing about how the tower runs.
+//
 // What touches what only changes when the building does, so it's worked out
 // then (World.version) and kept. Who's sitting and who has a planter's tile
 // are worked out from how things stand each step, so nothing of theirs is
 // saved. Only a person's seated minutes on a trip are (`tripSeatedMinutes`,
 // like `tripWaitMinutes`). The day's counts for the tooltips, and who has
-// just passed a fountain, aren't saved.
+// just passed a fountain, aren't saved, and nor is anything about balance.
 
 const BENCH_REACH_TILES = 4; // how far from an elevator's shaft a bench still serves its line: about where a queue stands (to be tuned)
 const BENCH_EASE = 0.1; // how much shorter a wait feels, sitting down
@@ -28,6 +34,13 @@ const MURAL_VISITORS_PER_DAY = 6;
 const FOUNTAIN_CALM = 1; // stress off on the way in
 const FOUNTAIN_MINUTES = 3; // how long someone is passing it: 8 tiles at a walk (to be tuned)
 const MURAL_REACH_CHECK_MINUTES = 30; // how often a mural's tooltip sizes up the trip again
+const BALANCE_SLACK_TILES = 2; // how far a decoration may be from the mirrored spot (to be tuned)
+const BALANCE_CENTRE_TILES = 2; // how near the middle line one is its own match
+const BALANCE_WIDTH_SLACK_TILES = 2; // how much a pair of planter strips may differ in width
+const DISPLAY_MIN_PIECES = 3; // so an even display with no centre piece has at least 4
+const DISPLAY_MIN_KINDS = 2; // a row of identical planters is just a row
+const DISPLAY_WIDTH_SLACK_TILES = 1; // how much a display's pair of planter strips may differ
+const RIBBON_RANK = { plain: 1, gold: 2 };
 
 const Decorations = {
   _version: -1,
@@ -38,6 +51,7 @@ const Decorations = {
   _brought: new WeakMap(), // mural -> { day, count }
   _calmed: new WeakMap(), // fountain -> { day, count, at: when each of the latest came in }
   _reach: new WeakMap(), // mural -> { key, near }; see muralReaches
+  _praised: null, // floor -> rank of the best ribbon it's been told of; null until first looked
 
   // A save has just been swapped in (save.js).
   reset() {
@@ -48,6 +62,7 @@ const Decorations = {
     this._brought = new WeakMap();
     this._calmed = new WeakMap();
     this._reach = new WeakMap();
+    this._praised = null;
   },
 
   layout() {
@@ -58,6 +73,8 @@ const Decorations = {
         ...this.planterLayout(),
         murals: this.muralLayout(),
         halls: this.hallLayout(),
+        balanced: this.balancedFloors(),
+        displays: this.displayFloors(),
       };
     }
     return this._layout;
@@ -382,6 +399,144 @@ const Decorations = {
   calmedToday(fountain) {
     const note = this._calmed.get(fountain);
     return note && note.day === Clock.day ? note.count : 0;
+  },
+
+  // --- Ribbons ---
+
+  // floor -> its decorations, left to right. Decorations don't go in
+  // basements, so those can't earn a ribbon. Stairs and elevators going
+  // through one are ignored.
+  decoratedFloors() {
+    const floors = new Map();
+    for (const room of World.rooms.filter((r) => this.isDecoration(r) && r.floor >= 0).sort((a, b) => a.tileStart - b.tileStart)) {
+      if (!floors.has(room.floor)) floors.set(room.floor, []);
+      floors.get(room.floor).push(room);
+    }
+    return floors;
+  },
+
+  // The floors whose decorations all mirror each other (gold).
+  balancedFloors() {
+    const balanced = new Set();
+    for (const [floor, rooms] of this.decoratedFloors()) {
+      if (this.isBalanced(floor, this.piecesOf(rooms))) balanced.add(floor);
+    }
+    return balanced;
+  },
+
+  // The floors with a matching display somewhere on them.
+  displayFloors() {
+    const floors = new Set();
+    for (const [floor, rooms] of this.decoratedFloors()) {
+      if (this.groupsOf(this.piecesOf(rooms)).some((group) => this.isDisplay(group))) floors.add(floor);
+    }
+    return floors;
+  },
+
+  // Pieces standing together, each touching the next.
+  groupsOf(pieces) {
+    const groups = [];
+    let end = null;
+    for (const piece of pieces) {
+      if (piece.tileStart !== end) groups.push([]);
+      groups[groups.length - 1].push(piece);
+      end = piece.tileStart + piece.width;
+    }
+    return groups;
+  },
+
+  // The whole group reads the same from the left and from the right.
+  isDisplay(group) {
+    if (group.length < DISPLAY_MIN_PIECES || new Set(group.map((p) => p.type)).size < DISPLAY_MIN_KINDS) return false;
+    return group.every((piece, i) => {
+      const other = group[group.length - 1 - i];
+      return piece.type === other.type && Math.abs(piece.width - other.width) <= DISPLAY_WIDTH_SLACK_TILES;
+    });
+  },
+
+  // What a player sees: one piece per decoration, except that planter strips
+  // touching end to end look like one run, however many drags drew it.
+  piecesOf(rooms) {
+    const pieces = [];
+    for (const room of rooms) {
+      const last = pieces[pieces.length - 1];
+      if (room.type === "planterStrip" && last && last.type === room.type && last.tileStart + last.width === room.tileStart) {
+        last.width += roomWidth(room);
+      } else {
+        pieces.push({ type: room.type, tileStart: room.tileStart, width: roomWidth(room) });
+      }
+    }
+    return pieces;
+  },
+
+  // Every piece needs a partner of its own type mirrored across the middle of
+  // the floor as built, except that one near the middle may be its own. At
+  // least one pair has to be a real one, left and right.
+  isBalanced(floor, pieces) {
+    let first = Infinity;
+    let last = -Infinity;
+    for (const tile of World.floors.get(floor) || []) {
+      first = Math.min(first, tile);
+      last = Math.max(last, tile);
+    }
+    const middle = (first + last + 1) / 2;
+    // How far right of the middle line a piece's own middle is.
+    const offset = (piece) => piece.tileStart + piece.width / 2 - middle;
+    const mirrors = (a, b) =>
+      a.type === b.type && offset(a) * offset(b) < 0 &&
+      Math.abs(offset(a) + offset(b)) <= BALANCE_SLACK_TILES &&
+      Math.abs(a.width - b.width) <= BALANCE_WIDTH_SLACK_TILES;
+    const left = pieces.filter((p) => offset(p) < 0);
+    const right = pieces.filter((p) => offset(p) > 0);
+    if (!left.some((a) => right.some((b) => mirrors(a, b)))) return false;
+    // Those away from the middle must all be paired, each partner once. It's
+    // enough to check each side by itself: if the left's can all be paired,
+    // and the right's can too, then both can at once.
+    const far = (p) => Math.abs(offset(p)) > BALANCE_CENTRE_TILES;
+    return this.canPairAll(left.filter(far), right, mirrors) && this.canPairAll(right.filter(far), left, mirrors);
+  },
+
+  // Can each of `wanting` have a different one of `others`? Where the one it
+  // could have is taken, whoever has it moves to another if they can, so the
+  // order they're tried in never matters (pieces crowded together would fool
+  // "take the nearest").
+  canPairAll(wanting, others, mirrors) {
+    const holder = new Map(); // other -> who has it
+    const claim = (piece, tried) => others.some((other) => {
+      if (tried.has(other) || !mirrors(piece, other)) return false;
+      tried.add(other);
+      if (holder.has(other) && !claim(holder.get(other), tried)) return false;
+      holder.set(other, piece);
+      return true;
+    });
+    return wanting.every((piece) => claim(piece, new Set()));
+  },
+
+  // The ribbon a floor wears: "gold", "plain" or null.
+  ribbonOf(floor) {
+    const { balanced, displays } = this.layout();
+    return balanced.has(floor) ? "gold" : displays.has(floor) ? "plain" : null;
+  },
+
+  // Floors wearing a better ribbon than they've been told of: [{ floor,
+  // ribbon }]. The first look after the game opens or loads a save only takes
+  // note, so ribbons a tower already has aren't announced.
+  unannounced() {
+    const { balanced, displays } = this.layout();
+    const news = [];
+    const first = !this._praised;
+    if (first) this._praised = new Map();
+    for (const floor of new Set([...balanced, ...displays])) {
+      const ribbon = this.ribbonOf(floor);
+      if (first) this._praised.set(floor, RIBBON_RANK[ribbon]);
+      else if (RIBBON_RANK[ribbon] > (this._praised.get(floor) || 0)) news.push({ floor, ribbon });
+    }
+    return news;
+  },
+
+  // Its notice has been shown.
+  announced(floor, ribbon) {
+    this._praised.set(floor, RIBBON_RANK[ribbon]);
   },
 
   // --- Tooltips ---

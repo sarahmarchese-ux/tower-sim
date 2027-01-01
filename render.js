@@ -55,6 +55,7 @@ function draw() {
   drawFloorLabels(h);
   UI.updateMoney();
   UI.updateClock();
+  UI.updateRibbons();
   UI.updatePopulation();
   UI.updateInspect();
   UI.updateRoomPanel();
@@ -157,6 +158,13 @@ function drawGroundHighlight(w, h) {
   ctx.stroke();
 }
 
+// Where the floor numbers are written, and the ribbon that goes beside
+// some of them.
+const FLOOR_LABEL_X = 6;
+const FLOOR_LABEL_FONT = "12px sans-serif";
+const RIBBON_GAP = 3; // between the number and its ribbon
+const RIBBON_WIDTH = 12;
+
 // A ruler of floor numbers down the left edge, like the original game's
 // floor indicator. Makes it obvious which floor you're looking at while
 // scrolling.
@@ -164,16 +172,75 @@ function drawFloorLabels(h) {
   const topFloor = Grid.yToFloor(Camera.y) + DRAW_MARGIN_FLOORS;
   const bottomFloor = Grid.yToFloor(Camera.y + h) - DRAW_MARGIN_FLOORS;
 
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "12px sans-serif";
+  ctx.font = FLOOR_LABEL_FONT;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   for (let floor = bottomFloor; floor <= topFloor; floor++) {
     const yTop = Camera.worldToScreenY(Grid.floorToY(floor));
     const yBottom = Camera.worldToScreenY(Grid.floorToY(floor + 1));
-    const label = floor >= 0 ? `${floor + 1}F` : `B${-floor}`;
-    ctx.fillText(label, 6, (yTop + yBottom) / 2);
+    const label = floorLabel(floor);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(label, FLOOR_LABEL_X, (yTop + yBottom) / 2);
+    const ribbon = Decorations.ribbonOf(floor);
+    if (ribbon) {
+      drawRibbon(ribbon, FLOOR_LABEL_X + ctx.measureText(label).width + RIBBON_GAP, (yTop + yBottom) / 2);
+    }
   }
+}
+
+// A floor's ribbon, its left edge at `x`. The gold one is a round prize
+// rosette with a frilled edge; the ordinary one a rose-pink bow, so they're
+// told apart by shape as well as colour. Outlined dark, to show against day
+// sky, night sky and built floor alike.
+function drawRibbon(kind, x, y) {
+  const middle = x + RIBBON_WIDTH / 2;
+  ctx.save();
+  ctx.fillStyle = kind === "gold" ? "#ffd54a" : "#e8618c";
+  ctx.strokeStyle = kind === "gold" ? "#5c4300" : "#5a1f36";
+  ctx.lineWidth = 1;
+  ctx.lineJoin = "round";
+  const shape = (points) => {
+    ctx.beginPath();
+    points.forEach(([dx, dy], i) => ctx[i ? "lineTo" : "moveTo"](middle + dx, y + dy));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+  const dot = (dy, radius) => {
+    ctx.beginPath();
+    ctx.arc(middle, y + dy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  };
+  if (kind === "gold") {
+    for (const side of [-1, 1]) shape([[0, 0], [side, 9], [side * 3, 7], [side * 5, 8], [side * 4, 0]]); // tail
+    // The frill: points all round, in and out.
+    shape(Array.from({ length: 20 }, (_, i) => {
+      const r = i % 2 ? 4.8 : 6;
+      return [r * Math.sin((i * Math.PI) / 10), -2 - r * Math.cos((i * Math.PI) / 10)];
+    }));
+    ctx.fillStyle = "#fff3b8";
+    dot(-2, 2.4);
+  } else {
+    for (const side of [-1, 1]) {
+      shape([[0, 0], [side * 2, 7], [side * 3.5, 5], [side * 5, 6]]); // tail
+      shape([[0, -1], [side * 6, -5], [side * 6, 2]]); // loop
+    }
+    ctx.fillStyle = "#ffffff";
+    dot(-1, 2.2);
+  }
+  ctx.restore();
+}
+
+// The floor with a ribbon whose number or ribbon is at this point on screen
+// (in canvas pixels), or null. The number counts too: the ribbon alone is a
+// small thing to tap.
+function ribbonLabelAt(x, y) {
+  const floor = Grid.yToFloor(y + Camera.y);
+  if (!Decorations.ribbonOf(floor)) return null;
+  ctx.font = FLOOR_LABEL_FONT;
+  const right = FLOOR_LABEL_X + ctx.measureText(floorLabel(floor)).width + RIBBON_GAP + RIBBON_WIDTH;
+  return x >= 0 && x <= right + 2 ? floor : null;
 }
 
 // Built floor tiles get a light fill, so an empty-but-built tile reads

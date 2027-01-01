@@ -74,9 +74,57 @@ only when they apply. Older saves load and save back the same, and their
 decorations start working at once. `SAVE_VERSION` didn't change. The counts
 in the tooltips ("6 today") start again after a reload.
 
-## Not built
+## Ribbons (built, to be playtested)
 
-The "Beautifully balanced" badge, which comes later (see [roadmap.md](roadmap.md)).
+A floor can wear a ribbon beside its number. Both kinds are only for show:
+they change no stress, money, visitors or rating. A floor that earns both
+shows only the gold one.
+
+Gold, for a **beautifully balanced** floor (decided by the owner):
+
+- The decorations on the left half mirror those on the right, give or take
+  2 tiles (`BALANCE_SLACK_TILES`), with at least one on each side.
+- The middle is halfway between the floor's leftmost and rightmost built
+  tiles, gaps and all. Building floor on one side can lose the gold.
+- A pair is two of the same kind, one each side. Each pairs once and none may
+  be left over. Pairing looks at every arrangement, not just the nearest, so
+  crowded ones still count.
+- One whose middle is within 2 tiles of the middle line
+  (`BALANCE_CENTRE_TILES`) can be its own match, or pair with one across the
+  line. A real pair is still needed.
+- A pair of Planter Strips may differ in width by 2 tiles.
+
+Ordinary, for a **matching display** anywhere on the floor (the owner asked
+for it because towers are up to 400 tiles wide; the details were suggested
+with that request):
+
+- A group of decorations each touching the next, which reads the same from
+  the left and from the right. The whole group has to match, so an extra
+  piece on one end spoils it.
+- At least 3 pieces of at least 2 kinds, so a row of identical planters
+  doesn't count, and one with no centre piece has at least 4. A 4-tile
+  Planter Strip, a Fountain and a 4-tile Planter Strip counts.
+- A pair of Planter Strips may differ in width by 1 tile.
+
+For both:
+
+- Planter Strips touching end to end count as one run. A Planter and a Planter
+  Strip are different kinds, as they're drawn differently. Two Planters side
+  by side stay two.
+- Stairs and elevators going through a decoration are ignored, even if one
+  hides part of it.
+- The gold ribbon is a frilled rosette and the ordinary one a rose bow, so
+  they're told apart by shape as well as colour.
+- Hovering or tapping the floor's number or ribbon says which it is and why,
+  and on an ordinary one how to get gold. The Decor button and its row say
+  how to earn them.
+- A notice says so the first time a floor earns a ribbon, and again if it
+  goes up to gold, once each in a sitting. It waits for any other banner to go
+  first. Ribbons a tower loads with get none.
+- Nothing is saved. It's worked out when the building changes.
+
+Neither the day-61 tower (13 decorated floors) nor day-85 (none) has a floor
+that earns either ribbon as saved.
 
 ## Measurements
 
