@@ -914,9 +914,11 @@ try {
     const money = await page.evaluate(() => {
       window.__canRespond = Security.canRespond;
       Security.canRespond = () => false;
-      const before = World.money;
       const studio = World.rooms.find((r) => r.type === "woodwork");
+      // They may all be out at lunch: wait until somebody's in.
+      for (let i = 0; i < 3 * 24 * 60 && !WorkshopAccidents.places().includes(studio); i++) advanceSimulation(1);
       if (!WorkshopAccidents.places().includes(studio)) return null;
+      const before = World.money;
       Incidents.start("workshopAccident", studio);
       advanceSimulation(32);
       return before;
