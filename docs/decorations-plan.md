@@ -117,10 +117,11 @@ One job at a time, with the added decorations:
   job that moves the elevator wait: in day-61, 14 murals took it from 7.3 to
   7.5–7.6 minutes, because 81 more visitors a day ride up. Day-85 didn't move.
 
-**The day-103 tower**, with the decorations its player had already built (74
-of them), over a week, with the jobs and without: about 100 people a day sat
+**The day-103 tower**, with the decorations its player had already built (75
+of them), over a week, three runs with the jobs and three without: about 100 people a day sat
 on a bench, 50 had a planter's tile, and the murals brought all 30 of their
-visitors. The elevator wait stayed at 9.1 minutes, and stress hardly moved.
+visitors. The elevator wait stayed at 9.1 minutes. Makers' average stress was 26–27
+rather than 29–30, and residents' didn't change (27–28 and 26–28).
 10 of its 17 benches were near enough to an elevator.
 
 ### What to watch in the playtest
