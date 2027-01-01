@@ -59,7 +59,8 @@ const TILES_PER_FELT_MINUTE = 6; // 3 tiles a minute, a queueing minute felt twi
 // Each ride also allows for the car's stops to let other people on and off.
 // A guard on the way to a stuck elevator keeps out of its shaft (`avoid`).
 // The typical pace is for judging a layout rather than making a trip: it
-// allows a usual wait for each elevator, whatever its queue is right now.
+// allows a usual wait for each elevator, whatever its queue is right now. The
+// quiet pace is for the same thing by feel, with nobody queueing (costsFrom).
 const TILES_PER_MINUTE = TILES_PER_FELT_MINUTE / 2;
 const TYPICAL_WAIT_MINUTES = 9; // for a public elevator
 const TYPICAL_STAFF_WAIT_MINUTES = 4; // for a staff lift
@@ -67,6 +68,7 @@ const PACES = {
   felt: { weight: 1, stopsMinutes: 0 },
   hurry: { weight: 0.5, stopsMinutes: 3 },
   typical: { weight: 0.5, typicalWait: true },
+  quiet: { weight: 1, noQueue: true },
 };
 const ELEVATOR_AHEAD_COST = 2; // per person ahead, within the car's first load
 const ELEVATOR_STOP_COST = 2; // per other person waiting (another stop)
@@ -187,9 +189,10 @@ const Routing = {
   // allowed (e.g. "any lobby") — the cheapest one wins. `staff`: the trip
   // is one of the tower's staff's, who can ride staff lifts too. `pace`:
   // how the time is counted (see PACES). `avoid`: a shaft not to ride.
-  // A goal's `extra` is what it costs on top of getting there.
+  // A goal's `extra` is what it costs on top of getting there. `onStop` is
+  // told each stop as its cost is settled (see costsFrom).
   // Returns { start, goal, legs, cost } or null if there's no way through.
-  plan(starts, goals, { staff = false, pace = PACES.felt, avoid = null } = {}) {
+  plan(starts, goals, { staff = false, pace = PACES.felt, avoid = null, onStop = null } = {}) {
     const graph = this._graphFor(staff);
     const nodes = [];
     for (const s of starts) nodes.push({ floor: s.floor, x: s.x, xMin: s.xMin, xMax: s.xMax, isStart: true });
@@ -222,6 +225,7 @@ const Routing = {
       const node = nodes[current];
       if (node.isGoal) return { ...this._legsTo(current, nodes, prev), cost: dist[current] };
       done[current] = true;
+      if (onStop) onStop(node, dist[current]);
 
       // Walking to a goal on the same floor, or from a start to the stops
       // on it.
@@ -263,8 +267,34 @@ const Routing = {
     return places.findIndex((p) => p.floor === route.goal.floor && p.x === route.goal.x);
   },
 
+  // What it costs to get to anywhere from the nearest of `starts`, with nobody
+  // queueing: a function of a place ({ floor, x }), Infinity if there's no way.
+  // One look at the whole tower (a plan with no goal goes everywhere it can),
+  // then a place only needs its own floor's stops. For judging a layout for
+  // hundreds of people at once. (It costs the same the other way.)
+  costsFrom(starts) {
+    const stops = new Map(); // floor -> [{ node, cost }]
+    this.plan(starts, [], {
+      pace: PACES.quiet,
+      onStop: (node, cost) => {
+        if (!stops.has(node.floor)) stops.set(node.floor, []);
+        stops.get(node.floor).push({ node, cost });
+      },
+    });
+    return (place) => {
+      let best = Infinity;
+      for (const { node, cost } of stops.get(place.floor) || []) {
+        const [from, to] = this.nearestSpots(node, place);
+        const total = cost + Math.abs(from - to);
+        if (total < best && this.canWalk(place.floor, from, to)) best = total;
+      }
+      return best;
+    };
+  },
+
   // What getting on costs at this pace.
   waitCost(transit, floor, direction, pace) {
+    if (pace.noQueue) return ELEVATOR_BOARD_COST * pace.weight;
     if (!pace.typicalWait) return this.boardCost(transit, floor, direction) * pace.weight + pace.stopsMinutes * TILES_PER_MINUTE;
     return (TRANSIT_TYPES[transit.kind].staffOnly ? TYPICAL_STAFF_WAIT_MINUTES : TYPICAL_WAIT_MINUTES) * TILES_PER_MINUTE;
   },

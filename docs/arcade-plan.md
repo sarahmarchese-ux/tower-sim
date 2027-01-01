@@ -1,7 +1,8 @@
 # Arcade plan: a 4★ place to have fun
 
 Drafted and agreed on 2027-01-01. The arcade is a 4★ perk (see "Entertainment" in
-[roadmap.md](roadmap.md)). Nothing here is built yet. The
+[roadmap.md](roadmap.md)). The arcade itself is built and to be playtested (see
+"As built"); its two games aren't. The
 rules are decided; the numbers are starting points, to tune in playtests. The cinema comes
 afterwards, with a plan of its own.
 
@@ -71,6 +72,84 @@ distance and how many the arcade has room for.
 So the arcade's best customers are makers on their way out, and it belongs
 near a busy way out of the building.
 
+## As built
+
+What was chosen along the way, in slice 1:
+
+- **Where it goes:** the floors come from where the lobbies really are, and a
+  refusal names them. If the lobby that allowed it is demolished later, the arcade
+  stays and keeps working.
+- **A maker's detour** is measured against the trip out they'd make anyway, and
+  the limit is the one shoppers have for a Snack Bar. It's tight: an arcade a few
+  steps off the way is already too far. With stairs from the lobby coming up
+  inside it, beside an elevator, 91 of the day-85 tower's makers pass it. Without
+  those stairs, the best spot in that tower gets 24, and most spots get none. The
+  tooltips say how many, before and after it's built.
+- **Two evenings out in one:** someone off to dinner goes to dinner first, and may
+  play after if they're home by 8:30pm. Someone who's playing when their dinner
+  time comes has dinner once they're home, for its usual length or until 11pm.
+  So playing never costs anybody a dinner.
+- **Nobody hurt** goes out to play until they've recovered.
+- **The 12 from outside** includes drivers. They're sent and judged as a shop's
+  are, so they pay less than $20–40 after a long trip, and a poor trip gives the
+  place a bad name.
+- **A machine is free again** as soon as someone finishes, not when they leave the
+  building.
+- **At 11pm** everyone playing has just finished, and anyone on their way turns
+  back. They do the same if it's demolished or cut off. A game cut short takes no
+  stress off.
+- **A demolished arcade** takes its visitors, and the day's takings, with it, as a
+  shop does.
+- **The Makers' Market and murals** don't send anybody to it.
+- **The blank patch of wall** between the cabinets and the claw machine is for the
+  quilt.
+
+Measured over a week from a Monday in the day-85 tower given 4★ (309 people, eight runs
+each), and over six days in a test tower 400 tiles wide and 19 floors high (981
+people, three runs each). The well-placed arcade is on 2F, beside an elevator and with
+stairs up from the lobby. The badly placed one is on 3F, where no makers pass. The
+tower without one had the same rooms cleared and the same stairs. Stress is at
+7am each morning.
+
+| | Day-85: none | Well placed | Badly placed | Wide: none | Well placed | Badly placed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Makers who play, a weekday | | 26–30 | 0 | | 25–30 | 0 |
+| Residents, a day | | 23–26 | 5–8 | | 25–27 | 23–26 |
+| Guests, a day | | 2–3 | 0–1 | | 1–2 | 1–2 |
+| Visitors, a weekday | | 109–115 | 99–102 | | 77–79 | 95–98 |
+| Visitors, a weekend day | | 138–141 | 121–123 | | 110–120 | 114–117 |
+| Takings, a weekday | | $3,230–3,440 | $2,700–2,830 | | $2,290–2,380 | $2,630–2,680 |
+| Takings, a weekend day | | $4,150–4,260 | $3,330–3,450 | | $3,210–3,620 | $3,070–3,290 |
+| Makers' average stress | 24.9 | 22.7 | 25.6 | 49.8 | 49.0 | 49.8 |
+| Makers in the red | 14.7% | 12.6% | 15.1% | 40.4% | 40.0% | 40.0% |
+| Residents' average stress | 20.9 | 19.4 | 22.2 | 33.2 | 33.6 | 34.9 |
+| Residents in the red | 13.8% | 11.8% | 14.4% | 20.6% | 21.1% | 21.8% |
+| Elevator wait, weekday evenings | 7.6 min | 7.7 | 7.5 | 9.3 | 9.4 | 9.6 |
+| Elevator wait, weekend evenings | 4.5 min | 5.0 | 5.0 | 7.0 | 6.9 | 7.8 |
+
+- **Well placed, it helps a little:** about 2 points off makers and 1 or 2 off
+  residents in day-85. One run can differ from the next by as much as that, so it's a
+  nudge, not a cure. In the wide tower one arcade is spread too thin to tell: its 30 machines serve
+  981 people.
+- **Badly placed, it does a little harm:** residents end up 1 to 2 points more
+  stressed, from its visitors in the elevators.
+- **Hotel guests** mind trips most. In day-85 they checked out early 9 times a week
+  with a well-placed arcade, and 7 without (4–10 without, 5–13 with).
+- **It never pays for itself.** Visitors cover about 30–50% of the $8,000, so it
+  costs $4,000–6,000 a day. 12 at a time for 30 to 60 minutes couldn't cover it,
+  even if it were always full.
+- **It fills up:** all 30 machines were taken at the busiest moment of every
+  well-placed run.
+
+**Speed.** In the wide tower, a step of the game (a quarter of a game minute) took
+2.5 milliseconds between 4:30pm and 6:30pm with an arcade and 2.0–2.1 without, and
+3.1 against 2.6 from 6:30pm to 8:30pm (two or three runs each). Three arcades took
+2.7 and 3.1. Each new spot aimed at with the tool in hand takes about 6 milliseconds to work
+out.
+
+To decide in the playtest: whether the makers' detour should be a little longer,
+and whether $8,000 a day is right for what it gives back.
+
 ## The games
 
 Click a built arcade to open a window with the games in it. The tower carries
@@ -85,6 +164,7 @@ on behind, its messages still show, and there's a pause button for it.
 
 ## Build slices
 
-1. **The arcade itself:** the room, who goes, what it costs and earns.
+1. **The arcade itself:** the room, who goes, what it costs and earns. Built; to
+   be playtested.
 2. **The quilt game.**
 3. **The dungeon adventure.**

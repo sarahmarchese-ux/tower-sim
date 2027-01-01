@@ -202,6 +202,11 @@ const World = {
       return { ok: false, reason: `The ${type.name} needs open sky: build it ${where}` };
     }
 
+    // An Arcade stays close to a lobby, or below ground. (This says where, so
+    // it comes before the others.)
+    const noLobby = type.aboveLobby && Arcades.refusal(floor);
+    if (noLobby) return { ok: false, reason: noLobby };
+
     if (type.groundOnly && floor !== 0) {
       return { ok: false, reason: "The lobby has to be on the ground floor" };
     }
