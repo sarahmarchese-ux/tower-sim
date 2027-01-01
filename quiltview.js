@@ -144,12 +144,32 @@ const byId = (id) => document.getElementById(id);
 const QuiltView = {
   title: "Scrap Basket",
   element: "quilt",
+  blurb: "A quilt game. Patches drift down, and you fit them together to cover a quilt. Your best one hangs on the Arcade's wall.",
   card: null, // "how" or "finish" while that card is over the quilt
   _held: null, // { action, next }: an arrow or its button being held, and when it repeats
   _hover: null, // the square under the mouse
   _dirty: true,
   square: 24, // pixels, set by resize()...
   scale: 1, // ...with the screen's own pixels to each of those
+
+  // In words, for the window's list of games.
+  progress() {
+    const going = Quilts.current && Quilts.current.phase !== "done";
+    return [going ? "A quilt in progress" : "", Quilts.best === null ? "" : `best ${countOf(Quilts.bestPoints(), "point")}`].filter(Boolean).join(" · ") || "Not played yet";
+  },
+
+  // Its picture there: some patches, sewn together.
+  paintCard(c, width, height) {
+    const s = Math.ceil(height / 4);
+    for (let i = 0; i * s < width; i++) for (let row = 0; row < 4; row++) {
+      c.save();
+      c.translate(i * s, row * s);
+      FABRIC_ART["fdsc"[(i + row * 3 + (i >> 1)) % 4]].paint(c, s);
+      c.strokeStyle = "rgba(40, 20, 20, 0.35)";
+      c.strokeRect(0.5, 0.5, s - 1, s - 1);
+      c.restore();
+    }
+  },
 
   // --- Opening, closing and time ---
 

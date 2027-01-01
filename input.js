@@ -22,7 +22,7 @@
 // tapping) a studio, condo or hotel room opens its rent panel (ui.js), and
 // a car park the same panel, to say who parks there. The ground-floor lobby
 // opens it too, to hold a Makers' Market (market.js). Clicking an Arcade
-// opens its window, to play the game in it (arcadewindow.js), open or shut.
+// opens its window, to play the games in it (arcadewindow.js), open or shut.
 
 const Tool = {
   current: null, // "floor", "sewing", "stairs", ... or null for none

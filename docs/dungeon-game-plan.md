@@ -2,8 +2,9 @@
 
 The arcade's second game, after Scrap Basket: slice 3 of [arcade-plan.md](arcade-plan.md).
 It's for a player who likes exploring for treasure and fighting monsters equally, and it
-takes about 5 minutes. The name and rules were agreed on 2027-01-01. The numbers are
-first guesses from a trial, to tune in playtests. Not built yet.
+takes about 5 minutes. The name and rules were agreed on 2027-01-01. Built, and to be
+playtested: see "As built", which has the numbers as they are now. The ones before it
+are first guesses from a trial.
 
 ## The idea
 
@@ -71,11 +72,82 @@ to 0.8 more a floor; the Great Tangle with 28 health, hitting for 8 to 12; monst
 8 treasure and 4 more a floor; drawers worth 5 and 2.5 more a floor; traps costing 1
 heart, and 1 more every 4 floors.
 
-## To settle when it's built
+## As built
 
-- Even out the four makers: woodwork is the strongest in the trial.
+The rules are as agreed. The numbers that changed are the makers' and the Great Tangle's:
+
+| Maker | Good at | In the trial |
+| --- | --- | --- |
+| Sewing | Patches up 2 hearts after every fight won | 1 heart |
+| Pottery | 2 more hearts: 14, not 12 | 3 more |
+| Woodwork | The first hit of every fight is 3 harder | Every hit 1 harder |
+| Jewellery | 15% more from every treasure | A quarter more |
+
+The Great Tangle has 36 health, not 28. The robot below plays better than the
+trial's, and beat the old one 41–57% of the time.
+
+Everything else is the trial's: monsters have 5 health and 1.6 more a floor, and hit for
+2 to 4 on B11 and 7 to 10 on B19. They're worth 8 treasure and 4 more a floor. Drawers are
+worth 5 and 2.5 more a floor, and traps cost 1 heart, 2 from B15 and 3 on B19.
+
+**How it plays now.** The robot in the tests plays by the built rules and by what's on the
+screen. It rests when it's 4 hearts down, takes a chest over a monster, and sets its dice to
+lose few hearts for the harm they do. Each line is 3,000 goes:
+
+| Goes home at a third of its hearts | Beats the Great Tangle | Goes home early | Carried out | Average treasure |
+| --- | --- | --- | --- | --- |
+| Sewing | 24% | 4% | 72% | 162 |
+| Pottery | 29% | 3% | 68% | 164 |
+| Woodwork | 25% | 10% | 65% | 163 |
+| Jewellery | 20% | 10% | 69% | 176 |
+
+| All four makers, on average | Beats the Great Tangle | Goes home early | Carried out | Average treasure |
+| --- | --- | --- | --- | --- |
+| Goes home at half its hearts | 20% | 28% | 52% | 173 |
+| Goes home at a third | 25% | 7% | 68% | 166 |
+| Never goes home | 25% | 0% | 75% | 161 |
+
+- **It wins 1 time in 4,** and the makers are within 9 points of each other. Their treasure
+  is within 14.
+- **Going home early and pushing on** still bring back about the same.
+- **Monsters and chests are about even.** A robot that takes the monster over the chest
+  has about 7 fights a go instead of 3, wins 20–29%, and brings back 166–176.
+- **Choosing well matters more than in the trial:** doors and dice at random never beat the
+  Great Tangle in 1,000 goes, and brought back 49.
+- **A go is 44 to 49 choices,** about 5 minutes at 6 seconds each.
+
+What the plan left open, and what was chosen:
+
+- **The two doors are never the same kind.** Two times in 5 they're a monster and a chest,
+  two in 5 a monster and a rest, and one in 5 a chest and a rest.
+- **You hit first,** so a monster you beat never lands its blow.
+- **The dice are rolled for you** as each round begins, all set to hit. Turn over the
+  ones you want to block with.
+- **Each drawer of a chest holds the same.** The plan's "each drawer has more treasure" could
+  also mean that the second holds more than the first. A trap shuts the chest, and you keep
+  what you've found in it.
+- **Eight monsters** besides the Great Tangle: Dust Bunny, Hungry Moth, Button Beetle,
+  Walking Pincushion, Glue Blob, Snipper, Toothy Knot and Cracked Jug. Each lives on a few
+  floors. Any two on the same floor are equally strong: it's depth that makes them fiercer.
+- **Everything is said before it's chosen:** what's behind each door and what it's worth, what
+  the dice will do to each side, a trap's odds and cost, and a warning when a choice could
+  end the go.
+- **A quick second press isn't taken** for 0.4 seconds after a choice, so a double click can't
+  choose something you haven't seen yet.
+- **The tower's messages** show over the picture, which is only for looks.
+- **Its dice carry on** from one go to the next and are saved, so reloading gives the same rolls.
+- **How to play** shows by itself until somebody has played in the tower, and after that from
+  the ? button.
+- **A finished go** isn't saved, only the best treasure, the count and the dice. It's there
+  until the page closes.
+- **A damaged go in a save** is dropped. The best, the count and the tower still load.
+
+**Speed.** Each picture takes about 0.1 milliseconds to draw, 14 times a second while the
+window is open. Closed, it does nothing.
 
 ## To settle in the playtest
 
 - Whether a go really takes about 5 minutes.
 - Whether losing half the treasure is the right cost for running out of hearts.
+- Whether each drawer of a chest should hold more than the last.
+- Whether pottery (29%) and jewellery (20%) are close enough.

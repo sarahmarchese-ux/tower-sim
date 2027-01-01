@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "grid", "clock", "rooms", "world", "routing", "elevators", "people", "economy", "stress",
-  "shops", "cafes", "restaurants", "snackbars", "arcade", "quilt", "hotels", "housekeeping", "security", "amenities", "decorations", "market", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
+  "shops", "cafes", "restaurants", "snackbars", "arcade", "quilt", "dungeon", "hotels", "housekeeping", "security", "amenities", "decorations", "market", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
 ];
 const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf8")).join("\n;\n");
 // The game's objects are top-level `const`s, which a sandbox doesn't expose
@@ -31,7 +31,8 @@ const EXPORTS = `
   SnackBars, Arcades, Hotels, Housekeeping, Security, Amenities, RooftopGarden, Decorations, Market, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
   RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, MARKET_COST, MARKET_SPEND, MARKET_MIN_TILES, howToReach, parkingSpaces, roomWidth, roomCost,
   STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES, SNACK_DETOUR_COST, ARCADE_DETOUR_COST, MAX_DINNER_TRIP_COST,
-  Quilts, quiltScore, stitchedBlocks, QUILT_SHAPES, QUILT_TURNS, QUILT_FABRICS, QUILT_TRAY, QUILT_REST_MS, QUILT_QUICKEST_MS };`;
+  Quilts, quiltScore, stitchedBlocks, QUILT_SHAPES, QUILT_TURNS, QUILT_FABRICS, QUILT_TRAY, QUILT_REST_MS, QUILT_QUICKEST_MS,
+  Dungeon, DUNGEON_MAKERS, DUNGEON_MONSTERS, DUNGEON_FLOORS, DUNGEON_REST, TANGLE_WORTH };`;
 
 // A new game, with `seed` for its dice.
 function newGame(seed = 1) {
@@ -7087,6 +7088,364 @@ test("Scrap Basket: a damaged quilt is dropped, and the tower and the other quil
     check(Q.best === null && Q.current === null && !Q.noHurry, `quilts saved as ${JSON.stringify(quilts)} loaded as something`);
   }
   check(load((q) => (q.noHurry = "yes")).noHurry === false, "taking your time loaded from a word");
+});
+
+// --- Below B10, the dungeon adventure (dungeon.js) ------------------------------
+
+// A maker partway down, set up however the test needs it. `put` goes on top of the go.
+function dungeonWith(put = {}, { maker = "sewing", G = newGame() } = {}) {
+  const go = Object.assign(G.Dungeon.start(maker, 1), { phase: "stairs", doors: null, fight: null, chest: null }, put);
+  return { G, D: G.Dungeon, go };
+}
+const fightWith = (fight) => ({ phase: "fight", fight: { kind: "moth", health: 20, blow: 6, rolled: [4, 3, 2], hits: [true, true, true], again: true, ...fight } });
+
+test("Below B10: a floor's two doors are always different, and its monsters live there", () => {
+  const { G, D } = dungeonWith();
+  const pairs = {};
+  const met = {};
+  for (let seed = 1; seed <= 400; seed++) {
+    const go = D.start("pottery", seed * 7919);
+    check(go.floor === 1 && D.label(1) === "B11" && go.hearts === D.heartsOf("pottery") && go.treasure === 0, "a go doesn't start on B11 with full hearts and no treasure");
+    for (let floor = 1; floor < G.DUNGEON_FLOORS; floor++) {
+      check(go.phase === "doors" && go.floor === floor && go.doors.length === 2 && go.doors[0].room !== go.doors[1].room, `floor ${floor} has doors ${JSON.stringify(go.doors)}`);
+      const rooms = go.doors.map((d) => d.room).sort().join("+");
+      pairs[rooms] = (pairs[rooms] ?? 0) + 1;
+      for (const { room, kind } of go.doors) if (room === "monster") (met[kind] ??= new Set()).add(floor);
+      Object.assign(go, { phase: "stairs", doors: null });
+      D.deeper();
+    }
+    check(go.floor === 10 && D.label(10) === "B20" && go.phase === "fight" && go.fight.kind === "tangle" && go.doors === null, "the Great Tangle isn't waiting on B20");
+  }
+  check(Object.keys(pairs).length === 3, `the doors were only ever ${JSON.stringify(pairs)}`);
+  const kinds = Object.entries(G.DUNGEON_MONSTERS).filter(([kind]) => kind !== "tangle");
+  check(kinds.every(([kind, { from, to }]) => met[kind] && Math.min(...met[kind]) === from && Math.max(...met[kind]) === to), "a monster was met on a floor it doesn't live on, or never at all");
+  for (let floor = 2; floor < 10; floor++) {
+    const [above, here] = [floor - 1, floor].map((f) => D.monster("moth", f));
+    check(here.health > above.health && here.blow[0] >= above.blow[0] && here.blow[1] >= above.blow[1] && here.worth > above.worth && D.drawer(floor, 0).worth > D.drawer(floor - 1, 0).worth, `floor ${floor} isn't fiercer and richer than the one above`);
+  }
+});
+
+test("Below B10: the dice do just what the preview says", () => {
+  const { D, go } = dungeonWith(fightWith({}), { maker: "pottery" });
+  go.hearts = 10;
+  D.setDie(1, false);
+  let p = D.preview();
+  check(p.hit === 6 && p.block === 3 && p.health === 14 && p.hurt === 3 && p.hearts === 7 && !p.beaten, `4 and 2 hitting, 3 blocking a 6: ${JSON.stringify(p)}`);
+  check(go.hearts === 10 && go.fight.health === 20, "looking at the preview changed something");
+  D.strike();
+  check(go.hearts === 7 && go.fight.health === 14 && go.phase === "fight" && go.fight.hits.every(Boolean), "a round didn't do what the preview said");
+  // Blocking more than the blow doesn't help, and blocking with all of them doesn't hit.
+  Object.assign(go.fight, { blow: 5, rolled: [6, 6, 6], hits: [false, false, false] });
+  p = D.preview();
+  check(p.hit === 0 && p.blocked === 5 && p.hurt === 0 && p.hearts === 7 && p.health === 14, `three sixes blocking a 5: ${JSON.stringify(p)}`);
+  // A monster that's beaten never lands its blow.
+  Object.assign(go, { hearts: 1, treasure: 10 });
+  Object.assign(go.fight, { blow: 9, health: 9, rolled: [4, 3, 2], hits: [true, true, true] });
+  p = D.preview();
+  check(p.beaten && p.hurt === 0 && p.worth === D.monster("moth", 1).worth, `9 to hit with and 9 health left: ${JSON.stringify(p)}`);
+  D.strike();
+  check(go.phase === "stairs" && go.hearts === 1 && go.treasure === 10 + p.worth && go.fight === null, "beating a monster didn't give its treasure, or it still hurt");
+  check(!D.strike() && !D.setDie(0, false) && !D.rollAgain() && !D.openDrawer() && !D.openDoor(0), "there's still something to fight or open on the stairs");
+
+  // Rolling again: once, all three, and the blow stays.
+  const again = dungeonWith(fightWith({ hits: [true, false, true] }));
+  const dice = again.D.dice;
+  check(again.D.rollAgain() && again.D.dice !== dice && again.go.fight.blow === 6 && again.go.fight.hits.every(Boolean), "the dice weren't rolled again");
+  const rolled = JSON.stringify(again.go.fight);
+  check(!again.D.rollAgain() && JSON.stringify(again.go.fight) === rolled, "the dice can be rolled again twice in a fight");
+  again.go.fight.health = 99;
+  again.go.hearts = 12;
+  again.D.strike();
+  check(!again.D.rollAgain(), "a new round lets the dice be rolled again once more");
+  check(!again.D.setDie(3, true) && !again.D.setDie(-1, true) && again.go.fight.hits.length === 3, "a fourth die can be set");
+});
+
+test("Below B10: what each maker is good at", () => {
+  const G = newGame();
+  const M = G.DUNGEON_MAKERS;
+  check(Object.keys(M).join() === "sewing,pottery,woodwork,jewellery", "the makers aren't the tower's four crafts");
+  const beat = (maker, hearts) => {
+    const { D, go } = dungeonWith({ ...fightWith({ health: 5 }), hearts }, { maker, G });
+    D.strike();
+    return go;
+  };
+  check(beat("sewing", 5).hearts === 5 + M.sewing.patch && beat("sewing", 12).hearts === 12 && beat("pottery", 5).hearts === 5, "only sewing patches up after a fight, and never past full");
+  check(G.Dungeon.heartsOf("pottery") === 12 + M.pottery.hearts && G.Dungeon.heartsOf("woodwork") === 12, "only pottery has more hearts");
+  // Woodwork's first hit of a fight is harder, whichever round it comes in.
+  const { D, go } = dungeonWith(fightWith({ kind: "tangle", health: 36, hits: [false, false, false] }), { maker: "woodwork", G });
+  go.floor = 10;
+  check(D.preview().hit === 0, "woodwork hits without a die");
+  D.strike();
+  Object.assign(go.fight, { rolled: [1, 1, 1], hits: [true, false, false] });
+  go.hearts = 12;
+  check(D.preview().hit === 1 + M.woodwork.harder, `woodwork's first hit, with a 1, is ${D.preview().hit}`);
+  D.strike();
+  Object.assign(go.fight, { rolled: [1, 1, 1], hits: [true, false, false] });
+  check(D.preview().hit === 1, "woodwork's second hit is harder too");
+  const worths = (maker) => {
+    D.start(maker, 1);
+    return [D.monster("moth", 1).worth, D.drawer(6, 1).worth, D.monster("tangle", 10).worth];
+  };
+  const more = 1 + M.jewellery.richer;
+  check(worths("jewellery").join() === worths("sewing").map((n) => Math.round(n * more)).join(), `jewellery finds ${worths("jewellery")} where sewing finds ${worths("sewing")}`);
+});
+
+test("Below B10: chests, rests, and the ways a go ends", () => {
+  // Every roll of the die, from each drawer.
+  const seen = { first: new Set(), later: new Set() };
+  for (let seed = 1; seed < 200; seed++) {
+    const { D, go } = dungeonWith({ phase: "chest", chest: { opened: seed % 3 }, floor: 5, treasure: 7 });
+    D.dice = seed * 7919;
+    const { worth, trapOn, hurt } = D.drawer(5, seed % 3);
+    const came = D.openDrawer();
+    check(came.trap === came.rolled <= trapOn && trapOn === (seed % 3 ? 2 : 1), `a ${came.rolled} on drawer ${(seed % 3) + 1}: ${JSON.stringify(came)}`);
+    check(go.treasure === 7 + (came.trap ? 0 : worth) && go.hearts === 12 - (came.trap ? hurt : 0), "a drawer didn't give its treasure, or a trap took some");
+    check(go.phase === (came.trap || seed % 3 === 2 ? "stairs" : "chest"), `after ${JSON.stringify(came)} it's ${go.phase}`);
+    (seed % 3 ? seen.later : seen.first).add(came.rolled);
+  }
+  check(seen.first.size === 6 && seen.later.size === 6, "a chest's die doesn't roll every number");
+  const left = dungeonWith({ phase: "chest", chest: { opened: 1 }, treasure: 7 });
+  check(left.D.leaveChest() && left.go.phase === "stairs" && left.go.treasure === 7, "a chest can't be left alone");
+
+  const rest = dungeonWith({ phase: "doors", doors: [{ room: "rest" }, { room: "chest" }], hearts: 3 });
+  check(!rest.D.openDoor(2) && !rest.D.deeper() && !rest.D.goHome(), "there's a third door, or a way past the doors");
+  check(rest.D.openDoor(0).healed === rest.G.DUNGEON_REST && rest.go.hearts === 8 && rest.go.phase === "stairs", "a rest doesn't give 5 hearts back");
+  Object.assign(rest.go, { phase: "doors", doors: [{ room: "chest" }, { room: "rest" }], hearts: 10 });
+  check(rest.D.openDoor(1).healed === 2 && rest.go.hearts === 12, "a rest gives more hearts than there's room for");
+
+  const home = dungeonWith({ floor: 4, treasure: 81 });
+  home.D.goHome();
+  check(home.go.phase === "over" && home.go.end === "home" && home.go.brought === 81 && home.D.best === 81 && home.go.newBest, "going home doesn't keep all the treasure");
+  check(!home.D.deeper() && !home.D.goHome() && !home.D.isGoing(), "a go that's over can go on");
+  const again = dungeonWith({ treasure: 81 }, { G: home.G });
+  again.D.goHome();
+  check(!again.go.newBest, "the same treasure again is a new best");
+
+  const out = dungeonWith({ ...fightWith({ blow: 9 }), hearts: 3, treasure: 81 });
+  check(out.D.preview().hearts === 0 && out.D.strike() && out.go.end === "carried" && out.go.brought === 41 && out.D.best === 41, `carried out with ${out.go.brought} of 81`);
+  const trap = dungeonWith({ phase: "chest", chest: { opened: 2 }, floor: 9, hearts: 1, treasure: 50 });
+  for (trap.D.dice = 1; trap.go.phase !== "over"; ) {
+    Object.assign(trap.go, { phase: "chest", chest: { opened: 2 }, treasure: 50 });
+    trap.D.openDrawer();
+  }
+  check(trap.go.end === "carried" && trap.go.brought === 25 && trap.go.hearts === 0, "a trap can't finish anyone off");
+
+  const won = dungeonWith({ ...fightWith({ kind: "tangle", health: 4, blow: 12 }), floor: 10, hearts: 1, treasure: 150 });
+  won.D.strike();
+  check(won.go.end === "won" && won.go.brought === 150 + won.G.TANGLE_WORTH && won.D.tangles === 1 && won.D.best === 250, "beating the Great Tangle isn't worth 100, or isn't counted");
+});
+
+// Below B10 as a sensible robot plays it, by what's on the screen. It rests when it's 4
+// hearts down, takes a chest over a monster, and in a fight sets the dice to lose few
+// hearts for the harm they do. `home` is the share of its hearts it goes home at.
+// With `random`, a roll of somebody else's dice, it does anything at all.
+const DICE_WAYS = Array.from({ length: 8 }, (_, n) => [0, 1, 2].map((i) => !!(n & (1 << i))));
+function goDown(G, maker, seed, { home = 1 / 3, random = null } = {}) {
+  const D = G.Dungeon;
+  const go = D.start(maker, seed);
+  const full = go.hearts;
+  let choices = 1;
+  for (; go.phase !== "over"; choices++) {
+    if (choices > 500) throw new Error("a go down the dungeon never ended");
+    if (go.phase === "doors") {
+      const at = (room) => go.doors.findIndex((door) => door.room === room);
+      D.openDoor(random ? random(2) : at("rest") >= 0 && go.hearts <= full - 4 ? at("rest") : at("chest") >= 0 ? at("chest") : at("monster"));
+    } else if (go.phase === "fight") {
+      let best;
+      for (;;) {
+        best = null;
+        for (const hits of random ? [DICE_WAYS[random(8)]] : DICE_WAYS) {
+          hits.forEach((hit, i) => D.setDie(i, hit));
+          const p = D.preview();
+          const cost = p.beaten ? -10 : p.hurt + 0.55 * p.health + (p.hearts === 0 ? 1000 : p.hearts <= 2 ? 3 : 0);
+          if (!best || cost < best.cost) best = { cost, hits };
+        }
+        const usual = Math.max(0, go.fight.blow - 4) + 0.55 * Math.max(0, go.fight.health - 6.5);
+        if (!go.fight.again || (random ? random(2) : best.cost <= usual + 1)) break;
+        D.rollAgain();
+        choices++;
+      }
+      best.hits.forEach((hit, i) => D.setDie(i, hit));
+      D.strike();
+    } else if (go.phase === "chest") {
+      const { hurt } = D.drawer(go.floor, go.chest.opened);
+      if (go.chest.opened && (random ? random(2) : go.hearts <= Math.max(hurt + 1, full * 0.34))) D.leaveChest();
+      else D.openDrawer();
+    } else if (random ? random(10) === 0 : go.hearts <= full * home) D.goHome();
+    else D.deeper();
+  }
+  return { end: go.end, brought: go.brought, choices };
+}
+
+test("Below B10: a sensible robot wins about 1 go in 4, whoever it sends", () => {
+  const G = newGame();
+  const GOES = 1000;
+  const play = (maker, how) => {
+    const goes = Array.from({ length: GOES }, (_, i) => goDown(G, maker, i * 7919 + 1, how));
+    const share = (end) => (100 * goes.filter((go) => go.end === end).length) / GOES;
+    const middle = (what) => goes.reduce((sum, go) => sum + go[what], 0) / GOES;
+    return { won: share("won"), home: share("home"), carried: share("carried"), brought: middle("brought"), choices: middle("choices") };
+  };
+  const line = (name, r) => console.log(`    (${name}: beats the Great Tangle ${r.won.toFixed(0)}%, goes home ${r.home.toFixed(0)}%, carried out ${r.carried.toFixed(0)}%, brings back ${r.brought.toFixed(0)}, ${r.choices.toFixed(0)} choices)`);
+  const makers = Object.keys(G.DUNGEON_MAKERS);
+  const mean = (rows, what) => rows.reduce((sum, r) => sum + r[what], 0) / rows.length;
+  const styles = {};
+  for (const [name, home] of [["home at half", 1 / 2], ["home at a third", 1 / 3], ["never home", 0]]) {
+    styles[name] = makers.map((maker) => play(maker, { home }));
+    styles[name].forEach((r, i) => line(`${makers[i]}, ${name}`, r));
+  }
+  const sensible = styles["home at a third"];
+  const spread = (what) => Math.max(...sensible.map((r) => r[what])) - Math.min(...sensible.map((r) => r[what]));
+  check(mean(sensible, "won") > 19 && mean(sensible, "won") < 31, `it wins ${mean(sensible, "won").toFixed(0)}%, not about 1 in 4`);
+  check(spread("won") <= 12, `the makers' wins are ${spread("won").toFixed(0)} points apart`); // (10, and a little for luck)
+  check(spread("brought") < 0.15 * mean(sensible, "brought"), `the makers' treasure is ${spread("brought").toFixed(0)} apart`);
+  const brought = Object.values(styles).map((rows) => mean(rows, "brought"));
+  check(Math.max(...brought) < 1.15 * Math.min(...brought), `going home early or pushing on brings back ${brought.map(Math.round)}`);
+  let n = 1;
+  const random = (sides) => ((n = (n * 1103515245 + 12345) % 2147483648) >> 8) % sides;
+  const wild = play("sewing", { random });
+  line("anything at all", wild);
+  check(wild.won < 3 && wild.brought < 0.6 * mean(sensible, "brought"), "playing at random does nearly as well as choosing");
+});
+
+test("Below B10: playing it changes nothing in the tower", () => {
+  const play = (goes) => {
+    const G = shopTower();
+    build(G, G.World.placeRoom("condo", 2, 0), "a condo");
+    G.run(60);
+    for (let i = 0; i < 6; i++) {
+      if (goes) {
+        goDown(G, "woodwork", undefined, { home: 0 });
+        G.Dungeon.start("pottery");
+      }
+      G.run(120);
+    }
+    return JSON.parse(sameSave(G.SaveGame.exportText()));
+  };
+  const [without, withGoes] = [play(false), play(true)];
+  check(!("dungeon" in without) && withGoes.dungeon.go, "the save with a dungeon has none, or the one without has one");
+  delete withGoes.dungeon;
+  check(JSON.stringify(withGoes) === JSON.stringify(without), "the tower went differently with the dungeon being played");
+});
+
+test("Below B10: a go is saved just as it is, dice and all, in every phase", () => {
+  const G = newGame();
+  const reload = (what) => {
+    const text = G.SaveGame.exportText();
+    const H = newGame();
+    H.Dungeon.start("pottery", 99); // another tower's, to be replaced
+    Object.assign(H.Dungeon, { best: 999, tangles: 9 });
+    check(H.SaveGame.load(text) && sameSave(H.SaveGame.exportText()) === sameSave(text), `${what}, it doesn't save back the same`);
+    return H;
+  };
+  check(!/dungeon/.test(G.SaveGame.exportText()), "a tower where nobody has played saves something about the dungeon");
+  const none = reload("never played").Dungeon;
+  check(none.go === null && none.best === 0 && none.tangles === 0 && none.dice === null, "the last tower's dungeon came along to the next");
+
+  const D = G.Dungeon;
+  const phases = new Set();
+  // From every step of a go the reloaded one meets just the same, to the end.
+  const act = (X, step) => {
+    const { go } = X.Dungeon;
+    if (go.phase === "doors") X.Dungeon.openDoor(step % 2);
+    else if (go.phase === "stairs") X.Dungeon.deeper();
+    else if (go.phase === "chest") X.Dungeon.openDrawer();
+    else if (go.fight.again && step % 3 === 0) X.Dungeon.rollAgain();
+    else {
+      X.Dungeon.setDie(step % 3, false);
+      X.Dungeon.strike();
+    }
+  };
+  for (const seed of [3, 8, 21]) {
+    D.start("pottery", seed);
+    for (let step = 0; D.isGoing(); step++) {
+      D.go.hearts = Math.max(D.go.hearts, step < 40 ? 9 : 1); // to see plenty of it
+      if (D.is("fight") && step % 4 === 1) D.setDie(1, false);
+      phases.add(D.go.phase);
+      const H = reload(`in the ${D.go.phase} phase`);
+      check(JSON.stringify(H.Dungeon.go) === JSON.stringify(D.go) && H.Dungeon.dice === D.dice, `a go in the ${D.go.phase} phase came back different`);
+      act(G, step);
+      act(H, step);
+      check(JSON.stringify(H.Dungeon.go) === JSON.stringify(D.go) && H.Dungeon.dice === D.dice, "after a reload the dice rolled differently");
+    }
+  }
+  check(phases.size === 4, `only ${[...phases]} were saved`);
+  // Over, it's only the best, the count and the dice; and the next go is the same too.
+  Object.assign(D, { best: 123, tangles: 2 });
+  const H = reload("with a go over");
+  check(H.Dungeon.go === null && H.Dungeon.best === 123 && H.Dungeon.tangles === 2, "the best treasure or the Great Tangles beaten aren't saved");
+  check(JSON.stringify(H.Dungeon.start("sewing")) === JSON.stringify(D.start("sewing")), "reloading between goes gives a different dungeon");
+  check(JSON.parse(G.SaveGame.exportText()).version === 1, "the save's version changed");
+
+  for (const name of ["day-61", "day-85"]) {
+    const text = fs.readFileSync(path.join(ROOT, "tests", "saves", `${name}.json`), "utf8");
+    const T = newGame();
+    check(T.SaveGame.load(text) && sameSave(T.SaveGame.exportText()) === sameSave(text) && T.Dungeon.dice === null, `the ${name} save doesn't save back the same`);
+  }
+});
+
+test("Below B10: a damaged go is dropped, and the tower, the best and the count still load", () => {
+  const load = (G, damage) => {
+    Object.assign(G.Dungeon, { best: 123, tangles: 2 });
+    const d = JSON.parse(G.SaveGame.exportText());
+    damage(d.dungeon, d);
+    const H = newGame();
+    check(H.SaveGame.load(JSON.stringify(d)), "a save with a damaged dungeon didn't load");
+    H.SaveGame.exportText();
+    return H.Dungeon;
+  };
+  const from = {
+    fight: () => dungeonWith({ ...fightWith({ health: 5 }), floor: 2 }).G,
+    doors: () => dungeonWith({ phase: "doors", floor: 2, doors: [{ room: "monster", kind: "moth" }, { room: "rest" }] }).G,
+    chest: () => dungeonWith({ phase: "chest", chest: { opened: 1 } }).G,
+  };
+  for (const [phase, make] of Object.entries(from)) check(load(make(), () => {}).go !== null, `a good go in the ${phase} phase was dropped`);
+  const damaged = {
+    fight: {
+      "an unknown maker": (go) => (go.maker = "toString"),
+      "no hearts": (go) => (go.hearts = 0),
+      "half a heart": (go) => (go.hearts = 2.5),
+      "treasure in words": (go) => (go.treasure = "lots"),
+      "a floor below the last": (go) => (go.floor = 11),
+      "no floor": (go) => delete go.floor,
+      "an unknown phase": (go) => (go.phase = "asleep"),
+      "a phase that's over": (go) => (go.phase = "over"),
+      "no fight": (go) => delete go.fight,
+      "an unknown monster": (go) => (go.fight.kind = "constructor"),
+      "a monster from another floor": (go) => (go.fight.kind = "knot"),
+      "a beaten monster": (go) => (go.fight.health = 0),
+      "a blow that isn't one": (go) => (go.fight.blow = -3),
+      "a seven": (go) => (go.fight.rolled[0] = 7),
+      "two dice": (go) => go.fight.rolled.pop(),
+      "a die that's neither": (go) => (go.fight.hits[2] = "hit"),
+      "no word on rolling again": (go) => delete go.fight.again,
+    },
+    doors: {
+      "one door": (go) => go.doors.pop(),
+      "a strange door": (go) => (go.doors[1].room = "lift"),
+      "nobody behind a door": (go) => delete go.doors[0].kind,
+      "doors on the last floor": (go) => (go.floor = 10),
+    },
+    chest: {
+      "every drawer open": (go) => (go.chest.opened = 3),
+      "no chest": (go) => (go.chest = null),
+    },
+  };
+  for (const [phase, ways] of Object.entries(damaged)) for (const [what, damage] of Object.entries(ways)) {
+    const D = load(from[phase](), (d) => damage(d.go));
+    check(D.go === null, `a go with ${what} loaded`);
+    check(D.best === 123 && D.tangles === 2, `a go with ${what} took the best with it`);
+  }
+  const lost = load(from.fight(), (d) => (d.dice = "six"));
+  check(lost.go === null && lost.best === 123 && lost.dice === 0, "lost dice took the best with them, or left a go without any");
+  const odd = load(from.fight(), (d) => Object.assign(d, { best: -4, tangles: "two" }));
+  check(odd.best === 0 && odd.tangles === 0 && odd.go !== null, "a damaged best loaded, or took the go with it");
+  const many = load(from.fight(), (d) => Object.assign(d.go, { hearts: 999, fight: { ...d.go.fight, health: 999 } }));
+  check(many.go.hearts === 12 && many.go.fight.health === many.monster("moth", 2).health, "more hearts or health than there can be were kept");
+  for (const dungeon of [null, 7, "dungeon", []]) {
+    const D = load(from.fight(), (_, d) => (d.dungeon = dungeon));
+    check(D.go === null && D.best === 0 && D.dice === null, `a dungeon saved as ${JSON.stringify(dungeon)} loaded as something`);
+  }
 });
 
 // --- Run --------------------------------------------------------------------
