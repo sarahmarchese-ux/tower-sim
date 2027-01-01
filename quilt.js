@@ -6,7 +6,9 @@
 // QUILT_BLOCK. Squares are (col, row), with row 0 along the top. Above it is a
 // tray, rows -QUILT_TRAY to -1, where each patch comes in and can be slid and
 // turned freely before it drifts down. Every shape is the same as its own mirror
-// image, so whatever is sewn on the left can be matched on the right.
+// image, so whatever is sewn on the left can be matched on the right. And patches
+// come in pairs, each followed by another the same, so there's always one to match
+// it with: with every patch at random, hardly any quilt could be balanced.
 //
 // Nothing that's sewn ever disappears. A patch is sewn on when it's dropped, or
 // has rested on something for a moment. One that would stick out over the top of
@@ -109,7 +111,9 @@ const Quilts = {
   _bringNext() {
     const quilt = this.current;
     quilt.patch = this.inTray(quilt.next);
-    quilt.next = this._pick();
+    // Two by two, so how many are sewn says whether this is the first of a pair.
+    const { shape, fabric } = quilt.next;
+    quilt.next = quilt.sewn % 2 === 0 ? { shape, fabric } : this._pick();
     quilt.waited = 0;
   },
 

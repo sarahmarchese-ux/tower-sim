@@ -186,7 +186,7 @@ quilt game (the eight shapes, each its own mirror image; sliding, turning,
 lowering and dropping; under an overhang; a patch that would stick out; the
 drift, and taking your time; every line of the score; mirror matching, and gaps
 never matching; scraps and what they're made of; covered, out of room and
-finished early; the best; a simple robot quilter's 300 quilts; the same tower with and
+finished early; the best; patches in pairs; a simple robot quilter's 300 quilts, and 300 by one trying for balance; the same tower with and
 without quilts being made; saves, and damaged ones, which lose only the quilt). It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
@@ -301,8 +301,11 @@ people. The rules and measurements are in
 - **Your best quilt hangs on the wall** of every Arcade. Closing the window keeps the
   quilt you're making just as it is, and both are saved with the tower. They stay if
   the Arcade is demolished.
-- A simple robot quilter covered the whole quilt in 34% of 300 quilts. Its
-  typical score was 370, and 8 in 10 of its quilts scored 284 to 506.
+- **Patches come in pairs,** each followed by another the same. Every shape is its own
+  mirror image, so the second can always match the first on the other side.
+- A simple robot quilter covered the whole quilt in 26% of 300 quilts. Its
+  typical score was 372, and 8 in 10 of its quilts scored 220 to 524. One sewing each
+  pair opposite each other earned the gold ribbon in 13% of 300.
 - Older saves load and save back unchanged.
 
 <details>

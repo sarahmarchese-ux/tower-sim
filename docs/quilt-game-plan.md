@@ -82,7 +82,8 @@ The rules are as agreed. What the plan left open, and what was chosen:
 
 - **The shapes:** hem (2 squares), band and elbow (3), bow (4), and collar, lapel,
   posy and pleat (5). Each is the same as its own mirror image, so anything sewn on the
-  left can be matched on the right. Shape and fabric are both picked at random.
+  left can be matched on the right. Shape and fabric are both picked at random, for
+  each pair.
 - **A tray above the quilt,** 3 rows tall, is where a patch comes in, so it can always be
   slid and turned before it goes down. One that would stick out over the top isn't
   sewn. It goes back up to the tray.
@@ -116,27 +117,25 @@ stays low, and keeps fabrics together. In the middle 8 of 10 of its 300 quilts:
 
 | | Lowest | Typical | Highest |
 | --- | --- | --- | --- |
-| Score | 284 | 370 | 506 |
-| Patches used | 28 | 32 | 35 |
-| Blocks stitched, of 16 | 12 | 15 | 16 |
-| Gaps mended | 9 | 14 | 15 |
-| Gaps left | 0 | 3 | 15 |
+| Score | 220 | 372 | 524 |
+| Patches used | 26 | 31 | 36 |
+| Blocks stitched, of 16 | 8 | 14 | 16 |
+| Gaps mended | 7 | 13 | 15 |
+| Gaps left | 0 | 6 | 24 |
 
-It covered the whole quilt 34% of the time, near the plan's 31%. With a 2 by 2
-square in place of the posy, it covered 69%, which was too easy.
+It covered the whole quilt 26% of the time. (With every patch at random, before
+pairs, it was 34%. With a 2 by 2 square in place of the posy, that was 69%, which
+was too easy.)
+
+**Patches come in pairs,** agreed on 2027-01-01: each is followed by another the same.
+With every patch at random the gold ribbon couldn't really be earned. No robot got one
+in 900 quilts, 600 of them by one trying to match the two sides, whose best was 114 of
+144 squares. As every shape is its own mirror image, the second of a pair can always be
+sewn opposite the first. A robot doing just that earned the ribbon in 13% of 300
+quilts, and typically matched 126 squares.
 
 **Speed.** With the window open, it took about 0.1 milliseconds a frame in the day-85
 tower, and the tower's own frames took no longer. Closed, it does nothing.
-
-**The gold ribbon can't really be earned yet.** No robot got one in 300 quilts of
-the one above, or in 600 by one that tries to match the two sides, whose best was 114
-of 144 squares. With patches at random, a patch's match may never come.
-
-**Suggested, not yet decided: patches come in pairs,** each followed by another the
-same. As every shape is its own mirror image, the second can always be sewn opposite
-the first. In a trial of 600 quilts, a robot doing just that got the ribbon in 11%, and
-typically matched 126 squares. One ignoring the pairs covered 23% of its quilts, against
-28% for the same robot with random patches, and its typical score was 326 against 318.
 
 To decide in the playtest: whether the drift feels gentle, and whether a scrap should
 be the player's choice of fabric.

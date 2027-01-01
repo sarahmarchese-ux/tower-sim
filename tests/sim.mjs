@@ -6851,7 +6851,7 @@ test("Scrap Basket: a quilt ends when it's covered, out of room or finished, and
 // Scrap Basket as a simple quilter plays it: each patch goes where it buries the
 // fewest gaps, as low as it can, beside its own fabric; scraps mend buried gaps, in
 // the block nearest done. It moves as a player does.
-function sewQuilt(G) {
+function sewQuilt(G, { balance = false } = {}) {
   const Q = G.Quilts;
   const quilt = Q.current;
   const at = (col, row) => quilt.cells[row * 12 + col];
@@ -6860,6 +6860,9 @@ function sewQuilt(G) {
     for (let r = row - (row % 3), i = 0; i < 9; i++) if (at(col - (col % 3) + (i % 3), r + Math.floor(i / 3)) === ".") gaps++;
     return gaps;
   };
+  // For one that tries for balance: where the second of a pair would match the first.
+  const key = (squares) => squares.map(String).sort().join(" ");
+  let twin = null;
   for (let goes = 0; quilt.phase !== "done"; goes++) {
     if (goes > 400) throw new Error("a quilt never finished");
     let gap = null;
@@ -6881,6 +6884,8 @@ function sewQuilt(G) {
       if (Q.sticksOut(landed)) continue;
       const squares = Q.squaresOf(landed);
       let cost = 0;
+      if (balance && twin) cost -= key(squares) === twin ? 1000 : 0;
+      else if (balance && squares.some(([c]) => c > 5)) cost += 500;
       for (const [c, r] of squares) {
         cost += (12 - r) * 0.5;
         for (let under = r + 1; under < 12 && at(c, under) === "." && !squares.some(([a, b]) => a === c && b === under); under++) cost += 12;
@@ -6894,6 +6899,7 @@ function sewQuilt(G) {
     }
     while (quilt.patch.turn !== best.turn) Q.turn();
     while (quilt.patch.col !== best.col) if (!Q.slide(Math.sign(best.col - quilt.patch.col))) throw new Error("a patch got stuck in the tray");
+    twin = quilt.sewn % 2 ? null : key(Q.squaresOf(Q.landing(quilt.patch)).map(([c, r]) => [11 - c, r]));
     if (!Q.drop()) throw new Error("a patch wouldn't drop where it should");
   }
   return { ...G.quiltScore(quilt.cells), sewn: quilt.sewn, mended: quilt.mended, gaps: quilt.cells.filter((c) => c === ".").length };
@@ -6915,6 +6921,36 @@ test("Scrap Basket: a simple quilter finishes 300 quilts, some of them covered",
   const covered = quilts.filter((q) => q.covered).length / 3;
   console.log(`    covered ${covered.toFixed(0)}%; lowest/typical/highest of the middle 8 in 10: ${["total", "sewn", "stitched", "mended", "gaps"].map((w) => `${w} ${middle(w)}`).join(", ")}`);
   check(covered > 10 && covered < 70, `it covered ${covered.toFixed(0)}% of them: a whole quilt should be a treat, but not a fluke`);
+});
+
+test("Scrap Basket: patches come in pairs, so a balanced quilt can be made", () => {
+  const G = newGame();
+  const Q = G.Quilts;
+  const quilt = Q.start(5);
+  const firsts = new Set();
+  for (let pair = 0; pair < 4; pair++) {
+    const first = `${quilt.patch.shape} ${quilt.patch.fabric}`;
+    firsts.add(first);
+    check(`${quilt.next.shape} ${quilt.next.fabric}` === first, `after the first of a pair (${first}) comes ${quilt.next.shape} ${quilt.next.fabric}`);
+    while (Q.slide(pair % 2 ? 1 : -1)); // so there's room for them all
+    check(Q.drop(), "the first of a pair wouldn't drop");
+    Q.restore(Q.parse(JSON.parse(JSON.stringify(Q.snapshot())))); // halfway through a pair
+    Object.assign(quilt, Q.current);
+    Q.current = quilt;
+    check(`${quilt.patch.shape} ${quilt.patch.fabric}` === first, "the second of a pair isn't the same as the first");
+    check(Q.drop(), "the second of a pair wouldn't drop");
+  }
+  check(firsts.size > 1, "every pair is the same");
+
+  const quilts = [];
+  for (let seed = 1; seed <= 300; seed++) {
+    Q.start(seed);
+    quilts.push(sewQuilt(G, { balance: true }));
+  }
+  const ribbons = quilts.filter((q) => q.balanced).length / 3;
+  const matching = quilts.map((q) => q.matching).sort((a, b) => a - b);
+  console.log(`    trying for balance: gold ribbon ${ribbons.toFixed(0)}%, ${matching[150]} squares typically match`);
+  check(ribbons > 3 && ribbons < 40, `it was balanced ${ribbons.toFixed(0)}% of the time: a ribbon should be hard to get, but not out of reach`);
 });
 
 test("Scrap Basket: playing it changes nothing in the tower", () => {
