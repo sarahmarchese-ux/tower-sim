@@ -1112,7 +1112,7 @@ function drawDecoration(room, box) {
 }
 
 // A Makers' Market while it's on: bunting along the lobby, a banner over each
-// piece of it, and stalls wherever there's open lobby between the shafts
+// piece of it (in its widest gap between shafts), and stalls wherever there's open lobby between the shafts
 // (Market.stallsAlong), each with a striped awning and one craft's goods. The
 // crafts take turns along the row. People stand in front, so the goods sit
 // high on the counter and some hang from the awning.
@@ -1141,9 +1141,10 @@ function drawMarket(w, h) {
   });
   for (const room of World.rooms) {
     if (room.type !== "lobby" || room.tileStart >= to || room.tileStart + roomWidth(room) <= from) continue;
-    const box = roomScreenBox(room);
-    if (box.right < 0 || box.left > w || box.width < 90) continue;
-    const x = box.left + box.width / 2;
+    const open = Market.widestOpen({ from: room.tileStart, to: room.tileStart + roomWidth(room) });
+    if (!open || (open.to - open.from) * Grid.TILE_SIZE < 90) continue;
+    const x = toX((open.from + open.to) / 2);
+    if (x + 42 < 0 || x - 42 > w) continue;
     ctx.fillStyle = "#7a2e3a";
     ctx.fillRect(x - 42, top + 1, 84, 11);
     ctx.fillStyle = STALL_CREAM;

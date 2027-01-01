@@ -151,15 +151,17 @@ It already has about 3,500 visitors a day at weekends, so 1 in 5 is safe.
 Three weekends with a market and three without, in the saved towers given 4★ (and
 4 more tiles of lobby for day-85, whose lobbies are 20 wide), and a wider test
 tower: day-61 with four more blocks of studios, shops and cafés beside it, 430
-tiles wide, with 646 people.
+tiles wide, with 646 people. In the day-103 tower it was one weekend each, over three
+runs.
 
 | | Rented studios | Visitors a day | Takings, a weekend | Went upstairs, a day | Wait at the weekend, without | With |
 | --- | --- | --- | --- | --- | --- | --- |
 | Day-61 | 81 | 122 | $14,640 | 24–27 | 6.2 minutes | 6.3–6.5 |
 | Day-85 | 107 | 161 | $19,320 | 26–37 | 5.8–5.9 | 5.9–6.0 |
 | Wide test tower | 266 | 300 | $36,000 | 64–73 | 4.6 | 4.4–4.5 |
+| Day-103 | 178 | 267 | $32,040 | 54–62 | 8.2–8.3 | 8.2–8.3 |
 
-So both saved towers lose a little on the stalls, before what those going
+So the day-61 and day-85 towers lose a little on the stalls, before what those going
 upstairs spend.
 
 **Speed.** In a tower 430 tiles wide with 856 people, a Saturday step of the game

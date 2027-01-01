@@ -161,6 +161,20 @@ const Market = {
     return stalls;
   },
 
+  // The widest bit of open lobby from `from` to `to`, clear of shafts and
+  // stairs: { from, to }, or null. The market's banner hangs there.
+  widestOpen({ from, to }) {
+    this._look();
+    let best = null;
+    let start = from;
+    for (let tile = from; tile <= to; tile++) {
+      if (tile < to && this._tiles.get(tile) === "lobby") continue;
+      if (tile > start && (!best || tile - start > best.to - best.from)) best = { from: start, to: tile };
+      start = tile + 1;
+    }
+    return best;
+  },
+
   // Somewhere at the stalls to stand: in front of one, or, in a lobby too full
   // of shafts for any, on any bit of lobby. Null if there's no lobby left.
   pickSpot() {

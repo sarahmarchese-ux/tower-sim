@@ -5753,6 +5753,9 @@ test("a Makers' Market needs 4★ and 24 tiles of lobby, counted across pieces t
   }
   const clear = G.Market.stallsAlong({ from: 10, to: 40 });
   check(clear.length === 2 + 2 + 1 && clear.every((s) => s + 3 <= 20 || (s >= 24 && s + 3 <= 33) || s >= 35), `stalls at ${clear.join()} are in the way`);
+  // The banner hangs in the widest gap between them, where nothing hides it.
+  const banner = G.Market.widestOpen({ from: 10, to: 40 });
+  check(banner.from === 10 && banner.to === 20, `the banner's gap is ${JSON.stringify(banner)}`);
 });
 
 test("the crowd is one for each rented studio, up to 200, and half as many again with all four crafts", () => {
