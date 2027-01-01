@@ -1,8 +1,9 @@
 # Quilt game plan: Scrap Basket
 
-Drafted on 2027-01-01. It's the first of the two little games in the arcade
+Drafted on 2027-01-01, and its rules agreed the same day. It's the first of the two little games in the arcade
 (slice 2 of [arcade-plan.md](arcade-plan.md)). Nothing here is built yet.
-"Scrap Basket" is a working name.
+The
+numbers are starting points, to tune by playing. "Scrap Basket" is a working name.
 
 ## Decided before this plan
 
@@ -15,7 +16,7 @@ Drafted on 2027-01-01. It's the first of the two little games in the arcade
 - Closing the window pauses it. The best score is kept with the tower's save,
   and the best quilt hangs on the arcade's wall.
 
-## How it plays (proposed)
+## How it plays
 
 **You're making one whole quilt, and nothing you place ever disappears.** That
 is what makes it a quilting game.
@@ -75,5 +76,4 @@ optional fields. A save without them loads and saves back the same.
 
 ## Still to decide
 
-1. Whether these rules feel right.
-2. The name.
+1. The name.
