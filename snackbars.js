@@ -195,11 +195,12 @@ const SnackBars = {
   // A Snack Bar has closed (its keeper moved out) or been knocked down:
   // makers eating there or on their way eat out instead, and residents and
   // guests go home. (Its own visitors, shoppers after a shop included,
-  // turn back with it: people.js.)
-  onClosed(room) {
-    Cafes.onClosed(room);
+  // turn back with it: people.js.) Anyone in `staying` stays put: someone
+  // hurt there, waiting for the clinic's nurse.
+  onClosed(room, staying = []) {
+    Cafes.onClosed(room, staying);
     for (const person of People.list) {
-      if (person.snackRoom === room) this.goHome(person);
+      if (person.snackRoom === room && !staying.includes(person)) this.goHome(person);
     }
   },
 

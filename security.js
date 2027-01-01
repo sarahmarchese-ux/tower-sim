@@ -58,7 +58,7 @@ const Security = {
     return slot < NIGHT_GUARDS ? roundTheClock.night : roundTheClock.day;
   },
 
-  // Is this guard at work at `minute` of the day? A night shift runs past
+  // Is this guard (or medic) at work at `minute` of the day? A night shift runs past
   // midnight: on from the evening, off in the morning.
   onShift(guard, minute) {
     const { arriveAt, leaveAt } = guard;

@@ -91,7 +91,14 @@ and two by night for $1,600 a day, and two at $800 until incidents begin; the
 one who can get there soonest, by staff lift, stairs or at the back of an
 elevator queue; one cut off, whose shift ends on the way, or whose office is
 demolished; the floors they can't reach in time; and a save made mid-fire
-or during the two weeks); 4★ needing both 600 people and 15 floors (basements and
+or during the two weeks); the Clinic (3★, 2F or higher, $60,000 and $2,000 a
+day; its shifts; a hurt resident going there and recovering in a day; house
+calls within 5 floors and 60 tiles, day and night, hurt people first, by one
+nurse and never the doctor; a staff lift for the nurse, or the back of an
+elevator queue; visitors seen to where they are; 15 stress off once a week at
+most; patients who move out or check out, a way cut off, and a clinic
+demolished or emptied while it's busy; and a save made mid-visit or mid-house
+call); 4★ needing both 600 people and 15 floors (basements and
 demolished floors don't count), and never being lost; sky lobbies (4★,
 only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
 no way in or out, but a place to change elevators); express elevators
@@ -126,14 +133,15 @@ café, the restaurant sells dinners, some to residents or guests, and a
 housekeeper cleans a room after a checkout), forces break-ins (checking the
 money, the message and the stress tooltip), builds a Security office and
 runs three nights with every valuable room tried every night (nothing is
-taken), checks the 3★ and 4★ checklists and the basement, Parking and Snack Bar locks,
+taken), checks the 3★ and 4★ checklists and the basement, Parking, Snack Bar and Clinic locks,
 digs a basement, builds a Snack Bar on B1, drags out a 4-bay car park
 ($100,000, 20 spaces), runs it (and the Snack Bar) for 2 days, clicks it to
 keep it for residents and then for visitors again (checking its tooltip and
 a condo's), sets the restaurant on fire twice (once a guard gets there in
 time, and once nobody can: checking the messages, the cost, the tooltips of
 the kitchen, the guard and the room next door, and that a burning kitchen is
-drawn as one), builds a
+drawn as one), builds a Clinic (checking its price, its tooltip, a hurt
+resident's visit at noon and a nurse's house call at night), builds a
 bench and a planter strip from the Decor button (and not a fountain in the
 basement) and a staff lift (locked before 2★; hovering it says it's staff
 only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
@@ -164,8 +172,8 @@ npm run smoke
 
 ## Status
 
-**Milestone 16, so far: kitchen fires, and guards who respond.** The first
-slice of the [Milestone 16 plan](docs/milestone-16-plan.md). Things can now
+**Milestone 16, so far: kitchen fires, guards who respond, and a Clinic.** The
+first two slices of the [Milestone 16 plan](docs/milestone-16-plan.md). Things can now
 go wrong in a big tower, and where the Security offices are decides how much
 it hurts.
 
@@ -193,7 +201,8 @@ it hurts.
 - **People can be hurt, but nobody ever dies.** The keeper and up to two
   people who stayed to help are hurt if the fire gets out of hand, and so
   are up to two people next door. They gain 25 stress ("injuries") that rest
-  can't take off for 3 days. Visitors from outside just go home.
+  can't take off for 3 days, or for a day once a clinic has seen them.
+  Visitors from outside just go home, unless a clinic's nurse can come.
 - **You can see it.** A burning kitchen is full of flames, a closed one has
   striped tape and a sign saying when it opens, and the guard on the way has
   a flashing blue light. Hover any of them for details. A message says when
@@ -209,6 +218,30 @@ it hurts.
   28 minutes. Over three weeks and four runs of each, the average wait for an
   elevator hardly moved: 7.3–7.4 minutes before and after in the first, and
   7.7 before against 7.6–7.8 after in the second.
+- **The Clinic** unlocks at 3★. It's 10 tiles wide, goes on 2F or higher, and
+  costs $60,000 and $2,000 a day. A doctor and a nurse are in from 8am to 8pm,
+  and another nurse is on call all night.
+- **People come to it if it's a short trip**, elevator queues and all: makers,
+  condo residents and hotel guests. Anyone hurt comes straight away. A few
+  people in the red come each day too, and leave with 15 less stress, each of
+  them once a week at most.
+- **A nurse makes house calls**, up to 5 floors above or below and 60 tiles
+  either side. Hurt people who can't make the trip come first, day or night,
+  and visitors from outside are seen to where they are before they go home.
+  When nobody's hurt, one call a day goes to the most stressed person in
+  reach. The nurse can ride a staff lift, and queues for an elevator like
+  everyone else.
+- Hover the Clinic to see who's on duty, how many people it saw today and how
+  far its house calls reach, or hold the Clinic tool to see the reach before
+  you build. A nurse on a call carries a bag under a teal heart.
+- **It's a comfort, not a cure for long waits.** Over three weeks and six runs
+  each in the day-61 and day-85 test towers, 3–5 people a day came to the clinic
+  and its nurse made a house call about every other day. The average elevator wait and
+  average stress stayed the same. People in the red each morning went from
+  about 20 to 19 in the first and from 41 to 39 in the second, and about three
+  fewer rooms emptied. In a test with lots of bad fires, hurt people recovered
+  in 1.8 and 2.3 days on average rather than 3: a clinic only helps those it
+  can reach.
 - Older saves load and save back unchanged. A save made just after
   demolishing an elevator or stairs, with someone still on a trip that had
   used it, sometimes wouldn't load. It does now.
@@ -901,8 +934,8 @@ the building), to prove the setup worked end to end before any real code.
 What comes next is in [docs/roadmap.md](docs/roadmap.md):
 
 - **Milestone 16: incidents, Security and the clinic** (under way): kitchen
-  fires are built (see Status). Next come a clinic for people who are hurt,
-  burst pipes, workshop accidents and stuck elevators. The plan is in
+  fires and the Clinic are built (see Status). Next come burst pipes,
+  workshop accidents and stuck elevators. The plan is in
   [docs/milestone-16-plan.md](docs/milestone-16-plan.md).
 - **Milestone 17: tools and polish** (intended): finance and stress
   graphs, a tower overview panel, and saved tower names.
@@ -932,15 +965,16 @@ or visiting a GitHub Pages link.
   people and elevators can react. Knows nothing about pixels or the mouse.
 - `routing.js` — plans a route through the building (walk / stairs /
   elevator legs) and works out which rooms can be reached from a lobby.
-  Only housekeepers' and guards' routes use staff lifts, and express
+  Only housekeepers', guards' and medics' routes use staff lifts, and express
   elevators are only used between the floors they stop at, and judged by
-  their own speed. A guard going to an incident is given the quickest way by
-  the clock.
+  their own speed. A guard going to an incident, or a nurse to a patient, is
+  given the quickest way by the clock.
 - `elevators.js` — self-running elevator cars ("collective control"),
   staff lifts' included, and who rode a staff lift today.
 - `people.js` — every tenant, shopper and hotel guest: moving in, their
   daily schedule (makers' lunch breaks, residents' and guests' snacks and dinners,
-  housekeepers' and guards' shifts, and a guard's trip to an incident included),
+  the staff's shifts, a guard's trip to an incident, and trips to and
+  from the Clinic included),
   and how they work through a
   route.
 - `economy.js` — who moves in (and out) when, condo sales and refunds,
@@ -972,12 +1006,14 @@ or visiting a GitHub Pages link.
   closed afterwards, and hurt people.
 - `fires.js` — kitchen fires: where they start, what happens in time and too
   late, spreading next door, and the messages.
+- `clinic.js` — the Clinic: who comes to be seen, which trips are short
+  enough, the nurse's house calls, what being seen does, and its tooltip.
 - `parking.js` — car parks: which one a driver uses, their spaces (5 a
   bay), which condos have a space in those kept for residents and what
   that does to their stress, the week's grace, and the car park's tooltip.
 - `ratings.js` — the star rating, its population targets and the rooms
   or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
-  rooms; 3★ unlocks basements, Parking and the Snack Bar; 4★ asks for a tower
+  rooms; 3★ unlocks basements, Parking, the Snack Bar and the Clinic; 4★ asks for a tower
   15 floors high).
 - `stress.js` — each person's stress: trips (and what an express ride
   takes off one), noise, break-ins, injuries, nowhere to park, rest, what
@@ -994,7 +1030,7 @@ or visiting a GitHub Pages link.
   controls, status hint, tooltips, the rent panel, and the same panel for
   who a car park is for.
 - `render.js` — draws everything each frame: the sky (colored by time of
-  day), the grid, built floors, rooms, fires, and a live green/red placement preview.
+  day), the grid, built floors, rooms, fires, the Clinic, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
-  people, shops, hotels, stress, economy, ratings, parking, incidents), and redraw.
+  people, shops, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.

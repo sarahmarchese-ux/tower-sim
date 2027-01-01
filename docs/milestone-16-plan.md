@@ -1,7 +1,9 @@
 # Milestone 16 plan: incidents, Security and the clinic
 
-Scoped on 2026-12-31. Slice 1, kitchen fires and the guards who respond, is
-built (see [What slice 1 built](#what-slice-1-built)). Milestone 17 is tools
+Scoped on 2026-12-31. Slice 1, kitchen fires and the guards who respond, and
+slice 2, the clinic, are built (see
+[What slice 1 built](#what-slice-1-built) and
+[What slice 2 built](#what-slice-2-built)). Milestone 17 is tools
 and polish (see [roadmap.md](roadmap.md)).
 
 ## Goal
@@ -135,7 +137,7 @@ trial on real towers, with several runs.
 1. **Kitchen fires, and guards who respond.** Done. The notice and grace, how
    often, guards around the clock at the new cost, one guard going to the
    scene, the two results, closed kitchens, spreading, and hurt people.
-2. **The clinic.** The room, its staff and hours, visits, house calls and
+2. **The clinic.** Done. The room, its staff and hours, visits, house calls and
    recovery. Second, so it can be ready before the two weeks' grace runs
    out.
 3. **Burst pipes.** Water to the floor below, and cleaning by Housekeeping.
@@ -240,8 +242,13 @@ ordinary weeks happened to have no fire at all.
 - **The two messages** name kitchen fires only (`giveNotice` and `begin`), so
   each slice should add its own kind. A tower whose incidents have already
   begun won't get another notice, so decide whether a new kind needs one.
-- **The clinic** shortens `hurtUntil` on a person (`stress.js`). A fire that
-  gets out of hand hurts about 3 people.
+- **The clinic** looks after anyone passed to `Incidents.hurt`, so a workshop
+  accident's makers need nothing more. Anything that empties a room should
+  leave those who are waiting for the nurse (`Clinic.isWaiting`), as
+  `Incidents.clearOut` does.
+- **Something to fix:** demolish the office of a guard who's on the way to an
+  incident while the game's paused, and a save made before pressing Play won't
+  load (`guardId` points at someone who's gone). It was there in slice 1.
 - **Burst pipes** can close the rooms below with `Incidents.closeRoom`, which
   closes studios and storefronts. Condos and hotel rooms have no "closed" yet.
 - **Workshop accidents** can use `closeRoom` as it is.
@@ -252,3 +259,75 @@ ordinary weeks happened to have no fire at all.
   one of them is in. One incident at a time never takes both.
 - **For the playtest:** the bills are small beside what these towers make, and
   at 3× speed a fire can be over in a couple of seconds.
+
+## What slice 2 built
+
+The Clinic is in `clinic.js`, with the proposed width, cost, wages, hours and
+places. What was settled or changed on the way:
+
+- **Who goes out.** The nurse on duty makes the house calls, one at a time.
+  The doctor always stays, so the clinic stays open by day.
+- **A short trip** is one that adds no stress: one that feels like up to 30
+  minutes, with queueing counted twice, or 15 for a hotel guest. A limit of
+  20 brought in only 1–3 people a day.
+- **House calls to hurt people** go on day and night, straight from one to
+  the next. If nobody hurt needs one, the day's one call to someone in the red
+  sets off between 9am and 6pm.
+- **Waiting for the nurse.** Someone hurt who can't make the trip stays where
+  they are for up to 90 minutes, if a nurse is at work and has a way there.
+  Visitors from outside do the same and then go home. If no nurse can come,
+  they go home at once, as before.
+- **Kitchen keepers and the tower's own staff** aren't on the list of people
+  who can travel to the clinic, so they're only seen by the nurse. Medics see
+  to each other.
+- **Visits by people in the red** come 45–85 minutes apart, 10 a day at most,
+  until 7pm. Who comes is chosen at random from those near enough, not by who
+  needs it most, so it isn't a rescue service for the weekly review.
+- **Messages.** A fire that hurt someone now ends by saying that the clinic
+  will see them, or, without one, that a Clinic would have them better in a
+  day. So a tower whose incidents had already begun hears about it too. The
+  two notices say the same in a tower without a clinic.
+- **In a save**, a visit, a nurse's patient and the clinic's notes for the day
+  are only there when there's something to note. `SAVE_VERSION` is unchanged,
+  and older saves load and save back the same.
+
+### Measured
+
+Ordinary play, over three weeks once incidents had begun, six runs each. The
+clinic stood on 7F in place of one studio, which was knocked down in the runs
+without a clinic too. Each cell is the range over the runs, then the average.
+
+| | Day-61 without | Day-61 with | Day-85 without | Day-85 with |
+| --- | --- | --- | --- | --- |
+| Average public elevator wait, minutes | 7.25–7.38 (7.33) | 7.30–7.36 (7.34) | 7.72–7.85 (7.78) | 7.72–7.85 (7.80) |
+| Makers and residents in the red at 8am | 18–23 (20.0) | 18–21 (19.0) | 37–43 (40.6) | 36–42 (38.6) |
+| Average stress, makers and residents | 12.5–13.9 (13.1) | 12.4–13.6 (13.2) | 21.0–22.2 (21.8) | 20.5–22.4 (21.6) |
+| Rooms that emptied, a run | 18–21 (19.0) | 15–17 (15.5) | 13–16 (14.8) | 7–17 (11.7) |
+| Visits to the clinic a day | – | 2.7–3.3 (3.0) | – | 4.3–5.1 (4.7) |
+| House calls a day | – | 0.4–0.5 | – | 0.5–0.7 |
+
+So it's a comfort and not a cure: waits and average stress stayed the same,
+and there were one or two fewer people in the red each morning. About three
+fewer rooms emptied in three weeks, which is the biggest effect it has. If that
+feels like too much in play, `RELIEF_STRESS` is the number to lower.
+
+It sees fewer people than the 10 a day proposed. Each person in the red comes
+once a week at most, and many are too far away. On some days nobody in reach
+of a house call is in the red.
+
+How quickly hurt people recovered, with a fire most days for 12 days and no
+guard allowed to come, three runs each (60 fires in the day-61 tower and 42 in
+the day-85 one). Visitors from outside aren't counted:
+
+| | Day-61 without | Day-61 with | Day-85 without | Day-85 with |
+| --- | --- | --- | --- | --- |
+| Days to recover, average | 3.0 | 1.8 | 3.0 | 2.3 |
+| Better within a day and a half | 0 of 53 | 28 of 47 | 0 of 41 | 14 of 38 |
+| Time until they were seen, middle | – | 58 min | – | 42 min |
+| Visitors seen to on the spot | – | 27 of 102 | – | 3 of 75 |
+
+The time until they were seen includes the visitors. The rest were hurt at
+kitchens out of reach of the nurse and too far to walk from. In both towers
+the kitchens are spread over the whole width, and one clinic's 60 tiles cover
+about 60% of its floors in the day-61 tower. So where it goes matters, and a
+tower this wide has a use for a second one.

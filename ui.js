@@ -32,10 +32,14 @@ const UI = {
     const shaft = transit && isLift(transit.kind) && Elevators.cars.get(transit.id);
     tip.textContent = "";
     const guard = !Pointer.dragging && !Tool.current && this.responderUnderPointer();
+    const nurse = !Pointer.dragging && !Tool.current && this.nurseUnderPointer();
 
     if (guard) {
       tip.textContent = `Security guard · on the way to the fire at the ${placeName(Incidents.current.room)}`;
       this.addLine(tip, guard.state === "waitingForElevator" ? "Queueing for an elevator, like everyone else. A staff lift can save them the wait." : `${Incidents.guardAway()[0].toUpperCase()}${Incidents.guardAway().slice(1)}`);
+    } else if (nurse) {
+      tip.textContent = `Nurse · on a house call to someone at the ${Clinic.whereabouts(nurse.patient)}`;
+      if (nurse.state === "waitingForElevator") this.addLine(tip, "Queueing for an elevator, like everyone else. A staff lift can save them the wait.");
     } else if (room && ROOM_TYPES[room.type].decoration && !Pointer.dragging && !shaft && !Tool.current) {
       tip.textContent = `${ROOM_TYPES[room.type].name} · just for looks · the rooms either side of it don't hear each other's noise`;
     } else if (room && room.type === "skyLobby" && !Pointer.dragging && !shaft && !Tool.current) {
@@ -87,6 +91,8 @@ const UI = {
       }
       const slowGuards = !KitchenFires.isBurning(room) && Incidents.reachWarning(room);
       if (slowGuards) this.addWarning(tip, slowGuards);
+      const noWalkIns = room.type === "clinic" && Clinic.warning(room);
+      if (noWalkIns) this.addWarning(tip, noWalkIns);
       const unguarded = Security.warning(room);
       if (unguarded) this.addWarning(tip, unguarded);
     } else if (Pointer.buildCheck && !Pointer.buildCheck.ok) {
@@ -111,6 +117,12 @@ const UI = {
     const guard = Incidents.current && Incidents.current.guard;
     if (!guard || Pointer.floor === null) return null;
     return Math.round(guard.floor) === Pointer.floor && Math.abs(guard.x - (Pointer.tile + 0.5)) <= 1 ? guard : null;
+  },
+
+  // The same for a nurse on the way to a patient.
+  nurseUnderPointer() {
+    if (Pointer.floor === null) return null;
+    return People.list.find((p) => p.patient && p.route && Math.round(p.floor) === Pointer.floor && Math.abs(p.x - (Pointer.tile + 0.5)) <= 1) || null;
   },
 
   addWarning(tip, text) {
@@ -154,11 +166,12 @@ const UI = {
     const stops = World.stopFloors(t);
     if (type.lobbyStopsOnly) lines.push(this.describeStops(stops));
     if (type.staffOnly) {
-      const { housekeepers, guards } = Elevators.staffToday(t);
+      const { housekeepers, guards, medics } = Elevators.staffToday(t);
       const who = [];
       if (housekeepers) who.push(`${housekeepers} housekeeper${housekeepers === 1 ? "" : "s"}`);
       if (guards) who.push(`${guards} guard${guards === 1 ? "" : "s"}`);
-      lines.push(who.length ? `Staff only: ${who.join(" and ")} used it today` : "Staff only: nobody has used it today");
+      if (medics) who.push(`${medics} from the Clinic`);
+      lines.push(who.length ? `Staff only: ${listOf(who)} used it today` : "Staff only: nobody has used it today");
     }
     if (r.waitingNow) {
       const floors = r.busiestFloors.slice(0, 3).map(([floor, n]) => `${n} on ${floorLabel(floor)}`).join(", ");
@@ -179,7 +192,7 @@ const UI = {
       this.addWarning(tip, `Nobody can use it with fewer than two stops. It stops where a Lobby or Sky Lobby lies under all ${type.width} tiles of its shaft, and on its lowest basement floor: draw more lobby under it, or extend it to reach some.`);
     }
     if (type.staffOnly && !Elevators.staffCanReach(t)) {
-      this.addWarning(tip, "No staff use this lift: connect it to Housekeeping or a Security office.");
+      this.addWarning(tip, "No staff use this lift: connect it to Housekeeping, a Security office or a Clinic.");
     }
   },
 
@@ -215,6 +228,7 @@ const UI = {
     else {
       if (room.type === "housekeeping") parts.push(...this.describeHousekeeping(room));
       if (room.type === "security") parts.push(...this.describeSecurity(room));
+      if (room.type === "clinic") parts.push(...Clinic.describe(room));
       const stress = Stress.roomReadout(room);
       if (stress) parts.push(stress);
     }
@@ -265,7 +279,7 @@ const UI = {
     else if (room.type === "restaurant") parts.push(`noise ${type.noise} while serving dinner`);
     else if (room.type === "snackbar") parts.push(`noise ${type.noise} while serving, 10am–9pm`);
     else if (type.noise > 0) parts.push(`makes noise ${type.noise}`);
-    else if (room.type !== "security") parts.push("quiet"); // an office's reach says more (describeSecurity)
+    else if (room.type !== "security" && room.type !== "clinic") parts.push("quiet"); // their reach says more
     return parts.join(" · ");
   },
 
@@ -331,12 +345,17 @@ const UI = {
   },
 
   // "2 people hurt, better in 3 days" for a room whose people were hurt in
-  // an incident; null if none were.
+  // an incident, and what a clinic would do for them; null if none were.
+  // (Visitors waiting for the nurse go home once they've been seen to.)
   describeHurt(room) {
-    const hurt = People.list.filter((p) => p.room === room && Stress.isHurt(p));
+    const all = People.list.filter((p) => p.room === room && Stress.isHurt(p));
+    const hurt = all.filter((p) => p.role !== "shopper");
+    const visitors = all.length - hurt.length;
+    if (visitors && !hurt.length) return `${visitors} visitor${visitors === 1 ? "" : "s"} hurt, waiting for the Clinic's nurse`;
     if (!hurt.length) return null;
     const days = Math.ceil((Math.max(...hurt.map((p) => p.hurtUntil)) - Clock.totalMinutes) / MINUTES_PER_DAY);
-    return `${hurt.length} ${hurt.length === 1 ? "person" : "people"} hurt, better in ${days} day${days === 1 ? "" : "s"}`;
+    const unseen = hurt.some((p) => Clinic.needsSeeing(p));
+    return `${hurt.length} ${hurt.length === 1 ? "person" : "people"} hurt, better in ${days} day${days === 1 ? "" : "s"}${unseen ? " (1 day once a Clinic has seen them)" : ""}`;
   },
 
   // Security: whether the guards are on duty, whether one has gone to an
