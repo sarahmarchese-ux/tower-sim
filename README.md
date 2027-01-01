@@ -359,6 +359,33 @@ it hurts.
   demolishing an elevator or stairs, with someone still on a trip that had
   used it, sometimes wouldn't load. It does now.
 
+**Also new: a Residents' Lounge and a Makers' Common Room.** Two more slices of
+the [amenities plan](docs/amenities-plan.md), for the people rather than the
+purse.
+
+- **The Makers' Common Room** unlocks at 3★: a kettle, comfy chairs and a
+  pinboard. It costs $40,000 and $500 a day, and makers in reach rest twice as
+  fast while they're at work.
+- **The Residents' Lounge** unlocks at 4★: sofas, a knitting circle and a tea
+  urn. It costs $250,000 and $5,000 a day, and residents in reach rest half as
+  fast again while they're at home, as long as it's quiet.
+- **Each reaches its own floor and 3 floors above and below**, all the way
+  along. They're 12 tiles wide and go on 2F or higher. Two in reach count once,
+  so spread them out.
+- **Nobody makes a trip to one**, so they add nothing to the elevator queues,
+  and they have no staff.
+- Hold the tool to see the floors one would reach and how many condos or
+  studios that is, or hover one you've built. A condo or studio says whether it
+  has one in reach.
+- **They're a comfort, not a cure for long waits.** Over two weeks and four
+  runs each, with everybody in reach, makers in the red each morning went from
+  25–31 to 17–23 in the day-85 test tower and from 12–14 to 6–12 in the day-61
+  one. Residents in the red went from 13–17 to 7–14, and from 5–6 to 1–3.
+  Elevator waits stayed the same. It took two of each, which cost the towers
+  $63,000–86,000 a week on average. With three elevators knocked down as well,
+  people were far more stressed than with the elevators and no amenities.
+- Older saves load and save back unchanged.
+
 <details>
 <summary>After Milestone 15: parking for residents</summary>
 
