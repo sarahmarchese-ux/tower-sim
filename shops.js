@@ -150,10 +150,11 @@ const Shops = {
   // café, restaurant or Snack Bar) every seat is taken. Drivers have their
   // own limit, DRIVER_SHARE of the walk-ins', so they come on top of them
   // rather than taking their places. So do shoppers who came over to a
-  // Snack Bar from a shop (`afterShop`), though they need a seat too.
+  // Snack Bar from a shop (`afterShop`), though they need a seat too, and
+  // those a mural brought (`forMural`, decorations.js).
   isFull(room, byCar) {
     const max = ROOM_TYPES[room.type].visitors.max;
-    const coming = People.list.filter((p) => p.role === "shopper" && p.room === room && !p.afterShop && !!p.parking === byCar).length;
+    const coming = People.list.filter((p) => p.role === "shopper" && p.room === room && !p.afterShop && !p.forMural && !!p.parking === byCar).length;
     return coming >= (byCar ? Math.ceil(max * DRIVER_SHARE) : max) ||
       (room.type === "cafe" && Cafes.seated(room) >= CAFE_SEATS) ||
       (room.type === "restaurant" && Restaurants.seated(room) >= RESTAURANT_SEATS) ||

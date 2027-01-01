@@ -33,7 +33,7 @@ const Decorations = {
   _version: -1,
   _layout: null,
   _seated: new Set(), // people on a bench this step
-  _resting: new Set(), // people with a planter's tile this step
+  _resting: new Map(), // person -> the planter whose tile they have this step
   _lastMinutes: Clock.totalMinutes, // how far the murals' visitors have been sent
   _brought: new WeakMap(), // mural -> { day, count }
   _calmed: new WeakMap(), // fountain -> { day, count, at: when each of the latest came in }
@@ -43,7 +43,7 @@ const Decorations = {
   reset() {
     this._version = -1;
     this._seated = new Set();
-    this._resting = new Set();
+    this._resting = new Map();
     this._lastMinutes = Clock.totalMinutes;
     this._brought = new WeakMap();
     this._calmed = new WeakMap();
@@ -92,25 +92,42 @@ const Decorations = {
   },
 
   // Which bench seats which line. A line gets one bench however many are
-  // near (two count once). Each bench and line are paired off nearest first;
-  // a line left over shares the nearest bench's seats.
+  // near (two count once). As many lines as can have a bench to themselves do,
+  // nearest first; a line left over shares the nearest bench's seats.
   benchLayout(benches) {
-    const pairs = [];
-    for (const bench of benches) for (const near of this.linesNear(bench)) pairs.push({ bench, ...near });
+    const key = (bench, transit) => `${bench.floor}:${transit.id}`;
+    const near = new Map(benches.map((bench) => [bench, this.linesNear(bench)]));
+    const pairs = benches.flatMap((bench) => near.get(bench).map((n) => ({ bench, ...n })));
     pairs.sort((a, b) => a.gap - b.gap || a.bench.tileStart - b.bench.tileStart || a.transit.tileStart - b.transit.tileStart);
+    const holder = new Map(); // line -> the bench that's its own
+    const seated = new Set(); // benches with a line of their own
+    for (const { bench, transit } of pairs) {
+      if (seated.has(bench) || holder.has(key(bench, transit))) continue;
+      holder.set(key(bench, transit), bench);
+      seated.add(bench);
+    }
+    // A bench still without one takes a line from a bench that can move to
+    // another, if there's such a chain.
+    const claim = (bench, tried) => near.get(bench).some(({ transit }) => {
+      const line = key(bench, transit);
+      if (tried.has(line)) return false;
+      tried.add(line);
+      if (holder.has(line) && !claim(holder.get(line), tried)) return false;
+      holder.set(line, bench);
+      return true;
+    });
+    for (const bench of near.keys()) if (!seated.has(bench) && claim(bench, new Set())) seated.add(bench);
     const seatsFor = new Map(); // bench -> the transits whose lines it seats
-    const done = new Set(); // "floor:transit id" lines that have a bench
-    const line = (p) => `${p.bench.floor}:${p.transit.id}`;
-    for (const p of pairs) {
-      if (done.has(line(p)) || seatsFor.has(p.bench)) continue;
-      seatsFor.set(p.bench, [p.transit]);
-      done.add(line(p));
-    }
-    for (const p of pairs) {
-      if (done.has(line(p))) continue;
-      seatsFor.get(p.bench).push(p.transit); // (a bench near a line with none was paired above)
-      done.add(line(p));
-    }
+    const done = new Set();
+    const give = (bench, transit) => {
+      if (!seatsFor.has(bench)) seatsFor.set(bench, []);
+      seatsFor.get(bench).push(transit);
+      done.add(key(bench, transit));
+    };
+    for (const { bench, transit } of pairs) if (holder.get(key(bench, transit)) === bench) give(bench, transit);
+    // (A bench near a line that has none has one of its own, or it would
+    // have claimed that line.)
+    for (const { bench, transit } of pairs) if (!done.has(key(bench, transit))) give(bench, transit);
     return { benches: seatsFor };
   },
 
@@ -184,12 +201,12 @@ const Decorations = {
     return (h ^ (h >>> 13)) >>> 0;
   },
 
-  // Called by stress.js each step, before anyone rests: who has a tile. One
-  // each, however many planters are beside them.
-  rest() {
-    this._resting = new Set();
+  // Who has a tile, and of which planter: person -> planter. One each,
+  // however many are beside them.
+  planterTiles() {
+    const taken = new Map();
     const { plantersBeside } = this.layout();
-    if (!plantersBeside.size) return;
+    if (!plantersBeside.size) return taken;
     const day = Clock.day;
     const wanting = People.list.filter((p) => plantersBeside.has(p.room) && this.canUsePlanter(p));
     wanting.sort((a, b) => this.turn(a.id, day) - this.turn(b.id, day) || a.id - b.id);
@@ -198,8 +215,14 @@ const Decorations = {
       const planter = plantersBeside.get(person.room).find((p) => (used.get(p) || 0) < roomWidth(p));
       if (!planter) continue;
       used.set(planter, (used.get(planter) || 0) + 1);
-      this._resting.add(person);
+      taken.set(person, planter);
     }
+    return taken;
+  },
+
+  // Called by stress.js each step, before anyone rests.
+  rest() {
+    this._resting = this.planterTiles();
   },
 
   hasPlanter(person) {
@@ -273,16 +296,19 @@ const Decorations = {
       const room = stores[(turn + i) % stores.length];
       const { hours, spend } = ROOM_TYPES[room.type].visitors;
       if (hour < hours[0] || hour >= hours[1] || !Shops.isOpen(room) || Shops.isFull(room, false)) continue;
-      if (!this.nearEnough(room)) continue;
+      if (this.reachOf(room) !== "near") continue;
       People.addShopper(room, randomBetween(spend));
+      People.list[People.list.length - 1].forMural = true; // on top of the walk-ins (shops.js: isFull)
       this._brought.set(mural, { day: Clock.day, count: this.broughtToday(mural) + 1 });
       return;
     }
   },
 
-  nearEnough(room) {
+  // The trip from a lobby: "near", "far" by shops.js's rule, or "noWay".
+  reachOf(room) {
     const route = Routing.plan(Routing.lobbyPoints(), [Shops.middle(room)]);
-    return !!route && route.cost <= MAX_VISITOR_TRIP_COST;
+    if (!route) return "noWay";
+    return route.cost <= MAX_VISITOR_TRIP_COST ? "near" : "far";
   },
 
   broughtToday(mural) {
@@ -290,16 +316,17 @@ const Decorations = {
     return brought && brought.day === Clock.day ? brought.count : 0;
   },
 
-  // Would anyone come to one of these places just now? Kept a while, since
-  // the tooltip asks every frame.
+  // The best of these places' trips just now. Kept a while, since the tooltip
+  // asks every frame.
   muralReaches(mural, stores) {
     const key = `${World.version}:${Math.floor(Clock.totalMinutes / MURAL_REACH_CHECK_MINUTES)}`;
     let reach = this._reach.get(mural);
     if (!reach || reach.key !== key) {
-      reach = { key, near: stores.some((room) => this.nearEnough(room)) };
+      const trips = stores.map((room) => this.reachOf(room));
+      reach = { key, best: ["near", "far", "noWay"].find((trip) => trips.includes(trip)) };
       this._reach.set(mural, reach);
     }
-    return reach.near;
+    return reach.best;
   },
 
   // --- Fountains ---
@@ -398,8 +425,9 @@ const Decorations = {
     if (capped.length === beside.length) {
       return { text: what, warning: "Does nothing here: the makers beside it have a Common Room in reach, and already rest twice as fast, the most there is." };
     }
-    const inUse = [...this._resting].filter((p) => beside.includes(p.room)).length;
-    let text = `${what} · ${Math.min(tiles, inUse)} of ${tiles} in use`;
+    // Worked out afresh, so it's right while the game is paused too.
+    const inUse = [...this.planterTiles().values()].filter((p) => p === room).length;
+    let text = `${what} · ${inUse} of ${tiles} in use`;
     if (capped.length) text += " · nothing more for makers with a Common Room in reach: they're at the most already";
     return { text, warning: null };
   },
@@ -411,7 +439,9 @@ const Decorations = {
     const trading = stores.filter((r) => r.status === "occupied");
     if (!trading.length) return { text: what, warning: "Brings nobody until a shop or food place on this floor has a keeper." };
     const text = `${what} · ${this.broughtToday(room)} today`;
-    if (!this.muralReaches(room, trading)) return { text, warning: "Too far: visitors won't come this far from a lobby right now. An elevator nearby helps." };
+    const reach = this.muralReaches(room, trading);
+    if (reach === "noWay") return { text, warning: "No way from a lobby to the shops on this floor, so nobody comes: build stairs or an elevator to it." };
+    if (reach === "far") return { text, warning: "Too far: visitors won't come this far from a lobby right now. An elevator nearby helps." };
     return { text, warning: null };
   },
 

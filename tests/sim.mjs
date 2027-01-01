@@ -5124,6 +5124,15 @@ test("a bench seats the four who've waited longest, once for each elevator, and 
   build(G, G.World.placeTransit("staffLift", 90, 0, 4), "a staff lift");
   check(/^No elevator/.test(G.Decorations.benchNote(2, 92)), "a bench serves a staff lift's queue");
 
+  // Two benches, two elevators side by side: each gets one, though the
+  // nearer elevator is the same for both.
+  const T = decorTower();
+  build(T.G, T.G.World.placeTransit("elevator", 30, 0, 4), "an elevator 6 tiles along");
+  T.place("bench", 1, 24); // touches the first, 2 from the new one
+  T.place("bench", 1, 13); // 3 from the first, out of reach of the new one
+  const lines = [...T.G.Decorations.layout().benches.values()].map((list) => list.map((t) => t.tileStart).join());
+  check(lines.sort().join(" ") === "20 30", `two benches seat lines at ${lines}`);
+
   // Movers have their hands full, and a stuck elevator's queue gets nothing.
   car.waiting[1].person.movingIn = true;
   check(sitting() === "1,3,4,6", `with a mover waiting, ${sitting()} sat`);
@@ -5191,6 +5200,10 @@ test("a planter rests one person for each tile, adding to a lounge up to twice a
   place("planterStrip", 1, 28, 2);
   check(speeds().every((s) => s <= 1.5), "someone took two tiles");
   check(speeds().filter((s) => s === 1.5).length === 4, `two planters helped ${speeds().filter((s) => s === 1.5).length}`);
+
+  // Each planter counts only its own tiles' people, paused or not.
+  const inUse = G.World.rooms.filter((r) => G.Decorations.isPlanter(r)).map((r) => Number(/(\d) of/.exec(G.Decorations.describe(r).text)[1]));
+  check(inUse.reduce((a, b) => a + b, 0) === 4, `the two planters say ${inUse} in use for 4 people`);
 
   // Nobody out, calm already, or hearing noise takes a tile.
   people[0].state = "offsite";
@@ -5261,6 +5274,9 @@ test("each mural brings up to 6 more visitors a day, through opening hours, if i
   })(far.G.Routing.plan);
   far.G.runTo(2, 0);
   check(far.came.length === 0, `${far.came.length} visitors came too far`);
+  // Extra means extra: they don't take a walk-in's place.
+  one.G.People.list.push(...Array.from({ length: one.G.ROOM_TYPES.shop.visitors.max }, (_, i) => ({ id: 9000 + i, role: "shopper", room: one.shops[0], forMural: true })));
+  check(!one.G.Shops.isFull(one.shops[0], false), "visitors a mural brought take walk-ins' places");
   const tooltip = far.G.Decorations.describe(far.G.World.rooms.find((r) => r.type === "mural"));
   check(/^Too far/.test(tooltip.warning || ""), `a mural too far warns "${tooltip.warning}"`);
 
