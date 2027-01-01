@@ -46,6 +46,12 @@
 // `takenYesterday` and the day's count of who `played`. All are left out until
 // there's something to say.
 //
+// The quilt game (quilt.js) has `quilts`: the best quilt, the one in progress and
+// whether the player takes their time. It belongs to the tower, not to an
+// arcade, so demolishing the arcade keeps it. It's left out while there's
+// nothing to keep. Damaged quilts are dropped and the tower still loads: a
+// little game isn't worth losing a tower over.
+//
 // Incidents (milestone 16) work the same way. `incidents` holds when they
 // begin, today's roll of the dice and the one happening now, if any, with
 // its rooms (or, for a stuck elevator, its shaft) and guard as ids; it's left out until the notice that starts the
@@ -223,6 +229,7 @@ const SaveGame = {
       parking: Parking.residentsFrom === null ? undefined : { residentsFrom: Parking.residentsFrom },
       incidents: Incidents.startsAt === null ? undefined : this.incidentsSnapshot(),
       market: this.marketSnapshot(),
+      quilts: Quilts.snapshot(),
     };
   },
 
@@ -572,6 +579,7 @@ const SaveGame = {
         check(last === null || (last && isCount(last.visitors) && Number.isFinite(last.takings) && Number.isFinite(last.middle)), "the last market's figures are damaged");
         Object.assign(market, { booking, running, till, last });
       }
+      const quilts = Quilts.parse(data.quilts);
       const camera = { x: number(data.camera.x), y: number(data.camera.y) };
       // New rooms, shafts and people get ids past every one in use.
       const worldNextId = Math.max(number(data.world.nextId), Math.max(0, ...ids) + 1);
@@ -601,6 +609,7 @@ const SaveGame = {
         Object.assign(Incidents, incidents);
         Object.assign(Market, market);
         Market.reset();
+        Quilts.restore(quilts);
         Camera.x = camera.x;
         Camera.y = camera.y;
         RooftopGarden.reset(); // after the clock and the building are in

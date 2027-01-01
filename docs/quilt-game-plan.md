@@ -1,9 +1,9 @@
 # Quilt game plan: Scrap Basket
 
 Drafted on 2027-01-01, and its rules agreed the same day. It's the first of the two little games in the arcade
-(slice 2 of [arcade-plan.md](arcade-plan.md)). Nothing here is built yet.
-The
-numbers are starting points, to tune by playing. "Scrap Basket" is a working name.
+(slice 2 of [arcade-plan.md](arcade-plan.md)). Built on 2027-01-01, and to be
+playtested: see "As built". The numbers are starting points, to tune by playing.
+Its name is Scrap Basket.
 
 ## Decided before this plan
 
@@ -55,6 +55,8 @@ are on-screen buttons too, for a phone or tablet.
 
 ## Does it work?
 
+(This was the trial before it was built. "As built" has the game itself.)
+
 A simple robot quilter played 300 quilts by the placing, block and scrap rules.
 It tries to avoid gaps and keep fabrics together. In the middle 8 of 10 quilts:
 
@@ -74,6 +76,66 @@ quilt 9 squares wide came out harder, covered 20% of the time.
 The best score, its quilt and the one in progress go in the tower's save, as
 optional fields. A save without them loads and saves back the same.
 
-## Still to decide
+## As built
 
-1. The name.
+The rules are as agreed. What the plan left open, and what was chosen:
+
+- **The shapes:** hem (2 squares), band and elbow (3), bow (4), and collar, lapel,
+  posy and pleat (5). Each is the same as its own mirror image, so anything sewn on the
+  left can be matched on the right. Shape and fabric are both picked at random, for
+  each pair.
+- **A tray above the quilt,** 3 rows tall, is where a patch comes in, so it can always be
+  slid and turned before it goes down. One that would stick out over the top isn't
+  sewn. It goes back up to the tray.
+- **Under an overhang:** yes, a patch can slide under one on its way down. The down
+  arrow lowers a patch a row, so this works with "Take your time" too.
+- **"A patch no longer fits"** means there's nowhere at all it could be sewn, under
+  overhangs included.
+- **A scrap's fabric** matches the square's mirror image. If that's a gap too, it's the
+  fabric its block has most of. Hovering a gap shows which. Letting the player choose would
+  suit blocks of one fabric better, but needs more buttons.
+- **Scraps can go on any gap,** not only a buried one. **Leftover scraps can be used
+  after the last patch,** and the quilt finishes when they're gone. In a trial without
+  this, the robot never covered a quilt.
+- **Empty squares never match.** So only a covered quilt can be beautifully balanced.
+- **Finish asks first,** while patches are still coming.
+- **The best** has to beat the last one: a tie doesn't, nor does a quilt with no points. Only its
+  squares are saved and the score is worked out from them, so tuning the points
+  re-scores an old best fairly.
+- **Speed:** a row in 0.85 seconds at first, 0.01 quicker for each patch, and never quicker than 0.5.
+  A patch rests 0.9 seconds before it's sewn, and moving it starts that again.
+- **How to play** shows by itself until the tower has a quilt, as that needs nothing
+  more saved.
+- **A finished quilt that isn't the best** isn't saved. It's there until the page closes.
+- **A damaged quilt in a save** is dropped, and the tower still loads.
+- **The quilt on the wall** is 26 pixels square, taller than the patch of wall, so it
+  hangs in front of the lights.
+- **Mending needs a mouse or a finger.** There's no way to do it with the keys alone yet.
+
+The robot in the tests plays by the built rules. It buries as few gaps as it can,
+stays low, and keeps fabrics together. In the middle 8 of 10 of its 300 quilts:
+
+| | Lowest | Typical | Highest |
+| --- | --- | --- | --- |
+| Score | 220 | 372 | 524 |
+| Patches used | 26 | 31 | 36 |
+| Blocks stitched, of 16 | 8 | 14 | 16 |
+| Gaps mended | 7 | 13 | 15 |
+| Gaps left | 0 | 6 | 24 |
+
+It covered the whole quilt 26% of the time. (With every patch at random, before
+pairs, it was 34%. With a 2 by 2 square in place of the posy, that was 69%, which
+was too easy.)
+
+**Patches come in pairs,** agreed on 2027-01-01: each is followed by another the same.
+With every patch at random the gold ribbon couldn't really be earned. No robot got one
+in 900 quilts, 600 of them by one trying to match the two sides, whose best was 114 of
+144 squares. As every shape is its own mirror image, the second of a pair can always be
+sewn opposite the first. A robot doing just that earned the ribbon in 13% of 300
+quilts, and typically matched 126 squares.
+
+**Speed.** With the window open, it took about 0.1 milliseconds a frame in the day-85
+tower, and the tower's own frames took no longer. Closed, it does nothing.
+
+To decide in the playtest: whether the drift feels gentle, and whether a scrap should
+be the player's choice of fabric.
