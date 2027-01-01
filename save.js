@@ -33,10 +33,10 @@
 //
 // Incidents (milestone 16) work the same way. `incidents` holds when they
 // begin, today's roll of the dice and the one happening now, if any, with
-// its rooms and guard as ids; it's left out until the notice that starts the
+// its rooms (or, for a stuck elevator, its shaft) and guard as ids; it's left out until the notice that starts the
 // two weeks. Its `kindsFrom` is left out of a save from before burst pipes
 // until the tower has had its notice about them, and one from before workshop
-// accidents doesn't name those in it. A closed room's `closed`, a
+// accidents or stuck elevators doesn't name those in it. A closed room's `closed`, a
 // wet room's `cleanersAt` (and `needsCleaning`, which used to be only for
 // hotel rooms) and a hurt person's `hurtUntil` are
 // there only while they last. So are a visit to the clinic (`clinic`) and a
@@ -212,10 +212,10 @@ const SaveGame = {
     const { startsAt, rolledDay, due, current } = Incidents;
     const kindsFrom = Incidents.kindsFrom ?? undefined;
     if (!current) return { startsAt, kindsFrom, rolledDay, due, current };
-    const { room, spreadTo, guard, ...rest } = current;
+    const { room, shaft, spreadTo, guard, ...rest } = current;
     return {
       startsAt, kindsFrom, rolledDay, due,
-      current: { ...rest, roomId: room.id, spreadToId: spreadTo ? spreadTo.id : null, guardId: guard ? guard.id : null },
+      current: { ...rest, roomId: room ? room.id : null, shaftId: shaft ? shaft.id : undefined, spreadToId: spreadTo ? spreadTo.id : null, guardId: guard ? guard.id : null },
     };
   },
 
@@ -500,16 +500,19 @@ const SaveGame = {
         check(due === null || (due && known(Incidents.kinds, due.kind) && Number.isFinite(due.at) && (due.roomId === undefined || isInt(due.roomId))), "today's incident is damaged");
         incidents.due = due;
         if (current !== null) {
-          const { roomId, spreadToId, guardId, ...rest } = current;
-          const room = roomsById.get(roomId);
+          const { roomId, shaftId, spreadToId, guardId, ...rest } = current;
+          const room = roomId === null ? null : roomsById.get(roomId);
+          const shaft = shaftId === undefined ? null : transitById.get(shaftId);
           const guard = guardId === null ? null : peopleById.get(guardId);
           const spreadTo = spreadToId === null ? null : roomsById.get(spreadToId);
-          check(rolledDay !== null && known(Incidents.kinds, rest.kind) && room !== undefined && spreadTo !== undefined, "an incident's place is damaged");
+          check(rolledDay !== null && known(Incidents.kinds, rest.kind) && spreadTo !== undefined &&
+            (Incidents.kinds[rest.kind].inShaft ? room === null && shaft && isLift(shaft.kind) : room && shaftId === undefined), "an incident's place is damaged");
           check(guard === null || (guard && guard.role === "guard" && Number.isFinite(rest.guardDueAt)), "the guard on the way to an incident is missing");
           check([rest.startedAt, rest.lookAt].every(Number.isFinite) && rest.startedAt <= totalMinutes && typeof rest.late === "boolean" && isInt(rest.hurt) &&
             (rest.arrivedAt === null || Number.isFinite(rest.arrivedAt)), "an incident is damaged");
           check(rest.kind !== "workshopAccident" || WorkshopAccidents.hasStory(room, rest.story), "a workshop accident is damaged");
           incidents.current = { ...rest, room, spreadTo, guard };
+          if (shaft) incidents.current.shaft = shaft;
         }
       }
       const camera = { x: number(data.camera.x), y: number(data.camera.y) };

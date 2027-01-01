@@ -31,7 +31,7 @@ function advanceSimulation(minutes) {
     Economy.update();
     Ratings.update();
     Parking.update(step);
-    Incidents.update();
+    Incidents.update(step);
     Clinic.update(step);
     if (Economy.bankrupt) {
       UI.showGameOver();
@@ -43,10 +43,14 @@ function advanceSimulation(minutes) {
 
 let lastFrameTime = performance.now();
 let frameFailed = false;
+let simulating = false; // is the tower being moved on right now, rather than drawn?
 
 // The next frame is asked for first, so a problem in this one (a bug, or a
 // save that slipped past save.js's checks) can't stop every frame after
-// it. The first one pauses the game and says so.
+// it. The first one pauses the game and says so. If it was the tower itself
+// that couldn't be moved on, every later one does too: otherwise the clock
+// would run while everyone stood still, and anybody on their way somewhere
+// would seem to have been travelling for hours.
 function frame(now) {
   requestAnimationFrame(frame);
   const deltaMs = Math.min(now - lastFrameTime, MAX_FRAME_MS);
@@ -55,11 +59,15 @@ function frame(now) {
   try {
     Camera.pollKeys();
     updatePointer(canvas); // the camera may have moved under a still mouse
+    simulating = true;
     advanceSimulation(Clock.gameMinutesFor(deltaMs));
+    simulating = false;
     SaveGame.autosave();
     draw();
   } catch (e) {
-    if (frameFailed) return;
+    const stopAgain = simulating;
+    simulating = false;
+    if (frameFailed && !stopAgain) return;
     frameFailed = true;
     console.error("Something went wrong in the game:", e);
     UI.setSpeed(0);

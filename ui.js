@@ -35,8 +35,10 @@ const UI = {
     const nurse = !Pointer.dragging && !Tool.current && this.nurseUnderPointer();
 
     if (guard) {
-      tip.textContent = `Security guard · on the way to the ${Incidents.describeScene()}`;
-      this.addLine(tip, guard.state === "waitingForElevator" ? "Queueing for an elevator, like everyone else. A staff lift can save them the wait." : `${Incidents.guardAway()[0].toUpperCase()}${Incidents.guardAway().slice(1)}`);
+      const winding = guard.state === "atIncident"; // only a stuck elevator keeps them there
+      tip.textContent = winding ? `Security guard · at the ${Incidents.describeScene()}` : `Security guard · on the way to the ${Incidents.describeScene()}`;
+      if (winding) this.addLine(tip, `Winding it to ${floorLabel(guard.floor)} by hand`);
+      else this.addLine(tip, guard.state === "waitingForElevator" ? "Queueing for an elevator, like everyone else. A staff lift can save them the wait." : `${Incidents.guardAway()[0].toUpperCase()}${Incidents.guardAway().slice(1)}`);
     } else if (nurse) {
       tip.textContent = `Nurse · on a house call to someone at the ${Clinic.whereabouts(nurse.patient)}`;
       if (nurse.state === "waitingForElevator") this.addLine(tip, "Queueing for an elevator, like everyone else. A staff lift can save them the wait.");
@@ -156,14 +158,22 @@ const UI = {
   // staff lift also says which staff have used it today, or warns if no
   // service room's staff can get to it. An express elevator says where it
   // stops, or warns if that's too few places to take anyone anywhere.
+  // One that's stuck says so first, with the guard on the way, and who's inside
+  // if the mouse is on the car. Otherwise it says how long guards would take.
   describeElevator(tip, car) {
     const t = car.transit;
     const type = TRANSIT_TYPES[t.kind];
     const at = floorLabel(Math.round(car.floor));
     const heading = car.direction > 0 ? " going up" : car.direction < 0 ? " going down" : "";
-    tip.textContent = `${type.name} ${floorLabel(t.floorBottom)}–${floorLabel(t.floorTop)} · car at ${at}${heading}, ${car.riders.length} of ${type.capacity} aboard`;
+    const stuck = Incidents.isHappeningIn(t);
+    tip.textContent = `${type.name} ${floorLabel(t.floorBottom)}–${floorLabel(t.floorTop)} · ${stuck ? Incidents.describeHere(t) : `car at ${at}${heading}`}, ${car.riders.length} of ${type.capacity} aboard`;
     const r = Elevators.report(car);
     const lines = [];
+    if (stuck) {
+      const guard = Incidents.describeGuard();
+      this.addWarning(tip, `${guard[0].toUpperCase()}${guard.slice(1)}`);
+      if (Math.abs(Pointer.floor - car.floor) < 1) lines.push(StuckElevators.describeInside());
+    }
     const stops = World.stopFloors(t);
     if (type.lobbyStopsOnly) lines.push(this.describeStops(stops));
     if (type.staffOnly) {
@@ -183,8 +193,12 @@ const UI = {
     lines.push(r.boarded
       ? `Last hour: ${r.boarded} got on, waiting ${Math.round(r.averageWait)} min on average (longest ${Math.round(r.longestWait)})`
       : "Last hour: nobody got on");
+    const reach = !stuck && Incidents.describeReach(t);
+    if (reach) lines.push(`If it got stuck: ${reach}`);
     for (const line of lines) this.addLine(tip, line);
-    if (r.boarded && r.averageWait >= BUSY_WAIT_MINUTES) {
+    const slowGuards = !stuck && Incidents.reachWarning(t);
+    if (slowGuards) this.addWarning(tip, slowGuards);
+    if (!stuck && r.boarded && r.averageWait >= BUSY_WAIT_MINUTES) {
       this.addWarning(tip, type.lobbyStopsOnly
         ? "Busy: waiting counts double towards stress. Add another express elevator with the same stops."
         : "Busy: waiting counts double towards stress. Add a shaft nearer the busiest rooms, or stairs for trips of a floor or two.");
@@ -369,7 +383,7 @@ const UI = {
   describeSecurity(room) {
     const covered = Security.roomsCovered(room);
     const guard = Incidents.current && Incidents.current.guard;
-    const away = guard && guard.room === room ? [`a guard is on the way to the ${Incidents.describeScene()}`] : [];
+    const away = guard && guard.room === room ? [`a guard is ${guard.state === "atIncident" ? "at" : "on the way to"} the ${Incidents.describeScene()}`] : [];
     const offDuty = Incidents.begun() ? "off duty (guards on their way in)" : "off duty (guards work 8pm–6am)";
     return [
       Security.onDuty(room) ? "on duty" : offDuty,

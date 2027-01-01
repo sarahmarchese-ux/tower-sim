@@ -7,7 +7,10 @@
 // wait in their Housekeeping room. When a room needs cleaning, the nearest
 // free housekeeper (by the route planner's cost from where they are) walks
 // or rides over, cleans it for CLEANING_MINUTES, and moves straight on to
-// the next one; when there's none left, they go back to their room. So
+// the next one; when there's none left, they go back to their room. A room
+// that a free housekeeper is closer to is left to them (`closerOne`), so each
+// Housekeeping keeps to the rooms around it while it can, and its staff only
+// cross the tower when those nearer are all busy. So
 // travel time counts: Housekeeping a few floors from the hotel rooms gets
 // through more rooms a day than Housekeeping twenty floors away, and a
 // hotel with no Housekeeping at all stops taking bookings once each room's
@@ -57,8 +60,8 @@ const Housekeeping = {
   },
 
   // The room needing cleaning that's cheapest to get to from where
-  // this housekeeper stands, and that nobody else is already on; null if
-  // there isn't one.
+  // this housekeeper stands, that nobody else is already on, and that no
+  // free colleague is closer to; null if there isn't one.
   pick(person) {
     const waiting = this.waitingRooms().filter((room) => !this.cleanerFor(room));
     if (!waiting.length) return null;
@@ -66,14 +69,34 @@ const Housekeeping = {
     let best = null;
     let bestCost = Infinity;
     for (const room of waiting) {
-      const spot = { floor: room.floor, x: room.tileStart + roomWidth(room) / 2 };
-      const route = Routing.plan([here], [spot], People.planFor(person));
-      if (route && route.cost < bestCost) {
+      const cost = this.costTo(room, person, here);
+      if (cost < bestCost && !this.closerOne(room, person, cost)) {
         best = room;
-        bestCost = route.cost;
+        bestCost = cost;
       }
     }
     return best;
+  },
+
+  // What it costs the route planner for a housekeeper to get to a room from
+  // where they stand (Infinity: there's no way).
+  costTo(room, person, from = { floor: person.floor, x: person.x }) {
+    const route = Routing.plan([from], [{ floor: room.floor, x: room.tileStart + roomWidth(room) / 2 }], People.planFor(person));
+    return route ? route.cost : Infinity;
+  },
+
+  // Is a housekeeper with nothing to do closer to this room than that? They'll
+  // look for work within LOOK_AGAIN_MINUTES, and if they take another room,
+  // this one is anybody's again, so it can't be left for good.
+  closerOne(room, person, cost) {
+    return People.list.some((p) => p !== person && this.isFree(p) && this.costTo(room, p) < cost);
+  },
+
+  // On shift, in the building, standing still and without a job?
+  isFree(person) {
+    if (person.role !== "housekeeper" || person.job || person.movingIn || person.movingOut || person.state !== "inRoom") return false;
+    const minute = Clock.totalMinutes % MINUTES_PER_DAY;
+    return minute >= person.arriveAt && minute < person.leaveAt;
   },
 
   // Called by people.js when a housekeeper reaches the room to clean.

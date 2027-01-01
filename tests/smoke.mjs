@@ -914,9 +914,11 @@ try {
     const money = await page.evaluate(() => {
       window.__canRespond = Security.canRespond;
       Security.canRespond = () => false;
-      const before = World.money;
       const studio = World.rooms.find((r) => r.type === "woodwork");
+      // They may all be out at lunch: wait until somebody's in.
+      for (let i = 0; i < 3 * 24 * 60 && !WorkshopAccidents.places().includes(studio); i++) advanceSimulation(1);
       if (!WorkshopAccidents.places().includes(studio)) return null;
+      const before = World.money;
       Incidents.start("workshopAccident", studio);
       advanceSimulation(32);
       return before;
@@ -943,6 +945,93 @@ try {
       return [...new Set(names)].sort().join();
     });
     check(drawn === "jewellery,pottery,sewing,woodwork", `the accidents drawn were in ${drawn}`);
+    await page.mouse.move(5, 5);
+    await page.evaluate((s) => UI.setSpeed(s), speed);
+  });
+
+  await step("an elevator gets stuck with people in it, in time and for 2 hours", async () => {
+    const speed = await page.evaluate(() => {
+      const kept = Clock.speed;
+      UI.setSpeed(0);
+      // A weekday morning, when people are on the move.
+      const day = Clock.day + 1;
+      while (Clock.day < day || Clock.isWeekend || Clock.hour < 8.5) advanceSimulation(15);
+      return kept;
+    });
+    // The tooltip of the shaft on a floor, or of a person.
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const p = await spot(tile, floor);
+      await page.mouse.move(p.x, p.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      const text = await page.textContent("#tooltip");
+      check(!/NaN|undefined|Infinity/.test(text), `bad tooltip: "${text}"`);
+      return text;
+    };
+    // How much of the shaft is drawn in the violet of a stuck one.
+    const violet = () => page.evaluate(() => {
+      draw();
+      const t = World.transit.find((t) => t.kind === "elevator");
+      const box = areaScreenBox(t.floorBottom, t.floorTop, t.tileStart, t.tileStart + 3);
+      // (Stuck at the top floor, the car's sign is just above the shaft.)
+      const { data } = ctx.getImageData(box.left, box.top - 20, box.width, box.height + 20);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i + 2] > data[i + 1] + 40 && data[i] > data[i + 1] + 15) n++;
+      return n / (data.length / 4);
+    });
+    // Due now, it waits until someone's riding, then stops with them inside.
+    const plain = await violet();
+    const stick = (canGo) => page.evaluate((canGo) => {
+      window.__canRespond ||= Security.canRespond;
+      Security.canRespond = canGo ? window.__canRespond : () => false;
+      const money = World.money;
+      Incidents.due = { kind: "stuckElevator", at: Clock.totalMinutes };
+      for (let i = 0; i < 4000 && !Incidents.current; i++) advanceSimulation(0.25);
+      const { shaft, guard } = Incidents.current;
+      const car = Elevators.cars.get(shaft.id);
+      return {
+        money, banner: document.getElementById("banner").textContent, tile: shaft.tileStart + 2, carFloor: Math.round(car.floor),
+        otherFloor: car.floor > 2 ? 0 : 4, inside: car.riders.length, guard: guard && { tile: Math.floor(guard.x), floor: Math.round(guard.floor) },
+      };
+    }, canGo);
+    const start = await stick(true);
+    check(/^An elevator \(B1–5F\) is stuck (at|between) .* with \d+ (person|people) inside! A guard from 5F is on the way, about \d+ minutes? away\.$/.test(start.banner), `it was announced as "${start.banner}"`);
+    check(start.inside > 0, "it got stuck with nobody inside");
+    let tip = await tipAt(start.tile, start.carFloor);
+    check(/^Elevator B1–5F · stuck (at|between) .* for \d+ minutes?, \d of 8 aboard/.test(tip) && /A guard is (on the way, |winding it to )/.test(tip) && /Inside: /.test(tip), `the stuck car's tooltip reads "${tip}"`);
+    tip = await tipAt(start.tile, start.otherFloor);
+    check(/^Elevator B1–5F · stuck /.test(tip) && !/Inside: /.test(tip), `elsewhere on the shaft the tooltip reads "${tip}"`);
+    const marked = await violet();
+    check(marked > plain + 0.1, `a stuck elevator looks no different (${plain.toFixed(2)} -> ${marked.toFixed(2)})`);
+    if (start.guard) {
+      tip = await tipAt(start.guard.tile, start.guard.floor);
+      check(/^Security guard · on the way to the elevator stuck (at|between) /.test(tip), `the guard's tooltip reads "${tip}"`);
+    } else fail("no guard was sent");
+    if (process.env.STUCK_SHOT) await page.screenshot({ path: process.env.STUCK_SHOT });
+    const out = await page.evaluate(() => {
+      while (Incidents.current) advanceSimulation(0.25);
+      return { money: World.money, banner: document.getElementById("banner").textContent };
+    });
+    check(/^Stuck elevator \(B1–5F\): a guard wound it to 5F and had the doors open in \d+ minutes?\. The .* inside (is|are) free, and a little stressed\.$/.test(out.banner) && out.money >= start.money, `it cost $${start.money - out.money}, and ended with "${out.banner}"`);
+    tip = await tipAt(start.tile, 4);
+    check(/^Elevator B1–5F · car at/.test(tip) && /If it got stuck: guards about \d+ minutes? away/.test(tip), `afterwards the shaft's tooltip reads "${tip}"`);
+
+    // Nobody can go: it's over by itself after 2 hours.
+    const late = await stick(false);
+    check(/No guard can go: /.test(late.banner), `with nobody to go, it was announced as "${late.banner}"`);
+    await page.evaluate(() => advanceSimulation(35));
+    tip = await tipAt(late.tile, late.carFloor);
+    check(/stuck .* for 3\d minutes, .*No guard can get there: /.test(tip), `after 35 minutes its tooltip reads "${tip}"`);
+    if (process.env.STUCK_SHOT) await page.screenshot({ path: process.env.STUCK_SHOT.replace(".png", "-late.png") });
+    const lost = await page.evaluate(() => {
+      const { startedAt } = Incidents.current;
+      while (Incidents.current) advanceSimulation(0.25);
+      const took = Clock.totalMinutes - startedAt;
+      Security.canRespond = window.__canRespond;
+      return { took, banner: document.getElementById("banner").textContent };
+    });
+    check(Math.abs(lost.took - 120) < 1 && /no guard could get there: .*\. It got going by itself\. .* free, and a lot more stressed\.$/.test(lost.banner), `it took ${lost.took} minutes, and ended with "${lost.banner}"`);
     await page.mouse.move(5, 5);
     await page.evaluate((s) => UI.setSpeed(s), speed);
   });
@@ -1438,6 +1527,26 @@ try {
     const after = await tab.evaluate(() => ({ x: Camera.x, rooms: World.rooms.length }));
     check(after.x === before.x - 100 && after.rooms === before.rooms, `a finger drag moved the camera by ${after.x - before.x} and built ${after.rooms - before.rooms}`);
     await phone.close();
+  });
+
+  // If the tower can't be moved on, it stays paused however often Play is
+  // pressed: a clock that ran on would leave people stuck mid-trip for hours.
+  await step("An error pauses the game, and pressing Play doesn't let the clock run on", async () => {
+    const tab = await browser.newPage();
+    let errors = 0;
+    tab.on("console", (m) => { if (m.type() === "error") errors++; }); // expected here
+    await tab.goto(url);
+    await tab.evaluate(() => { Shops.update = () => { throw new Error("a made-up bug"); }; UI.setSpeed(1); });
+    for (let i = 0; i < 3; i++) {
+      await tab.waitForFunction(() => Clock.speed === 0);
+      await tab.click("#pause-btn");
+    }
+    await tab.waitForFunction(() => Clock.speed === 0);
+    const before = await tab.evaluate(() => Clock.totalMinutes);
+    await tab.waitForTimeout(300);
+    check((await tab.evaluate(() => Clock.totalMinutes)) === before, "the clock ran on after an error");
+    check(errors >= 4, `the error was reported ${errors} times for 4 tries`);
+    await tab.close();
   });
 } finally {
   await browser.close();

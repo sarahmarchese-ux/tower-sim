@@ -1,12 +1,13 @@
 # Milestone 16 plan: incidents, Security and the clinic
 
 Scoped on 2026-12-31. Slice 1, kitchen fires and the guards who respond,
-slice 2, the clinic, slice 3, burst pipes, and slice 4, workshop accidents,
-are built (see
+slice 2, the clinic, slice 3, burst pipes, slice 4, workshop accidents, and
+slice 5, stuck elevators, are built (see
 [What slice 1 built](#what-slice-1-built),
 [What slice 2 built](#what-slice-2-built),
-[What slice 3 built](#what-slice-3-built) and
-[What slice 4 built](#what-slice-4-built)). Milestone 17 is tools
+[What slice 3 built](#what-slice-3-built),
+[What slice 4 built](#what-slice-4-built) and
+[What slice 5 built](#what-slice-5-built)). Milestone 17 is tools
 and polish (see [roadmap.md](roadmap.md)).
 
 ## Goal
@@ -145,7 +146,7 @@ trial on real towers, with several runs.
    out.
 3. **Burst pipes.** Done. Water to the floor below, and cleaning by Housekeeping.
 4. **Workshop accidents.** Done. One rule, four stories.
-5. **Stuck elevators.** Last, and gently: elevators are already the biggest
+5. **Stuck elevators.** Done. Last, and gently: elevators are already the biggest
    cause of stress. A slow rescue is fair when the offices are badly
    placed, but a well-placed one should keep it to a little stress.
 6. **Playtest and tune.** Costs, how often, and 30 minutes, on real towers.
@@ -254,9 +255,9 @@ ordinary weeks happened to have no fire at all.
 - **If a room's people come and go** during the day, as makers do, give the kind
   a `drawnFrom` (since slice 4): one room is drawn first, each as likely as the
   next, and the incident waits for it.
-- **Stuck elevators** happen in a shaft, not a room. An incident has a `room`,
-  which is saved by its id, and `Incidents.scene` is its middle, so those two
-  need a shaft as well.
+- **An incident in a shaft** instead of a room has a `shaft`, saved by its id, and
+  its kind has `inShaft` (since slice 5). `Incidents.scenes` is where a guard could
+  deal with it, which may be several places.
 - **At night** an office has two guards, and break-ins are only stopped while
   one of them is in. One incident at a time never takes both.
 - **For the playtest:** the bills are small beside what these towers make, and
@@ -541,3 +542,121 @@ three of them with an accident nearly every weekday: guards were in time for 14 
 14, in 6–27 minutes, 18 in the middle. 14 of the studios would usually take 30
 minutes or more, most of them on the lowest and highest floors. The elevator wait
 stayed at 9.0 minutes.
+
+**For the playtest:** in the day-103 tower, a pipe burst in a condo at tile 146, and both
+housekeepers from an office at tile -76 walked there and back, about 80 minutes each way,
+ending the day at 80 and 87 stress. The condo could be lived in meanwhile, and cleaners
+from outside would have come two days on. So maybe housekeepers should leave a wet room
+to them if it's too far for a comfortable trip (hotel rooms excepted).
+
+## What slice 5 built
+
+Stuck elevators are in `stuck.js`, with the decided 30 minutes and 2 hours. What was
+settled on the way:
+
+- **Which one, and when.** One is drawn from all the elevators, expresses and staff
+  lifts, each as likely as the next, leaving out an express with nowhere to go. That's
+  some time between 7am and 10pm, any day. It then waits until somebody is riding in
+  it, so there's always a story. On a weekday each of the four kinds is as likely as
+  the next, and the number of incidents is unchanged.
+- **How a guard frees it.** They wind the car to them by hand from any floor it
+  passes, a minute for each floor, and open the doors. They go to whichever floor is
+  quickest, winding included, and never by the stuck elevator itself. At first a guard
+  had to get to the floor the car was on. In a small tower that could mean a 54-minute
+  walk round by the other elevator, with the stuck one's own door just along their
+  corridor. Now an office near an elevator is near all of it, even if it's the only
+  one in the tower. Two or three minutes a floor made little difference: guards were
+  in time as often, and took 1–5 minutes longer in the middle.
+- **Free, not put out.** Once it's going, people ride on to their own floors. Having
+  them all get out and queue again would only add to the stress.
+- **A little stress is 5, and a lot more is 20:** 5 as it stops, and 15 more when 30
+  minutes are up. The time inside isn't counted as part of the trip. If it were, 2
+  hours would send anyone to 100.
+- **People queueing for it** look for another way one after another, half a minute
+  apart, so each sees the queue the last one joined. The route planner adds the time
+  it's likely to be stuck to its queue, so they, and anyone setting off later, go
+  another way if one's about as good. If there isn't one they wait, and only 5 minutes
+  of the hold-up count as waiting. Visitors from outside go home after a while, as they
+  would from any long queue.
+- **Nobody gets out early.** If the room they were going to is demolished, or the way
+  on from there, or they're moving out, they work out a new trip once they're free. At
+  30 minutes a housekeeper's room or a nurse's patient goes to someone else who can.
+- **Demolishing the shaft** lets everyone out where they are. There's no bill, in time
+  or not.
+- **The slow-guard warning** is on a shaft's tooltip, for how long it would take on
+  average wherever the car stopped. The notices give a count: "4 of the 13 elevators".
+  The longest notice in these towers is now about 620 letters, or 37 seconds on screen.
+- **In a save,** the incident has a `shaftId` and its `roomId` is null. `SAVE_VERSION`
+  is unchanged, and older saves load and save back the same.
+
+### Measured
+
+Every shaft stuck in turn between 7am and 9pm, in a mixed order, eight times round:
+
+| Tower | Shafts | Times stuck | In time | Median | Slowest | Estimated / taken, on average |
+| --- | --- | --- | --- | --- | --- | --- |
+| Day-61 | 13 | 102 | 79 | 19 min | 45 min | 21 / 20 min |
+| Day-85 | 9 | 70 | 54 | 17 min | 45 min | 21 / 19 min |
+
+There were 1.4 and 1.8 people inside on average, and 7 at most. Shafts that warn of it
+are 4 of 13 and 2 of 9. Guards got to those in time 8 times out of 31 in the day-61 tower
+and never in 16 in the day-85 one. So 39 of the 39 late ones were at a shaft that warns of it.
+
+What it did to people, by playing the same moment twice from the same save and dice,
+with and without the elevator stuck, and comparing everyone 90 minutes after it was
+freed:
+
+| | Day-61, in time | Day-61, late | Day-85, in time | Day-85, late | Day-61, 2 hours | Day-85, 2 hours |
+| --- | --- | --- | --- | --- | --- | --- |
+| Times | 40 | 12 | 28 | 8 | 26 | 18 |
+| Minutes stuck, average | 15 | 37 | 14 | 39 | 120 | 120 |
+| Stress added to those inside | 4 | 21 | 4 | 22 | 19 | 17 |
+| People who queued for it, each time | 0.7 | 0.3 | 1.4 | 1.0 | 0.5 | 1.1 |
+| Stress added to them | 5 | 7 | 7 | 7 | 2 | 7 |
+| Stress added to everyone else | 0.0 | 0.1 | 0.0 | 0.1 | 0.2 | 0.5 |
+
+"2 hours" is with no guard allowed to go. The most anyone queueing gained was 34. They
+walked to another elevator a long way off and queued again.
+
+**At rush hour,** with the longest queue in the tower at the one that stuck (5–11 people),
+three runs each at 8:30am and 5:15pm in both towers: the longest queue at any other elevator
+went from 8–14 people to 9–13 with a guard on the way, and 9–15 with none for 2 hours. So
+nobody stampedes. Between one and two hours after a morning one, 3–5 people were queueing in
+the whole tower at any time, as against 3–4 without it. People who had been queueing for it
+gained 9–22 stress over the three hours, against 2–13 on the same morning or evening without it.
+
+Ordinary play, over three weeks once incidents had begun, six runs each. "Before" is
+slice 4, and "every day" has an elevator stuck every day it could be, far more than the
+game ever has. Each cell is the total or the range over the runs, then the average:
+
+| | Day-61 before | Day-61 after | Day-61 every day | Day-85 before | Day-85 after | Day-85 every day |
+| --- | --- | --- | --- | --- | --- | --- |
+| Incidents of any kind a week | 0.8 | 0.7 | 6.7 | 0.7 | 0.8 | 6.3 |
+| Stuck elevators, in 18 weeks | – | 1 | 121 | – | 3 | 114 |
+| In time | – | 1 of 1 | 90 of 121 | – | 2 of 3 | 89 of 114 |
+| Minutes stuck, in the middle | – | 8 | 22 | – | 30 | 18 |
+| Average public elevator wait, minutes | 7.33–7.38 (7.36) | 7.32–7.39 (7.37) | 7.35–7.42 (7.37) | 7.76–7.83 (7.79) | 7.74–7.84 (7.79) | 7.70–7.82 (7.78) |
+| Makers and residents in the red at 8am | 19–24 (21.8) | 20–23 (21.7) | 20–25 (22.2) | 39–45 (42.5) | 39–44 (41.8) | 41–48 (43.7) |
+| Average stress, makers and residents | 12.3–14.3 (13.4) | 12.9–13.6 (13.2) | 12.8–14.1 (13.5) | 20.8–23.5 (22.2) | 20.9–23.3 (22.2) | 21.6–24.1 (22.7) |
+| Rooms that emptied, a run | 13–20 (17.2) | 14–22 (17.2) | 17–21 (19.0) | 12–18 (16.0) | 13–21 (16.7) | 12–21 (15.5) |
+| Money made a week | $1.17–1.19 million | $1.16–1.19 million | $1.18–1.20 million | $1.58–1.63 million | $1.56–1.63 million | $1.58–1.62 million |
+
+So the decided numbers don't make a tower worse. Even with one every day, waits and
+stress stay within their usual range, or a person or so above it. Of the 207 rooms that
+emptied in those runs, 27 (13%) had had somebody stuck, and so had 11–15% of all rooms
+by the end. In ordinary play it was 2 of 203.
+
+With incidents turned off, the old and new code played ten days of each tower to exactly
+the same result.
+
+**For the playtest:**
+
+- There were 4 stuck elevators in 36 weeks of ordinary play, over the two towers. With four
+  kinds sharing one incident a week, or fewer, each is rare.
+- Guards nearly always walk along their own floor to it, so how near an office is to the
+  elevators matters, and staff lifts hardly do.
+
+**The day-103 tower** (656 people, 21 elevators, 3 Security offices), with one stuck most
+days for 4 days, three runs: guards were in time for 11 of 11, in 5–28 minutes, 17 in the
+middle, with 1–8 people inside. No shaft warns of a slow guard. The elevator wait was 8.8
+minutes and 15–16% of makers and residents were in the red, the same as without it.

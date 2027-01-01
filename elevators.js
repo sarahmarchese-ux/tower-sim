@@ -25,6 +25,9 @@
 // (rooms.js: `minutesPerFloor`). The car needs no list of its stops: it
 // stops only where someone asks to, and routing.js only plans rides between
 // the floors it serves (World.stopFloors).
+//
+// A car can get stuck (milestone 16; stuck.js). It stays exactly as it is,
+// with its riders and its queues, until it's freed, and then carries on.
 
 const ELEVATOR_CAPACITY = TRANSIT_TYPES.elevator.capacity;
 const ELEVATOR_MINUTES_PER_FLOOR = TRANSIT_TYPES.elevator.minutesPerFloor;
@@ -57,6 +60,7 @@ const Elevators = {
 
   update(minutes) {
     for (const car of this.cars.values()) {
+      if (car.transit === Incidents.stuckShaft()) continue;
       this.step(car, minutes);
       for (const rider of car.riders) rider.person.floor = car.floor;
     }
@@ -294,5 +298,8 @@ World.subscribe((event, transit) => {
       recentWaits: [], // { at, minutes }: see noteWait
     });
   }
-  if (event === "transitRemoved") Elevators.cars.delete(transit.id);
+  if (event === "transitRemoved") {
+    Incidents.onShaftRemoved(transit); // (if its car was stuck)
+    Elevators.cars.delete(transit.id);
+  }
 });
