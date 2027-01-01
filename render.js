@@ -12,7 +12,8 @@
 // each room not at Normal (milestone 14b), and which car parks are kept for
 // residents, and kitchen fires, rooms closed after one, and the guard on
 // the way, and the Clinic, its nurse and how far house calls go, and burst
-// pipes, the rooms they drip on and the puddles they leave (milestone 16).
+// pipes, the rooms they drip on and the puddles they leave, and workshop
+// accidents, each craft's in its own way (milestone 16).
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -44,6 +45,7 @@ function draw() {
   drawPeople(w, h);
   drawFires(w, h);
   drawBurstPipe(w, h);
+  drawAccident(w, h);
   drawSecurityCoverage(w, h);
   drawClinicCoverage(w, h);
   drawMoneyPopups(w, h);
@@ -424,6 +426,150 @@ function drawSpray(box, t) {
   ctx.fillRect(x + 4, y - 2, box.width / 2 - 4, 4);
 }
 
+// A workshop accident: an amber wash, hazard stripes along the floor and a
+// sign naming it, where a fire is red and a burst pipe blue, with the craft's
+// own trouble in the middle. Drawn over the people, as those are.
+function drawAccident(w, h) {
+  const incident = Incidents.current;
+  if (!incident || incident.kind !== "workshopAccident") return;
+  const { room } = incident;
+  const box = roomScreenBox(room);
+  if (box.right < 0 || box.left > w || box.bottom < -40 || box.top > h) return;
+  const t = performance.now() / 1000;
+  ctx.fillStyle = `rgba(255, 190, 30, ${0.32 + 0.08 * Math.sin(t * 6)})`;
+  ctx.fillRect(box.left, box.top, box.width, box.height);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(box.left, box.top, box.width, box.height);
+  ctx.clip();
+  ctx.fillStyle = "#ffc400";
+  ctx.fillRect(box.left, box.bottom - 5, box.width, 5);
+  ctx.fillStyle = "#2b2b2b";
+  for (let x = box.left - 6; x < box.right; x += 12) {
+    ctx.beginPath();
+    ctx.moveTo(x, box.bottom);
+    ctx.lineTo(x + 5, box.bottom - 5);
+    ctx.lineTo(x + 10, box.bottom - 5);
+    ctx.lineTo(x + 5, box.bottom);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ACCIDENT_ART[room.type](box.right - 28, box.bottom - 5, t); // clear of the sign
+
+  ctx.strokeStyle = "#d98200";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(box.left, box.top, box.width, box.height);
+  const sign = WorkshopAccidents.called.toUpperCase();
+  ctx.font = "bold 11px sans-serif";
+  const width = Math.min(box.width, ctx.measureText(sign).width + 10);
+  ctx.fillStyle = "#ffc400";
+  ctx.fillRect(box.left, box.top, width, 15);
+  ctx.fillStyle = "#2b2b2b";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(sign, box.left + width / 2, box.top + 8, width - 6);
+}
+
+// What's gone wrong in each craft, standing on `y` with its middle at `x`.
+const ACCIDENT_ART = {
+  // A brick kiln, glowing through a crack, with smoke coming off it.
+  pottery(x, y, t) {
+    drawPuffs(x, y - 15, t, "90, 80, 75");
+    ctx.fillStyle = "#9c4a2f";
+    ctx.fillRect(x - 11, y - 12, 22, 12);
+    ctx.beginPath();
+    ctx.arc(x, y - 11, 11, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255, ${150 + Math.round(60 * Math.sin(t * 9))}, 40, 1)`;
+    ctx.fillRect(x - 5, y - 9, 10, 9);
+    ctx.strokeStyle = "#ffe27a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y - 20);
+    ctx.lineTo(x + 6, y - 15);
+    ctx.lineTo(x + 3, y - 11);
+    ctx.stroke();
+  },
+
+  // A sewing machine shuddering on its table, with thread everywhere and
+  // needles flying.
+  sewing(x, y, t) {
+    const shake = Math.sin(t * 40);
+    ctx.fillStyle = "#6b4a33";
+    ctx.fillRect(x - 15, y - 6, 30, 2);
+    ctx.fillRect(x - 13, y - 4, 2, 4);
+    ctx.fillRect(x + 11, y - 4, 2, 4);
+    ctx.fillStyle = "#2f3b52";
+    ctx.fillRect(x - 10 + shake, y - 9, 20, 3);
+    ctx.fillRect(x + 5 + shake, y - 16, 5, 8);
+    ctx.fillRect(x - 10 + shake, y - 17, 20, 4);
+    ctx.fillRect(x - 9 + shake, y - 14, 3, 4);
+    ctx.strokeStyle = "#d6336c";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let a = 0; a < 14; a += 0.4) ctx.lineTo(x - 8 + (4 + a * 0.5) * Math.cos(a + t), y - 9 + (2 + a * 0.3) * Math.sin(a * 1.3));
+    ctx.stroke();
+    drawSparks(x - 8, y - 10, t, "#ffffff");
+  },
+
+  // A pile of sawdust alight under a saw.
+  woodwork(x, y, t) {
+    drawPuffs(x, y - 14, t, "80, 70, 60");
+    ctx.fillStyle = "#c8ced4";
+    ctx.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const angle = (i * Math.PI) / 12;
+      const r = i % 2 ? 8 : 10;
+      ctx.lineTo(x + 14 + r * Math.cos(angle), y - 8 + r * Math.sin(angle));
+    }
+    ctx.fill();
+    ctx.fillStyle = "#e3c184";
+    ctx.beginPath();
+    ctx.ellipse(x - 6, y, 20, 6, 0, Math.PI, 0);
+    ctx.fill();
+    for (let i = 0; i < 3; i++) drawFlame(x - 16 + i * 10, y - 3, 9 + 3 * Math.sin(t * 9 + i * 2), 4);
+  },
+
+  // A torch lying on a bench, with a long blue flame.
+  jewellery(x, y, t) {
+    const reach = 20 + 5 * Math.sin(t * 13);
+    ctx.fillStyle = "#6b4a33";
+    ctx.fillRect(x - 24, y - 5, 48, 2);
+    ctx.fillStyle = "#b08d3c";
+    ctx.fillRect(x - 22, y - 10, 15, 4);
+    for (const [color, scale] of [["#2f7bff", 1], ["#aee3ff", 0.6]]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 11);
+      ctx.quadraticCurveTo(x - 7 + reach * scale * 0.5, y - 8 - 9 * scale, x - 7 + reach * scale, y - 9);
+      ctx.quadraticCurveTo(x - 7 + reach * scale * 0.5, y - 8 + 3 * scale, x - 7, y - 6);
+      ctx.fill();
+    }
+    drawSparks(x + 12, y - 9, t, "#ffe27a");
+  },
+};
+
+// Smoke rising from a point, each puff in its own time.
+function drawPuffs(x, y, t, rgb) {
+  for (let i = 0; i < 5; i++) {
+    const rise = (t * 0.5 + i * 0.2) % 1;
+    ctx.fillStyle = `rgba(${rgb}, ${0.5 * (1 - rise)})`;
+    ctx.beginPath();
+    ctx.arc(x + 6 * Math.sin(t + i * 2), y - rise * 34, 4 + rise * 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Bits flying off in all directions.
+function drawSparks(x, y, t, color) {
+  ctx.fillStyle = color;
+  for (let i = 0; i < 8; i++) {
+    const out = ((t * 1.6 + i * 0.29) % 1) * 18;
+    ctx.fillRect(x + out * Math.cos(i * 2.4), y - Math.abs(out * Math.sin(i * 2.4)) * 0.8, 2, 2);
+  }
+}
+
 // What a burst pipe leaves behind, until somebody has cleaned it up.
 function drawPuddles(box) {
   ctx.fillStyle = "rgba(47, 140, 232, 0.75)";
@@ -702,13 +848,16 @@ function drawPeople(w, h) {
       ctx.fillRect(x + 2, feet - 4, 4, 4);
     }
 
-    // A guard on the way to an incident carries an extinguisher (or, for a
-    // burst pipe, a wrench), under a blue light that flashes, so they can be
-    // found in a crowd or a car.
+    // A guard on the way to an incident carries an extinguisher (or a wrench
+    // for a burst pipe, or a yellow toolbox for a workshop accident), under a
+    // blue light that flashes, so they can be found in a crowd or a car.
     if (Incidents.isResponder(person)) {
-      const wrench = Incidents.current.kind === "burstPipe";
-      ctx.fillStyle = wrench ? "#8b959e" : "#d62828";
-      if (wrench) {
+      const { kind } = Incidents.current;
+      ctx.fillStyle = kind === "burstPipe" ? "#8b959e" : kind === "workshopAccident" ? "#ffc400" : "#d62828";
+      if (kind === "workshopAccident") {
+        ctx.fillRect(x + 2, feet - 6, 8, 5);
+        ctx.fillRect(x + 4, feet - 8, 4, 2); // its handle
+      } else if (kind === "burstPipe") {
         ctx.fillRect(x + 3, feet - 9, 2, 8);
         ctx.fillRect(x + 1, feet - 11, 2, 4); // its jaws
         ctx.fillRect(x + 5, feet - 11, 2, 4);

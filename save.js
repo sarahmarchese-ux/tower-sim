@@ -35,7 +35,8 @@
 // begin, today's roll of the dice and the one happening now, if any, with
 // its rooms and guard as ids; it's left out until the notice that starts the
 // two weeks. Its `kindsFrom` is left out of a save from before burst pipes
-// until the tower has had its notice about them. A closed room's `closed`, a
+// until the tower has had its notice about them, and one from before workshop
+// accidents doesn't name those in it. A closed room's `closed`, a
 // wet room's `cleanersAt` (and `needsCleaning`, which used to be only for
 // hotel rooms) and a hurt person's `hurtUntil` are
 // there only while they last. So are a visit to the clinic (`clinic`) and a
@@ -496,7 +497,7 @@ const SaveGame = {
         incidents.kindsFrom = kindsFrom ?? null;
         check(rolledDay === null || (isInt(rolledDay) && rolledDay <= Math.floor(totalMinutes / MINUTES_PER_DAY)), "the day of the last roll for incidents is damaged");
         incidents.rolledDay = rolledDay;
-        check(due === null || (due && known(Incidents.kinds, due.kind) && Number.isFinite(due.at)), "today's incident is damaged");
+        check(due === null || (due && known(Incidents.kinds, due.kind) && Number.isFinite(due.at) && (due.roomId === undefined || isInt(due.roomId))), "today's incident is damaged");
         incidents.due = due;
         if (current !== null) {
           const { roomId, spreadToId, guardId, ...rest } = current;
@@ -507,6 +508,7 @@ const SaveGame = {
           check(guard === null || (guard && guard.role === "guard" && Number.isFinite(rest.guardDueAt)), "the guard on the way to an incident is missing");
           check([rest.startedAt, rest.lookAt].every(Number.isFinite) && rest.startedAt <= totalMinutes && typeof rest.late === "boolean" && isInt(rest.hurt) &&
             (rest.arrivedAt === null || Number.isFinite(rest.arrivedAt)), "an incident is damaged");
+          check(rest.kind !== "workshopAccident" || WorkshopAccidents.hasStory(room, rest.story), "a workshop accident is damaged");
           incidents.current = { ...rest, room, spreadTo, guard };
         }
       }

@@ -4,8 +4,8 @@
 // This file is what every kind of incident shares: when they start, how
 // often they come, which guard goes, and how long there is to get there.
 // What a kind does is in a file of its own, which adds itself to `kinds`.
-// So far: kitchen fires (fires.js) and burst pipes (pipes.js). Each kind
-// gives:
+// So far: kitchen fires (fires.js), burst pipes (pipes.js) and workshop
+// accidents (accidents.js). Each kind gives:
 //
 //   what            — "kitchens", the places it happens, for messages
 //   called          — "fire", what it is, for tooltips
@@ -19,6 +19,8 @@
 //   rooms()         — every room it could ever happen in
 //   timeToday()     — a random game minute today when it might, or null
 //   places()        — the rooms it could start in this very minute
+//   drawnFrom()     — (if its people come and go) the rooms one is drawn
+//                     from first, to wait until it's among its places()
 //   start(incident) — it has just started, and a guard has been sent if
 //                     one could be
 //   tooLate(incident) — IN_TIME_MINUTES are up and no guard is there
@@ -47,7 +49,9 @@
 // than one a day, or two at once. If several kinds could happen that day,
 // one is picked, each as likely as the next, so a new kind doesn't mean more
 // incidents. If it can't happen when its time comes (no kitchen is serving,
-// say) it waits, and by midnight it's forgotten.
+// say) it waits, and by midnight it's forgotten. A kind with `drawnFrom`
+// draws its room as soon as the time comes, each as likely as the next, and
+// waits for that one (`roomId` in `due`), or draws again if it's gone.
 //
 // Any guard at work in the building can go, from any office, however far:
 // the one who can get there soonest, by the route planner's reckoning of
@@ -86,6 +90,7 @@ const CLOSED_FOR = {
   fire: { sign: "Closed: fire", text: "closed after a fire" },
   smoke: { sign: "Closed: smoke", text: "closed while the smoke clears" },
   leak: { sign: "Closed: leak", text: "closed after a leak from above" },
+  accident: { sign: "Closed: accident", text: "closed after an accident" },
 };
 
 const Incidents = {
@@ -93,11 +98,11 @@ const Incidents = {
   startsAt: null, // the game minute incidents begin; null until the notice
   rolledDay: null, // the last day the dice were rolled for; null until they begin
   kindsFrom: null, // kind -> the earliest game minute it can happen; null until the notice (see above)
-  due: null, // today's incident, if it's still to come: { kind, at }
+  due: null, // today's incident, if it's still to come: { kind, at }, and roomId once one's drawn
   // The one happening now, if any: { kind, room, startedAt, late, hurt,
   // spreadTo (another room it has reached, or null), guard (on the way, or
   // null), guardDueAt (when they're expected), lookAt (when to look for
-  // one), arrivedAt }.
+  // one), arrivedAt }, and a workshop accident's `story` (accidents.js).
   current: null,
 
   // Have the two weeks passed?
@@ -224,8 +229,20 @@ const Incidents = {
 
   // Its time has come: it happens now, if there's anywhere it could.
   happen() {
-    const places = this.kinds[this.due.kind].places();
+    const kind = this.kinds[this.due.kind];
+    const places = kind.drawnFrom ? this.drawn(kind) : kind.places();
     if (places.length) this.start(this.due.kind, pickFrom(places));
+  },
+
+  // The one room today's incident is waiting for, if it can happen there now.
+  drawn(kind) {
+    const rooms = kind.drawnFrom();
+    let room = rooms.find((r) => r.id === this.due.roomId);
+    if (!room && rooms.length) {
+      room = pickFrom(rooms);
+      this.due.roomId = room.id;
+    }
+    return kind.places().filter((r) => r === room);
   },
 
   // --- One incident, from start to end ---
@@ -406,9 +423,17 @@ const Incidents = {
     }
   },
 
+  // The midnight a closed room is next in use from. Makers don't work at
+  // weekends, so a studio's is a weekday's.
+  backFrom(room) {
+    let day = Math.floor(room.closed.until / MINUTES_PER_DAY);
+    if (ROOM_TYPES[room.type].role === "maker") while (day % 7 >= 5) day++;
+    return day * MINUTES_PER_DAY;
+  },
+
   // "tomorrow", or "on Thursday": when a closed room opens again.
   opensWhen(room) {
-    return dayLabel(room.closed.until);
+    return dayLabel(this.backFrom(room));
   },
 
   // The room an incident is in was demolished, or one it had spread to.

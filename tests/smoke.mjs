@@ -843,6 +843,110 @@ try {
     await page.evaluate((s) => UI.setSpeed(s), speed);
   });
 
+  await step("a workshop accident in each craft, in time and too late", async () => {
+    const speed = await page.evaluate(() => {
+      const kept = Clock.speed;
+      UI.setSpeed(0);
+      World.money += 200000;
+      // The studios on 2F were closed by the leak: on to a weekday they're open.
+      const day = Clock.day + 1;
+      while (Clock.day < day || Clock.isWeekend || Clock.hour < 11 || Clock.hour > 12 || World.rooms.some((r) => r.closed && WorkshopAccidents.couldBeIn(r))) advanceSimulation(15);
+      return kept;
+    });
+    // The tooltip of a studio, aimed clear of any guard, nurse or shaft.
+    const tipOf = async (type) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const at = await page.evaluate((type) => {
+        const room = World.rooms.find((r) => r.type === type);
+        const near = (t) => World.transitAt(room.floor, t) || People.list.some((p) => (p.role === "guard" || p.role === "medic") && Math.round(p.floor) === room.floor && Math.abs(p.x - t - 0.5) <= 2);
+        for (let t = room.tileStart; t < room.tileStart + roomWidth(room); t++) if (!near(t)) return [t, room.floor];
+        return null;
+      }, type);
+      const p = await spot(...at);
+      await page.mouse.move(p.x, p.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      const text = await page.textContent("#tooltip");
+      check(!/NaN|undefined|Infinity/.test(text), `bad tooltip: "${text}"`);
+      return text;
+    };
+    // How much of a studio is drawn in the yellow of its hazard stripes and sign.
+    const yellow = (type) => page.evaluate((type) => {
+      draw();
+      const box = roomScreenBox(World.rooms.find((r) => r.type === type));
+      const { data } = ctx.getImageData(box.left, box.top, box.width, box.height);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] > 235 && data[i + 1] > 170 && data[i + 1] < 215 && data[i + 2] < 60) n++;
+      return n / (data.length / 4);
+    }, type);
+
+    // In time, in the pottery studio.
+    const plain = await yellow("pottery");
+    const start = await page.evaluate(() => {
+      const money = World.money;
+      Incidents.start("workshopAccident", World.rooms.find((r) => r.type === "pottery"));
+      advanceSimulation(1);
+      const { guard } = Incidents.current;
+      return { money, banner: document.getElementById("banner").textContent, guard: guard && { tile: Math.floor(guard.x), floor: Math.round(guard.floor) } };
+    });
+    check(/ in the Pottery Studio on 2F! A guard from 5F is on the way, about \d+ minutes? away\.$/.test(start.banner), `the accident was announced as "${start.banner}"`);
+    let tip = await tipOf("pottery");
+    check(/^Pottery Studio · kiln mishap, for \d+ minutes?: a guard is on the way, /.test(tip), `the studio's tooltip reads "${tip}"`);
+    const marked = await yellow("pottery");
+    check(marked > plain + 0.1, `a studio with an accident looks no different (${plain.toFixed(2)} -> ${marked.toFixed(2)})`);
+    if (start.guard) {
+      const p = await spot(start.guard.tile, start.guard.floor);
+      await page.mouse.move(p.x, p.y);
+      await settle();
+      tip = await page.textContent("#tooltip");
+      check(/^Security guard · on the way to the kiln mishap at the Pottery Studio on 2F/.test(tip), `the guard's tooltip reads "${tip}"`);
+    } else fail("no guard was sent");
+    if (process.env.ACCIDENT_SHOT) await page.screenshot({ path: process.env.ACCIDENT_SHOT });
+    const out = await page.evaluate(() => {
+      while (Incidents.current) advanceSimulation(1);
+      return { money: World.money, banner: document.getElementById("banner").textContent };
+    });
+    check(start.money - out.money === 5000 && /^Kiln mishap in the Pottery Studio on 2F: a guard made it safe in \d+ minutes?\. \$5,000 of damage, and its makers are back at work (tomorrow|on Monday)\.$/.test(out.banner), `it cost $${start.money - out.money}, and ended with "${out.banner}"`);
+    tip = await tipOf("pottery");
+    check(/^Pottery Studio · closed after an accident, opens again (tomorrow|on Monday)/.test(tip), `the closed studio's tooltip reads "${tip}"`);
+
+    // Nobody can go to the woodwork studio's, and a maker is hurt.
+    const money = await page.evaluate(() => {
+      window.__canRespond = Security.canRespond;
+      Security.canRespond = () => false;
+      const before = World.money;
+      const studio = World.rooms.find((r) => r.type === "woodwork");
+      if (!WorkshopAccidents.places().includes(studio)) return null;
+      Incidents.start("workshopAccident", studio);
+      advanceSimulation(32);
+      return before;
+    });
+    check(money !== null, "nobody was at work in the woodwork studio");
+    tip = await tipOf("woodwork");
+    check(/^Woodwork Studio · sawdust fire, for 32 minutes: no guard can get there: .* · 1 person hurt, better in \d days?/.test(tip), `too late, the studio's tooltip reads "${tip}"`);
+    const lost = await page.evaluate(() => {
+      advanceSimulation(30);
+      Security.canRespond = window.__canRespond;
+      return { money: World.money, over: !Incidents.current, banner: document.getElementById("banner").textContent };
+    });
+    check(lost.over && money - lost.money === 25000 && /^Sawdust fire in the Woodwork Studio on 2F: no guard could get there: .* and a maker was hurt\. \$25,000 of lost stock, and its makers are back at work on \w+day\. The Clinic will see them if it can reach them, to get them better in a day\.$/.test(lost.banner), `it cost $${money - lost.money}, and ended with "${lost.banner}"`);
+
+    // Every craft can be drawn.
+    const drawn = await page.evaluate(() => {
+      const names = [];
+      for (const room of World.rooms.filter((r) => WorkshopAccidents.couldBeIn(r))) {
+        Incidents.current = { kind: "workshopAccident", room, startedAt: Clock.totalMinutes, late: false, hurt: 0, spreadTo: null, guard: null, guardDueAt: null, lookAt: Infinity, arrivedAt: null, story: 0 };
+        draw();
+        names.push(room.type);
+      }
+      Incidents.current = null;
+      return [...new Set(names)].sort().join();
+    });
+    check(drawn === "jewellery,pottery,sewing,woodwork", `the accidents drawn were in ${drawn}`);
+    await page.mouse.move(5, 5);
+    await page.evaluate((s) => UI.setSpeed(s), speed);
+  });
+
   await step("decorations, a staff lift and rent levels", async () => {
     await page.evaluate(() => (World.money += 200000));
     // A bench in the gap beside the café on 4F, and a planter strip dragged

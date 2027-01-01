@@ -36,7 +36,7 @@ const BurstPipes = {
   what: "condos and hotel rooms",
   called: "burst pipe",
   canHappen: "pipes can burst in condos and hotel rooms",
-  newNotice: `If a guard gets there within ${IN_TIME_MINUTES} minutes, there's one room to clean. If not, the rooms below close for 2 days.`,
+  newNotice: `If a guard gets to a burst pipe within ${IN_TIME_MINUTES} minutes, there's one room to clean. If not, the rooms below close for 2 days.`,
   starts: "Pipes can burst",
   lastsMinutes: PIPE_LASTS_MINUTES,
 
@@ -118,7 +118,7 @@ const BurstPipes = {
   closedBelow(below) {
     const closed = below.filter((room) => Incidents.isClosed(room));
     if (!closed.length) return "There was nothing below that had to close.";
-    const until = dayLabel(Math.max(...closed.map((room) => room.closed.until)));
+    const until = dayLabel(Math.max(...closed.map((room) => Incidents.backFrom(room))));
     if (closed.length === 1) return `The ${ROOM_TYPES[closed[0].type].name} below is closed, and opens again ${until}.`;
     return `${closed.length} rooms below are closed, and open again ${until}.`;
   },

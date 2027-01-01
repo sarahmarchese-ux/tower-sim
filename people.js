@@ -49,8 +49,8 @@
 //     incident (incidents.js).
 //   - The keeper of a storefront closed after an incident, and the makers of
 //     a studio, stay at home until it opens again. A closed condo's owners
-//     stay elsewhere, out of the building, and come home when it opens. (If
-//     they're shut in, with no way to a lobby, they stay where they are.)
+//     stay elsewhere, out of the building, and come home when it opens.
+//     (Anyone shut in, with no way to a lobby, stays where they are.)
 //   - A clinic's doctor and nurses (milestone 16) work in two shifts, like
 //     guards. A nurse goes out on house calls, and makers, residents and
 //     guests who are hurt or very stressed sometimes visit the clinic
@@ -419,12 +419,10 @@ const People = {
     }
     const weekend = day % 7 >= 5;
     // Closed after an incident: its keeper, makers or owners keep away until
-    // it opens. Owners with no way out are left at home: trying and failing to
-    // leave is stressful.
-    if (Incidents.isClosed(person.room, t)) {
-      if (person.role === "maker" || person.role === "shopkeeper") return "offsite";
-      if (person.role === "resident" && (person.state === "offsite" || Routing.isReachable(person.room))) return "offsite";
-    }
+    // it opens. Anyone with no way out carries on as usual: trying and failing
+    // to leave is stressful.
+    if (Incidents.isClosed(person.room, t) && ["maker", "shopkeeper", "resident"].includes(person.role) &&
+      (person.state === "offsite" || Routing.isReachable(person.room))) return "offsite";
     if (person.role === "maker") {
       if (weekend || minute < person.arriveAt || minute >= person.leaveAt) return "offsite";
       if (minute >= person.lunchAt && minute < person.lunchAt + person.lunchMinutes) {
