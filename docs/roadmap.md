@@ -166,7 +166,7 @@ Decided on 2026-12-31:
 - **Fountain:** in a lobby, up to 8 people at a time come in through it a
   little calmer (1 stress off).
 
-Suggested, not yet decided:
+Decided on 2027-01-01:
 
 - **Bench:** the seats go to whoever has waited longest, and two benches at
   one elevator count once.
