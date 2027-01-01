@@ -3820,6 +3820,11 @@ test("the guard's own way there, a guard shut inside, the only elevator, and no 
   R.stick(R.A);
   check(R.G.Incidents.current.guard.route.legs.every((l) => l.transitId !== R.A.id), "the guard means to ride the elevator that's stuck");
   check(R.untilOver() < 30, "a guard upstairs took too long");
+  // (Winding is quicker than riding but for a very tall shaft, so this asks the
+  // route planner itself.)
+  const door = (floor) => ({ floor, x: R.G.Routing.stopX(R.A, floor) });
+  const by = (avoid) => R.G.Routing.plan([door(0)], [door(9)], { staff: true, pace: R.G.PACES.typical, avoid }).legs.find((l) => l.type === "elevator").transitId;
+  check(by(null) === R.A.id && by(R.A) === R.B.id, "a route that should avoid a shaft rides it");
 
   // One guard inside it: the other goes. Both inside: nobody can, and it says so.
   const I = liftTower();
@@ -3876,6 +3881,17 @@ test("a shaft demolished or extended with its car stuck, and an empty car", () =
   check(guard.target !== "incident" && inside.tripStartedAt > D.G.Clock.totalMinutes - 0.5, "the guard is still going, or the time in there counted");
   D.G.run(60);
   check(inside.state === "inRoom" && inside.stress < 30 && D.arrived.has(going) && guard.state === "inRoom", `an hour on they're ${inside.state} (stress ${inside.stress.toFixed(1)}), ${going.state} and ${guard.state}; arrived: ${D.arrived.get(going)}`);
+
+  // ...and while a guard is winding it: they don't stand there for the two hours.
+  const K = liftTower();
+  K.settle();
+  K.board(K.living(K.condo)[0], K.A, 9, 3);
+  K.stick(K.A);
+  const winder = K.G.Incidents.current.guard;
+  while (winder.state !== "atIncident") K.G.run(0.25);
+  K.G.World.demolishAt(2, K.A.tileStart);
+  K.G.run(25);
+  check(winder.state === "inRoom", `25 minutes after the shaft they were at went, the guard is ${winder.state}`);
 
   const E = liftTower();
   E.settle();
@@ -4764,7 +4780,7 @@ test("a wide 3★ tower (the day-61 save) loads and plays a day", () => {
 
 // --- Run --------------------------------------------------------------------
 
-const PARTS = 16; // enough that the slow tests don't all land on one processor
+const PARTS = 24; // enough that the slow tests don't all land on one processor
 const started = Date.now();
 const seconds = () => ((Date.now() - started) / 1000).toFixed(1);
 

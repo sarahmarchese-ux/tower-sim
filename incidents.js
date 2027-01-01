@@ -279,10 +279,7 @@ const Incidents = {
   carryOn(now, minutes) {
     const incident = this.current;
     const kind = this.kinds[incident.kind];
-    if (incident.shaft && kind.carryOn(incident, minutes)) {
-      incident.arrivedAt = now;
-      incident.guard.idleUntil = now + ATTEND_MINUTES;
-    }
+    if (incident.shaft && kind.carryOn(incident, minutes)) incident.arrivedAt = now;
     if (incident.arrivedAt !== null) {
       this.finish(incident.arrivedAt - incident.startedAt);
       return;
@@ -301,12 +298,16 @@ const Incidents = {
     this.over();
   },
 
-  // A guard who's still on the way turns back.
+  // A guard who's still on the way turns back, and one at the scene is soon
+  // off, however it ended.
   over() {
     const incident = this.current;
+    const { guard } = incident;
     this.current = null;
     if (incident.shaft) this.kinds[incident.kind].letGo(incident);
-    if (incident.guard) this.turnBack(incident.guard);
+    if (!guard) return;
+    if (guard.state === "atIncident") guard.idleUntil = Math.min(guard.idleUntil, Clock.totalMinutes + ATTEND_MINUTES);
+    else this.turnBack(guard);
   },
 
   // The shaft whose car is stuck right now, or null.
