@@ -1132,9 +1132,10 @@ try {
     check(!(await page.evaluate(() => World.transit.some((t) => t.kind === "staffLift"))), "the staff lift wasn't demolished");
   });
 
-  await step("a ribbon for a beautifully balanced floor", async () => {
+  await step("ribbons for a matching display and a balanced floor", async () => {
     const tab = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     tab.on("pageerror", (e) => fail(`page error on the ribbon tab: ${e.message}`));
+    tab.on("console", (m) => { if (m.type() === "error") fail(`console.error on the ribbon tab: ${m.text()}`); });
     await tab.goto(url);
     await tab.waitForSelector("#toolbar");
     const at = (tile, floor) =>
@@ -1145,42 +1146,70 @@ try {
     };
     // 20 tiles of 2F, -10 to 9, so its middle is between -1 and 0.
     await tab.click('button[data-tool="floor"]');
-    const from = await at(-10, 1);
-    const to = await at(9, 1);
-    await tab.mouse.move(from.x, from.y);
-    await tab.mouse.down();
-    await tab.mouse.move(to.x, to.y, { steps: 5 });
-    await tab.mouse.up();
+    const drag = async (a, b, floor) => {
+      const from = await at(a, floor);
+      const to = await at(b, floor);
+      await tab.mouse.move(from.x, from.y);
+      await tab.mouse.down();
+      await tab.mouse.move(to.x, to.y, { steps: 5 });
+      await tab.mouse.up();
+    };
+    await drag(-10, 9, 1);
+    await drag(-10, 9, 2);
     await tab.click("#decor-btn");
-    check(/earn it a ribbon/.test(await tab.textContent("#decorbar")), "the Decor row doesn't say how to earn a ribbon");
+    check(/For a ribbon,.*For gold, mirror the whole floor/.test(await tab.textContent("#decorbar")), "the Decor row doesn't say how to earn a ribbon");
     await tab.click('button[data-tool="planter"]');
     await click(-8, 1);
     // Where the number's ribbon goes: is there any of its pink there?
-    const pink = () =>
-      tab.evaluate(() => {
-        const y = Camera.worldToScreenY(Grid.floorToY(1) - Grid.FLOOR_HEIGHT / 2);
+    const colour = (floor, rgb) =>
+      tab.evaluate(([floor, rgb]) => {
+        const y = Camera.worldToScreenY(Grid.floorToY(floor) - Grid.FLOOR_HEIGHT / 2);
         const data = canvas.getContext("2d").getImageData(20, y - 8, 30, 16).data;
-        for (let i = 0; i < data.length; i += 4) if (data[i] === 232 && data[i + 1] === 97 && data[i + 2] === 140) return true;
+        for (let i = 0; i < data.length; i += 4) if (data[i] === rgb[0] && data[i + 1] === rgb[1] && data[i + 2] === rgb[2]) return true;
         return false;
-      });
+      }, [floor, rgb]);
+    const pink = () => colour(1, [232, 97, 140]);
+    const gold = (floor) => colour(floor, [255, 213, 74]);
     await tab.waitForFunction(() => World.rooms.length === 1);
     check(!(await pink()) && !(await tab.isVisible("#banner")), "one planter earned a ribbon");
     await click(6, 1); // its mirror image: tiles 6-7 against -8 and -7
     await tab.waitForSelector("#banner.shown", { timeout: 2000 });
     const banner = await tab.textContent("#banner");
-    check(/^2F is beautifully balanced!/.test(banner), `the banner reads "${banner}"`);
-    check(await pink(), "no ribbon beside 2F");
+    check(/^2F is beautifully balanced!.*gold ribbon/.test(banner), `the banner reads "${banner}"`);
+    check((await gold(1)) && !(await pink()), "no gold ribbon beside 2F");
     await tab.keyboard.press("Escape");
     const label = await tab.evaluate(() => ({ x: 28, y: Camera.worldToScreenY(Grid.floorToY(1) - 16) }));
     await tab.mouse.move(label.x, label.y);
     await tab.waitForSelector("#tooltip.shown", { timeout: 2000 });
     const tip = await tab.textContent("#tooltip");
-    check(tip === "2F is beautifully balanced: its decorations match on the left and right", `the ribbon's tooltip reads "${tip}"`);
+    check(/^Gold ribbon: 2F is beautifully balanced/.test(tip), `the gold ribbon's tooltip reads "${tip}"`);
+
+    // On 3F, off to one side: a strip, a fountain and a strip.
+    await tab.click("#banner");
+    const pick = async (tool) => {
+      await tab.click("#decor-btn");
+      await tab.click(`button[data-tool="${tool}"]`);
+    };
+    await pick("planterStrip");
+    await drag(-10, -7, 2);
+    await pick("fountain");
+    await click(-6, 2);
+    await pick("planterStrip");
+    await drag(2, 5, 2);
+    await tab.waitForSelector("#banner.shown", { timeout: 2000 });
+    const second = await tab.textContent("#banner");
+    check(/^3F has a matching display/.test(second), `the banner reads "${second}"`);
+    check((await colour(2, [232, 97, 140])) && !(await gold(2)), "no ordinary ribbon beside 3F");
+    await tab.keyboard.press("Escape");
+    const third = await tab.evaluate(() => ({ x: 28, y: Camera.worldToScreenY(Grid.floorToY(2) - 16) }));
+    await tab.mouse.move(third.x, third.y);
+    await tab.waitForFunction(() => /^Ribbon: 3F has a matching display.*For gold/.test(document.getElementById("tooltip").textContent), null, { timeout: 2000 });
     // Building under the label still works.
     await tab.click('button[data-tool="floor"]');
-    await tab.evaluate(() => (Camera.x = -8)); // tile 0 under the labels
+    await tab.evaluate(() => (Camera.x = 12 * Grid.TILE_SIZE - 28)); // tile 12, unbuilt, under the label
+    check(!(await tab.evaluate(() => World.isFloorBuilt(1, 12))), "tile 12 was built already");
     await tab.mouse.click(label.x, label.y);
-    check(await tab.evaluate(() => World.isFloorBuilt(1, Grid.xToTile(28 + Camera.x))), "a click on the ribbon's row didn't build");
+    check(await tab.evaluate(() => World.isFloorBuilt(1, 12)), "a click on the ribbon didn't build");
     await tab.close();
   });
 

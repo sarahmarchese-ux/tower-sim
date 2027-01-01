@@ -14,10 +14,11 @@
 //   - Fountain: in a lobby, up to 8 people at a time come in through it with
 //     1 stress off.
 //
-// A floor whose decorations mirror each other left and right is also
-// "beautifully balanced": a ribbon beside its number (render.js), and a
-// notice the first time. That's only for show, and changes nothing about how
-// the tower runs.
+// Decorations can also earn a floor a ribbon beside its number (render.js),
+// and a notice the first time: gold if all the floor's decorations mirror each
+// other left and right ("beautifully balanced"), and otherwise an ordinary one
+// for a matching display anywhere on it. That's only for show, and changes
+// nothing about how the tower runs.
 //
 // What touches what only changes when the building does, so it's worked out
 // then (World.version) and kept. Who's sitting and who has a planter's tile
@@ -36,6 +37,10 @@ const MURAL_REACH_CHECK_MINUTES = 30; // how often a mural's tooltip sizes up th
 const BALANCE_SLACK_TILES = 2; // how far a decoration may be from the mirrored spot (to be tuned)
 const BALANCE_CENTRE_TILES = 2; // how near the middle line one is its own match
 const BALANCE_WIDTH_SLACK_TILES = 2; // how much a pair of planter strips may differ in width
+const DISPLAY_MIN_PIECES = 3; // so an even display with no centre piece has at least 4
+const DISPLAY_MIN_KINDS = 2; // a row of identical planters is just a row
+const DISPLAY_WIDTH_SLACK_TILES = 1; // how much a display's pair of planter strips may differ
+const RIBBON_RANK = { plain: 1, gold: 2 };
 
 const Decorations = {
   _version: -1,
@@ -46,7 +51,7 @@ const Decorations = {
   _brought: new WeakMap(), // mural -> { day, count }
   _calmed: new WeakMap(), // fountain -> { day, count, at: when each of the latest came in }
   _reach: new WeakMap(), // mural -> { key, near }; see muralReaches
-  _praised: null, // floors already noticed as balanced; null until first looked
+  _praised: null, // floor -> rank of the best ribbon it's been told of; null until first looked
 
   // A save has just been swapped in (save.js).
   reset() {
@@ -69,6 +74,7 @@ const Decorations = {
         murals: this.muralLayout(),
         halls: this.hallLayout(),
         balanced: this.balancedFloors(),
+        displays: this.displayFloors(),
       };
     }
     return this._layout;
@@ -395,21 +401,57 @@ const Decorations = {
     return note && note.day === Clock.day ? note.count : 0;
   },
 
-  // --- Beautifully balanced ---
+  // --- Ribbons ---
 
-  // The floors whose decorations mirror each other. Decorations don't go in
-  // basements, so those can't.
-  balancedFloors() {
-    const floors = new Map(); // floor -> its decorations, left to right
+  // floor -> its decorations, left to right. Decorations don't go in
+  // basements, so those can't earn a ribbon. Stairs and elevators going
+  // through one are ignored.
+  decoratedFloors() {
+    const floors = new Map();
     for (const room of World.rooms.filter((r) => this.isDecoration(r) && r.floor >= 0).sort((a, b) => a.tileStart - b.tileStart)) {
       if (!floors.has(room.floor)) floors.set(room.floor, []);
       floors.get(room.floor).push(room);
     }
+    return floors;
+  },
+
+  // The floors whose decorations all mirror each other (gold).
+  balancedFloors() {
     const balanced = new Set();
-    for (const [floor, rooms] of floors) {
+    for (const [floor, rooms] of this.decoratedFloors()) {
       if (this.isBalanced(floor, this.piecesOf(rooms))) balanced.add(floor);
     }
     return balanced;
+  },
+
+  // The floors with a matching display somewhere on them.
+  displayFloors() {
+    const floors = new Set();
+    for (const [floor, rooms] of this.decoratedFloors()) {
+      if (this.groupsOf(this.piecesOf(rooms)).some((group) => this.isDisplay(group))) floors.add(floor);
+    }
+    return floors;
+  },
+
+  // Pieces standing together, each touching the next.
+  groupsOf(pieces) {
+    const groups = [];
+    let end = null;
+    for (const piece of pieces) {
+      if (piece.tileStart !== end) groups.push([]);
+      groups[groups.length - 1].push(piece);
+      end = piece.tileStart + piece.width;
+    }
+    return groups;
+  },
+
+  // The whole group reads the same from the left and from the right.
+  isDisplay(group) {
+    if (group.length < DISPLAY_MIN_PIECES || new Set(group.map((p) => p.type)).size < DISPLAY_MIN_KINDS) return false;
+    return group.every((piece, i) => {
+      const other = group[group.length - 1 - i];
+      return piece.type === other.type && Math.abs(piece.width - other.width) <= DISPLAY_WIDTH_SLACK_TILES;
+    });
   },
 
   // What a player sees: one piece per decoration, except that planter strips
@@ -470,27 +512,31 @@ const Decorations = {
     return wanting.every((piece) => claim(piece, new Set()));
   },
 
-  isFloorBalanced(floor) {
-    return this.layout().balanced.has(floor);
+  // The ribbon a floor wears: "gold", "plain" or null.
+  ribbonOf(floor) {
+    const { balanced, displays } = this.layout();
+    return balanced.has(floor) ? "gold" : displays.has(floor) ? "plain" : null;
   },
 
-  // Floors that have become balanced, each told once. The first look after
-  // the game opens or loads a save only takes note, so a tower that already
-  // matches isn't announced.
-  newlyBalanced() {
-    const { balanced } = this.layout();
-    if (!this._praised) {
-      this._praised = new Set(balanced);
-      return [];
+  // Floors wearing a better ribbon than they've been told of: [{ floor,
+  // ribbon }]. The first look after the game opens or loads a save only takes
+  // note, so ribbons a tower already has aren't announced.
+  unannounced() {
+    const { balanced, displays } = this.layout();
+    const news = [];
+    const first = !this._praised;
+    if (first) this._praised = new Map();
+    for (const floor of new Set([...balanced, ...displays])) {
+      const ribbon = this.ribbonOf(floor);
+      if (first) this._praised.set(floor, RIBBON_RANK[ribbon]);
+      else if (RIBBON_RANK[ribbon] > (this._praised.get(floor) || 0)) news.push({ floor, ribbon });
     }
-    const news = [...balanced].filter((floor) => !this._praised.has(floor));
-    for (const floor of news) this._praised.add(floor);
     return news;
   },
 
-  // A notice that was never shown (ui.js), so it's still owed.
-  unpraise(floor) {
-    this._praised.delete(floor);
+  // Its notice has been shown.
+  announced(floor, ribbon) {
+    this._praised.set(floor, RIBBON_RANK[ribbon]);
   },
 
   // --- Tooltips ---

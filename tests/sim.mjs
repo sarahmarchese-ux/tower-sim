@@ -5329,7 +5329,8 @@ function balanceTower(pieces, floor = 1) {
   for (const [type, tileStart, width] of pieces) build(G, G.World.placeRoom(type, floor, tileStart, width), `a ${type} at ${tileStart}`);
   return G;
 }
-const balanced = (pieces, floor = 1) => balanceTower(pieces, floor).Decorations.isFloorBalanced(floor);
+const balanced = (pieces, floor = 1) => balanceTower(pieces, floor).Decorations.ribbonOf(floor) === "gold";
+const ribbon = (pieces) => balanceTower(pieces).Decorations.ribbonOf(1);
 
 test("a floor is balanced when its decorations mirror, give or take 2 tiles", () => {
   // A bench's middle is 2 on from its start: 20 mirrors 76.
@@ -5371,24 +5372,48 @@ test("crowded decorations are still paired up, whatever the order", () => {
   check(!balanced([["planter", 39], ["planter", 41], ["planter", 61], ["planter", 63]]), "a floor that doesn't match counted");
 });
 
-test("the middle is the floor's as it's built now, and a floor is noticed once", () => {
-  const G = balanceTower([["bench", 20]]);
-  check(G.Decorations.newlyBalanced().length === 0, "noticed before it matched");
-  build(G, G.World.placeRoom("bench", 1, 76), "its partner");
-  check(String(G.Decorations.newlyBalanced()) === "1", "not noticed when it first matched");
-  G.World.buildFloorRun(1, 100, 119); // the middle moves to 60
-  check(!G.Decorations.isFloorBalanced(1), "still balanced after the floor grew to one side");
-  G.Decorations.unpraise(1); // as if its notice never got shown
-  G.World.buildFloorRun(1, -20, -1);
-  check(G.Decorations.isFloorBalanced(1), "not balanced once the floor grew to match");
-  check(String(G.Decorations.newlyBalanced()) === "1", "a notice never shown wasn't owed still");
-  check(G.Decorations.newlyBalanced().length === 0, "noticed twice");
+test("a matching display anywhere on a floor earns an ordinary ribbon", () => {
+  // A 4-tile strip, a fountain, a 4-tile strip, well left of the middle.
+  const display = [["planterStrip", 5, 4], ["fountain", 9], ["planterStrip", 17, 4]];
+  check(ribbon(display) === "plain", `strip, fountain, strip earned ${ribbon(display)}`);
+  check(ribbon([...display, ["mural", 70]]) === "plain", "something elsewhere on the floor spoilt it");
+  check(ribbon([["planterStrip", 5, 4], ["fountain", 9], ["planterStrip", 17, 5]]) === "plain", "strips 1 apart didn't count");
+  check(ribbon([["planterStrip", 5, 4], ["fountain", 9], ["planterStrip", 17, 6]]) === null, "strips 2 apart counted");
+  check(ribbon([["planterStrip", 5, 2], ["planterStrip", 7, 2], ["fountain", 9], ["planterStrip", 17, 4]]) === "plain", "two strips side by side weren't one run");
+  check(ribbon([["planter", 5], ["bench", 7], ["mural", 11]]) === null, "a lopsided group counted");
+  check(ribbon([...display, ["planter", 21]]) === null && ribbon([...display, ["planter", 3]]) === null, "an extra piece on one end didn't spoil it");
+  check(ribbon([["planter", 5], ["planter", 7], ["planter", 9], ["planter", 11]]) === null, "identical planters counted");
+  check(ribbon([["planter", 5], ["bench", 7], ["bench", 11], ["planter", 15]]) === "plain", "an even group didn't count");
+  check(ribbon([["bench", 5], ["bench", 9]]) === null && ribbon([["planter", 5], ["bench", 7]]) === null, "two pieces counted");
+  check(ribbon([["planter", 5], ["bench", 8], ["planter", 12]]) === null, "a group with gaps counted");
+  // The same in the middle of the floor is both, and shows gold.
+  const both = balanceTower([["planterStrip", 42, 4], ["fountain", 46], ["planterStrip", 54, 4]]);
+  check(both.Decorations.layout().displays.has(1) && both.Decorations.ribbonOf(1) === "gold", "both at once didn't show gold");
+});
 
-  // A floor that matches as the save loads is never noticed.
+test("the middle is the floor's as it's built now, and each ribbon is told once", () => {
+  const G = balanceTower([["planter", 5], ["bench", 7]]);
+  const news = () => G.Decorations.unannounced().map((n) => `${n.floor}:${n.ribbon}`).join();
+  const tell = () => {
+    for (const n of G.Decorations.unannounced()) G.Decorations.announced(n.floor, n.ribbon);
+  };
+  check(news() === "", "noticed before it earned anything");
+  build(G, G.World.placeRoom("planter", 1, 11), "the display's other end");
+  check(news() === "1:plain" && news() === "1:plain", "a display wasn't news until told");
+  tell();
+  check(news() === "", "told twice");
+  for (const [type, tile] of [["planter", 87], ["bench", 89], ["planter", 93]]) build(G, G.World.placeRoom(type, 1, tile), type);
+  check(news() === "1:gold", "going up to gold wasn't news");
+  tell();
+  G.World.buildFloorRun(1, 100, 119); // the middle moves to 60
+  check(G.Decorations.ribbonOf(1) === "plain", "still gold after the floor grew to one side");
+  G.World.buildFloorRun(1, -20, -1);
+  check(G.Decorations.ribbonOf(1) === "gold" && news() === "", "gold again was news again");
+
+  // Ribbons a save loads with are never noticed.
   const H = newGame();
-  const saved = JSON.stringify(G.SaveGame.snapshot());
-  check(H.SaveGame.load(saved), "the balanced tower didn't load");
-  check(H.Decorations.isFloorBalanced(1) && H.Decorations.newlyBalanced().length === 0, "a floor that matched on load was noticed");
+  check(H.SaveGame.load(JSON.stringify(G.SaveGame.snapshot())), "the ribboned tower didn't load");
+  check(H.Decorations.ribbonOf(1) === "gold" && H.Decorations.unannounced().length === 0, "a ribbon on load was noticed");
 });
 
 test("being balanced changes nothing about how the tower runs", () => {
@@ -5399,9 +5424,9 @@ test("being balanced changes nothing about how the tower runs", () => {
     build(G, G.World.placeTransit("elevator", 2, 0, 1), "an elevator");
     build(G, G.World.placeRoom("sewing", 1, 8), "a studio");
     build(G, G.World.placeRoom("condo", 1, 32), "a condo");
-    if (ignore) G.Decorations.balancedFloors = () => new Set();
+    if (ignore) G.Decorations.balancedFloors = G.Decorations.displayFloors = () => new Set();
     G.World.version++;
-    check(G.Decorations.isFloorBalanced(1) === !ignore, "the floor isn't as the test wants it");
+    check((G.Decorations.ribbonOf(1) === "gold") === !ignore, "the floor isn't as the test wants it");
     G.run(G.MINUTES_PER_DAY);
     return JSON.stringify({ ...G.SaveGame.snapshot(), savedAt: 0 });
   };

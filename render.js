@@ -55,7 +55,7 @@ function draw() {
   drawFloorLabels(h);
   UI.updateMoney();
   UI.updateClock();
-  UI.updateBalance();
+  UI.updateRibbons();
   UI.updatePopulation();
   UI.updateInspect();
   UI.updateRoomPanel();
@@ -158,8 +158,8 @@ function drawGroundHighlight(w, h) {
   ctx.stroke();
 }
 
-// Where the floor numbers are written, and the ribbon that goes beside a
-// balanced floor's.
+// Where the floor numbers are written, and the ribbon that goes beside
+// some of them.
 const FLOOR_LABEL_X = 6;
 const FLOOR_LABEL_FONT = "12px sans-serif";
 const RIBBON_GAP = 3; // between the number and its ribbon
@@ -181,19 +181,22 @@ function drawFloorLabels(h) {
     const label = floorLabel(floor);
     ctx.fillStyle = "#ffffff";
     ctx.fillText(label, FLOOR_LABEL_X, (yTop + yBottom) / 2);
-    if (Decorations.isFloorBalanced(floor)) {
-      drawRibbon(FLOOR_LABEL_X + ctx.measureText(label).width + RIBBON_GAP, (yTop + yBottom) / 2);
+    const ribbon = Decorations.ribbonOf(floor);
+    if (ribbon) {
+      drawRibbon(ribbon, FLOOR_LABEL_X + ctx.measureText(label).width + RIBBON_GAP, (yTop + yBottom) / 2);
     }
   }
 }
 
-// A little rose-pink bow with a gold knot, its left edge at `x`. Outlined
-// dark, so it shows against day sky, night sky and built floor alike.
-function drawRibbon(x, y) {
+// A floor's ribbon, its left edge at `x`. The gold one is a round prize
+// rosette with a frilled edge; the ordinary one a rose-pink bow, so they're
+// told apart by shape as well as colour. Outlined dark, to show against day
+// sky, night sky and built floor alike.
+function drawRibbon(kind, x, y) {
   const middle = x + RIBBON_WIDTH / 2;
   ctx.save();
-  ctx.fillStyle = "#e8618c";
-  ctx.strokeStyle = "#5a1f36";
+  ctx.fillStyle = kind === "gold" ? "#ffd54a" : "#e8618c";
+  ctx.strokeStyle = kind === "gold" ? "#5c4300" : "#5a1f36";
   ctx.lineWidth = 1;
   ctx.lineJoin = "round";
   const shape = (points) => {
@@ -203,24 +206,38 @@ function drawRibbon(x, y) {
     ctx.fill();
     ctx.stroke();
   };
-  for (const side of [-1, 1]) {
-    shape([[0, 0], [side * 2, 7], [side * 3.5, 5], [side * 5, 6]]); // tail
-    shape([[0, -1], [side * 6, -5], [side * 6, 2]]); // loop
+  const dot = (dy, radius) => {
+    ctx.beginPath();
+    ctx.arc(middle, y + dy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  };
+  if (kind === "gold") {
+    for (const side of [-1, 1]) shape([[0, 0], [side, 9], [side * 3, 7], [side * 5, 8], [side * 4, 0]]); // tail
+    // The frill: points all round, in and out.
+    shape(Array.from({ length: 20 }, (_, i) => {
+      const r = i % 2 ? 4.8 : 6;
+      return [r * Math.sin((i * Math.PI) / 10), -2 - r * Math.cos((i * Math.PI) / 10)];
+    }));
+    ctx.fillStyle = "#fff3b8";
+    dot(-2, 2.4);
+  } else {
+    for (const side of [-1, 1]) {
+      shape([[0, 0], [side * 2, 7], [side * 3.5, 5], [side * 5, 6]]); // tail
+      shape([[0, -1], [side * 6, -5], [side * 6, 2]]); // loop
+    }
+    ctx.fillStyle = "#ffffff";
+    dot(-1, 2.2);
   }
-  ctx.fillStyle = "#ffd54a";
-  ctx.beginPath();
-  ctx.arc(middle, y - 1, 2.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
   ctx.restore();
 }
 
-// The balanced floor whose number or ribbon is at this point on screen (in
-// canvas pixels), or null. The number counts too: the ribbon alone is a
+// The floor with a ribbon whose number or ribbon is at this point on screen
+// (in canvas pixels), or null. The number counts too: the ribbon alone is a
 // small thing to tap.
-function balancedLabelAt(x, y) {
+function ribbonLabelAt(x, y) {
   const floor = Grid.yToFloor(y + Camera.y);
-  if (!Decorations.isFloorBalanced(floor)) return null;
+  if (!Decorations.ribbonOf(floor)) return null;
   ctx.font = FLOOR_LABEL_FONT;
   const right = FLOOR_LABEL_X + ctx.measureText(floorLabel(floor)).width + RIBBON_GAP + RIBBON_WIDTH;
   return x >= 0 && x <= right + 2 ? floor : null;

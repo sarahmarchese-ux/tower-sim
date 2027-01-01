@@ -117,39 +117,37 @@ const UI = {
       tip.classList.remove("shown");
       return;
     }
-    // A balanced floor's label says so, after whatever else is under it.
-    if (ribbon !== null) this.addLine(tip, this.describeBalance(ribbon));
+    // A ribboned floor's label says so, after whatever else is under it.
+    if (ribbon !== null) this.addLine(tip, this.describeRibbon(ribbon));
     tip.classList.add("shown");
     this.placeTooltip(tip);
   },
 
-  // The balanced floor whose ribbon the mouse (or a tap) is on, or null.
+  // The floor whose ribbon the mouse (or a tap) is on, or null.
   ribbonUnderPointer() {
     if (!Pointer.overCanvas) return null;
     const rect = canvas.getBoundingClientRect();
-    return balancedLabelAt(Pointer.screenX - rect.left, Pointer.screenY - rect.top);
+    return ribbonLabelAt(Pointer.screenX - rect.left, Pointer.screenY - rect.top);
   },
 
-  describeBalance(floor) {
-    return `${floorLabel(floor)} is beautifully balanced: its decorations match on the left and right`;
+  describeRibbon(floor) {
+    if (Decorations.ribbonOf(floor) === "gold") {
+      return `Gold ribbon: ${floorLabel(floor)} is beautifully balanced, with all its decorations matching on the left and right`;
+    }
+    return `Ribbon: ${floorLabel(floor)} has a matching display, a group that reads the same from both ends. For gold, mirror all the floor's decorations across its middle`;
   },
 
-  // A floor that has just become balanced gets a friendly word, once. It
-  // waits for the banner to be free, so it never covers other news (and
-  // anything newer covers it).
-  _praise: [],
-  updateBalance() {
-    if (!Decorations._praised) this._praise = []; // a tower just loaded: nothing waiting is news
-    this._praise.push(...Decorations.newlyBalanced());
-    // One undone while it waited is dropped, and may be told another time.
-    this._praise = this._praise.filter((floor) => {
-      if (Decorations.isFloorBalanced(floor)) return true;
-      Decorations.unpraise(floor);
-      return false;
-    });
-    if (!this._praise.length || document.getElementById("banner").classList.contains("shown")) return;
-    const floor = this._praise.shift();
-    this.announce(`${floorLabel(floor)} is beautifully balanced! Its decorations match on the left and right, so it wears a ribbon.`);
+  // A floor that has just earned a ribbon, or gone up to gold, gets a
+  // friendly word, once. It waits for the banner to be free, so it never
+  // covers other news (and anything newer covers it).
+  updateRibbons() {
+    const [news] = Decorations.unannounced();
+    if (!news || document.getElementById("banner").classList.contains("shown")) return;
+    Decorations.announced(news.floor, news.ribbon);
+    const label = floorLabel(news.floor);
+    this.announce(news.ribbon === "gold"
+      ? `${label} is beautifully balanced! All its decorations match on the left and right, so it wears a gold ribbon.`
+      : `${label} has a matching display, so it wears a ribbon! Mirror all its decorations across the middle for a gold one.`);
   },
 
   // The guard on the way to an incident, if the mouse is on (or right
