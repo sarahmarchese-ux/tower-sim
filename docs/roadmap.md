@@ -49,6 +49,8 @@ express elevators and the Residents' Lounge, and nothing comes after it. Decided
     the floors below, and nobody has to travel to it.
   - **A Makers' Market**, a weekend event in the lobby that brings a crowd
     of shoppers.
+  - The garden and the market are planned in [rewards-plan.md](rewards-plan.md),
+    agreed on 2027-01-01.
 - 4★ brings more goals to work towards, leading to a 5★.
 
 **5★ asks for three things.** The goals are decided; the numbers are first
@@ -94,10 +96,7 @@ paid every day. First guesses, to tune on real towers:
 $20,000 + $1,000. They cost $2,500 a day to run, against $1,000.
 
 To decide when it's scoped: whether sky lobbies (free) should cost
-something, how far down the garden reaches and what happens to it when
-the tower grows taller, what the market costs and how its crowd gets to
-the shops without swamping the elevators, whether there are
-smaller goals on the way, what time of day the happy goal is checked, what
+something, whether there are smaller goals on the way, what time of day the happy goal is checked, what
 5★ unlocks, and which milestone this belongs to.
 
 ## Entertainment (intended, not yet scoped)
@@ -171,12 +170,11 @@ Decided on 2027-01-01:
 - **Bench:** the seats go to whoever has waited longest, and two benches at
   one elevator count once.
 
-To add later (decided on 2027-01-01), after the jobs above:
-
-- **"Beautifully balanced":** a badge, only for show, for a floor whose
-  decorations match on the left and right. To decide when it's scoped: how
-  close a match has to be, whether a floor needs a smallest number of
-  decorations, and where the badge shows.
+Added after the jobs (built, to be playtested): **ribbons**, only for show,
+beside a floor's number. A gold one for a "Beautifully balanced" floor, whose
+decorations all match on the left and right, and an ordinary one for a
+matching display anywhere on it. The rules are in
+[decorations-plan.md](decorations-plan.md).
 
 A trial of benches in the day-72 tower, with one 4-seat bench right beside
 each of its 10 public elevators (8 days, two runs each):

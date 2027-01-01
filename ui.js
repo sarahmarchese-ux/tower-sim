@@ -34,6 +34,7 @@ const UI = {
     const guard = !Pointer.dragging && !Tool.current && this.responderUnderPointer();
     const nurse = !Pointer.dragging && !Tool.current && this.nurseUnderPointer();
 
+    const ribbon = Pointer.dragging ? null : this.ribbonUnderPointer();
     if (guard) {
       const winding = guard.state === "atIncident"; // only a stuck elevator keeps them there
       tip.textContent = winding ? `Security guard · at the ${Incidents.describeScene()}` : `Security guard · on the way to the ${Incidents.describeScene()}`;
@@ -112,12 +113,41 @@ const UI = {
       tip.textContent = Pointer.buildNote;
     } else if (shaft && !Pointer.dragging) {
       this.describeElevator(tip, shaft);
-    } else {
+    } else if (ribbon === null) {
       tip.classList.remove("shown");
       return;
     }
+    // A ribboned floor's label says so, after whatever else is under it.
+    if (ribbon !== null) this.addLine(tip, this.describeRibbon(ribbon));
     tip.classList.add("shown");
     this.placeTooltip(tip);
+  },
+
+  // The floor whose ribbon the mouse (or a tap) is on, or null.
+  ribbonUnderPointer() {
+    if (!Pointer.overCanvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return ribbonLabelAt(Pointer.screenX - rect.left, Pointer.screenY - rect.top);
+  },
+
+  describeRibbon(floor) {
+    if (Decorations.ribbonOf(floor) === "gold") {
+      return `Gold ribbon: ${floorLabel(floor)} is beautifully balanced, with all its decorations matching on the left and right`;
+    }
+    return `Ribbon: ${floorLabel(floor)} has a matching display, a group that reads the same from both ends. For gold, mirror all the floor's decorations across its middle`;
+  },
+
+  // A floor that has just earned a ribbon, or gone up to gold, gets a
+  // friendly word, once. It waits for the banner to be free, so it never
+  // covers other news (and anything newer covers it).
+  updateRibbons() {
+    const [news] = Decorations.unannounced();
+    if (!news || document.getElementById("banner").classList.contains("shown")) return;
+    Decorations.announced(news.floor, news.ribbon);
+    const label = floorLabel(news.floor);
+    this.announce(news.ribbon === "gold"
+      ? `${label} is beautifully balanced! All its decorations match on the left and right, so it wears a gold ribbon.`
+      : `${label} has a matching display, so it wears a ribbon! Mirror all its decorations across the middle for a gold one.`);
   },
 
   // The guard on the way to an incident, if the mouse is on (or right

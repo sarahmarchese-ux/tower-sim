@@ -5318,6 +5318,121 @@ test("a fountain calms up to 8 at a time coming into its lobby, which still work
   check(/Not in a lobby/.test(G.Decorations.describe(upstairs).warning || ""), "a fountain upstairs doesn't say it's idle");
 });
 
+// --- Beautifully balanced ---------------------------------------------------
+
+// A floor from tile 0 to 99 (so its middle is 50) with these decorations on
+// it: [type, tileStart, width of a strip].
+function balanceTower(pieces, floor = 1) {
+  const G = newGame();
+  G.money(1e8);
+  G.World.buildFloorRun(floor, 0, 99);
+  for (const [type, tileStart, width] of pieces) build(G, G.World.placeRoom(type, floor, tileStart, width), `a ${type} at ${tileStart}`);
+  return G;
+}
+const balanced = (pieces, floor = 1) => balanceTower(pieces, floor).Decorations.ribbonOf(floor) === "gold";
+const ribbon = (pieces) => balanceTower(pieces).Decorations.ribbonOf(1);
+
+test("a floor is balanced when its decorations mirror, give or take 2 tiles", () => {
+  // A bench's middle is 2 on from its start: 20 mirrors 76.
+  check(balanced([["bench", 20], ["bench", 76]]), "a mirrored pair didn't count");
+  check(balanced([["bench", 20], ["bench", 78]]) && balanced([["bench", 20], ["bench", 74]]), "2 tiles off didn't count");
+  check(!balanced([["bench", 20], ["bench", 79]]) && !balanced([["bench", 20], ["bench", 73]]), "3 tiles off counted");
+  check(balanced([["bench", 20], ["bench", 76]], 0), "the ground floor couldn't earn it");
+  check(!balanced([["bench", 20], ["bench", 76], ["mural", 60]]), "a leftover on the right was ignored");
+  check(!balanced([["bench", 20], ["bench", 76], ["mural", 30]]), "a leftover on the left was ignored");
+  check(!balanced([["bench", 20], ["bench", 76], ["bench", 70]]), "one partner served two");
+  check(!balanced([]), "an empty floor counted");
+  check(!balanced([["bench", 20]]), "one bench alone counted");
+  check(!balanced([["bench", 10], ["bench", 30]]), "two on one side counted");
+  check(!balanced([["planter", 20], ["planterStrip", 78, 2]]), "a Planter paired with a Planter Strip");
+});
+
+test("one near the middle is its own match, but doesn't count for a side", () => {
+  const pair = [["bench", 20], ["bench", 76]];
+  check(balanced([...pair, ["mural", 47]]), "a mural on the middle line spoilt it");
+  check(balanced([...pair, ["bench", 50]]), "a bench 2 right of the middle wasn't its own match");
+  check(!balanced([...pair, ["bench", 51]]), "a bench 3 right of the middle was its own match");
+  check(!balanced([["mural", 47]]), "a centre piece alone counted");
+  check(!balanced([["bench", 46], ["planter", 50]]), "two centre pieces of different kinds counted as the two sides");
+  check(balanced([["planter", 48], ["planter", 50]]), "a pair close to the middle didn't count");
+});
+
+test("planter strips pair by width within 2, and touching strips are one run", () => {
+  check(balanced([["planterStrip", 10, 6], ["planterStrip", 85, 4]]), "widths 2 apart didn't count");
+  check(!balanced([["planterStrip", 10, 6], ["planterStrip", 86, 3]]), "widths 3 apart counted");
+  check(balanced([["planterStrip", 10, 3], ["planterStrip", 13, 3], ["planterStrip", 84, 6]]), "two strips side by side weren't one run");
+  check(!balanced([["planterStrip", 10, 3], ["planterStrip", 14, 3], ["planterStrip", 84, 6]]), "strips with a gap between were one run");
+});
+
+test("crowded decorations are still paired up, whatever the order", () => {
+  // Middles 40 and 42 mirror to 60 and 58. The one at 40 could take either of
+  // those at 60 and 62, but the one at 42 only the one at 60.
+  check(balanced([["planter", 39], ["planter", 41], ["planter", 59], ["planter", 61]]), "a greedy choice failed a floor that matches");
+  check(balanced([["planter", 37], ["planter", 39], ["planter", 57], ["planter", 59]]), "nor the other way round");
+  check(!balanced([["planter", 39], ["planter", 41], ["planter", 61], ["planter", 63]]), "a floor that doesn't match counted");
+});
+
+test("a matching display anywhere on a floor earns an ordinary ribbon", () => {
+  // A 4-tile strip, a fountain, a 4-tile strip, well left of the middle.
+  const display = [["planterStrip", 5, 4], ["fountain", 9], ["planterStrip", 17, 4]];
+  check(ribbon(display) === "plain", `strip, fountain, strip earned ${ribbon(display)}`);
+  check(ribbon([...display, ["mural", 70]]) === "plain", "something elsewhere on the floor spoilt it");
+  check(ribbon([["planterStrip", 5, 4], ["fountain", 9], ["planterStrip", 17, 5]]) === "plain", "strips 1 apart didn't count");
+  check(ribbon([["planterStrip", 5, 4], ["fountain", 9], ["planterStrip", 17, 6]]) === null, "strips 2 apart counted");
+  check(ribbon([["planterStrip", 5, 2], ["planterStrip", 7, 2], ["fountain", 9], ["planterStrip", 17, 4]]) === "plain", "two strips side by side weren't one run");
+  check(ribbon([["planter", 5], ["bench", 7], ["mural", 11]]) === null, "a lopsided group counted");
+  check(ribbon([...display, ["planter", 21]]) === null && ribbon([...display, ["planter", 3]]) === null, "an extra piece on one end didn't spoil it");
+  check(ribbon([["planter", 5], ["planter", 7], ["planter", 9], ["planter", 11]]) === null, "identical planters counted");
+  check(ribbon([["planter", 5], ["bench", 7], ["bench", 11], ["planter", 15]]) === "plain", "an even group didn't count");
+  check(ribbon([["bench", 5], ["bench", 9]]) === null && ribbon([["planter", 5], ["bench", 7]]) === null, "two pieces counted");
+  check(ribbon([["planter", 5], ["bench", 8], ["planter", 12]]) === null, "a group with gaps counted");
+  // The same in the middle of the floor is both, and shows gold.
+  const both = balanceTower([["planterStrip", 42, 4], ["fountain", 46], ["planterStrip", 54, 4]]);
+  check(both.Decorations.layout().displays.has(1) && both.Decorations.ribbonOf(1) === "gold", "both at once didn't show gold");
+});
+
+test("the middle is the floor's as it's built now, and each ribbon is told once", () => {
+  const G = balanceTower([["planter", 5], ["bench", 7]]);
+  const news = () => G.Decorations.unannounced().map((n) => `${n.floor}:${n.ribbon}`).join();
+  const tell = () => {
+    for (const n of G.Decorations.unannounced()) G.Decorations.announced(n.floor, n.ribbon);
+  };
+  check(news() === "", "noticed before it earned anything");
+  build(G, G.World.placeRoom("planter", 1, 11), "the display's other end");
+  check(news() === "1:plain" && news() === "1:plain", "a display wasn't news until told");
+  tell();
+  check(news() === "", "told twice");
+  for (const [type, tile] of [["planter", 87], ["bench", 89], ["planter", 93]]) build(G, G.World.placeRoom(type, 1, tile), type);
+  check(news() === "1:gold", "going up to gold wasn't news");
+  tell();
+  G.World.buildFloorRun(1, 100, 119); // the middle moves to 60
+  check(G.Decorations.ribbonOf(1) === "plain", "still gold after the floor grew to one side");
+  G.World.buildFloorRun(1, -20, -1);
+  check(G.Decorations.ribbonOf(1) === "gold" && news() === "", "gold again was news again");
+
+  // Ribbons a save loads with are never noticed.
+  const H = newGame();
+  check(H.SaveGame.load(JSON.stringify(G.SaveGame.snapshot())), "the ribboned tower didn't load");
+  check(H.Decorations.ribbonOf(1) === "gold" && H.Decorations.unannounced().length === 0, "a ribbon on load was noticed");
+});
+
+test("being balanced changes nothing about how the tower runs", () => {
+  const play = (ignore) => {
+    const G = balanceTower([["bench", 20], ["bench", 76], ["planter", 30], ["planter", 68]], 1);
+    G.World.buildFloorRun(0, 0, 99);
+    build(G, G.World.placeRoom("lobby", 0, 0, 100), "a lobby");
+    build(G, G.World.placeTransit("elevator", 2, 0, 1), "an elevator");
+    build(G, G.World.placeRoom("sewing", 1, 8), "a studio");
+    build(G, G.World.placeRoom("condo", 1, 32), "a condo");
+    if (ignore) G.Decorations.balancedFloors = G.Decorations.displayFloors = () => new Set();
+    G.World.version++;
+    check((G.Decorations.ribbonOf(1) === "gold") === !ignore, "the floor isn't as the test wants it");
+    G.run(G.MINUTES_PER_DAY);
+    return JSON.stringify({ ...G.SaveGame.snapshot(), savedAt: 0 });
+  };
+  check(play(false) === play(true), "a balanced floor played differently");
+});
+
 // --- Run --------------------------------------------------------------------
 
 const PARTS = 24; // enough that the slow tests don't all land on one processor

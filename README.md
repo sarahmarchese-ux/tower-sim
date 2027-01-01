@@ -62,7 +62,11 @@ is over, makers queueing for lunch with half their break gone (for a café
 or to go out) giving up and eating at their desks, makers taking lunch
 any time from 10:30am to 3pm, a new time each day, residents at weekends
 and guests any day coming down at lunchtime, its noise from 10am to 9pm,
-a quiet one closing, and a save reloading with someone mid-snack;
+a quiet one closing, and a save reloading with someone mid-snack; ribbons
+(mirrored decorations 2 and 3 tiles off, leftovers, pieces near the middle,
+strip widths, crowded pieces, matching and spoilt displays, gold over
+ordinary, noticed once and never on load, and changing nothing about how the
+tower runs);
 decorations (a bench between a woodwork studio and a condo keeps the
 noise out, one above doesn't, shafts go
 through them, none in a basement, half back); staff lifts (housekeepers and
@@ -193,7 +197,10 @@ with people in it, once with a guard to wind it up and once for the whole 2 hour
 it's drawn in violet), builds a
 bench and a planter strip from the Decor button (and not a fountain in the
 basement; checking their tooltips, and that aiming a bench beside an elevator
-says it's near enough) and a staff lift (locked before 2★; hovering it says it's staff
+says it's near enough), earns 2F a gold ribbon with two mirrored planters and 3F an
+ordinary one with a strip, a fountain and a strip (checking the Decor row's
+hint, the notices, both ribbons, their tooltips, and that building under one
+still works) and a staff lift (locked before 2★; hovering it says it's staff
 only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
 where it goes) and an express elevator from it (checking its price, its
 stops and its warnings), builds a common room and a lounge on 6F (checking the
@@ -225,6 +232,31 @@ npm run smoke
 
 ## Status
 
+**Ribbons for your decorations.** A floor can now wear a ribbon beside its
+number. Both kinds are only for show: they change nothing about how the tower
+runs. A floor that earns both shows the gold one.
+
+- **Ribbon (a rose bow):** a matching display anywhere on the floor. That's a
+  group of decorations, each touching the next, that reads the same from both
+  ends: at least 3 pieces of at least 2 kinds, such as a 4-tile Planter Strip,
+  a Fountain and a 4-tile Planter Strip. The whole group has to match.
+- **Gold ribbon (a frilled rosette):** the floor is beautifully balanced. Each
+  decoration has a partner of the same kind on the other side of the middle of
+  the floor as built, within 2 tiles of the mirrored spot, and none is left
+  over. One within 2 tiles of the middle line can be its own match, but there
+  has to be a real pair too.
+- A pair of Planter Strips can differ in width by 1 tile in a display, and 2
+  for gold. Strips drawn end to end count as one. A Planter and a Planter
+  Strip are different kinds.
+- Hover (or tap) the floor's number to see what its ribbon is for. The Decor
+  row says how to earn them, and a floor gets a short notice when it first
+  does.
+- The day-61 and day-85 towers have neither as saved. Older saves load and
+  save back unchanged.
+
+<details>
+<summary>Decorations with a small job</summary>
+
 **Decorations with a small job.** Decorations are still for looks, and a
 tower with none does fine, but each now helps a few people, never more at once
 than it has tiles. The rules and measurements are in
@@ -251,6 +283,8 @@ than it has tiles. The rules and measurements are in
   changed.
 - Older saves load and save back unchanged, and their decorations start
   working at once.
+
+</details>
 
 <details>
 <summary>Milestone 16, so far: incidents, Security and the Clinic</summary>
@@ -1202,8 +1236,8 @@ or visiting a GitHub Pages link.
 - `clinic.js` — the Clinic: who comes to be seen, which trips are short
   enough, the nurse's house calls, what being seen does, and its tooltip.
 - `decorations.js` — decorations' small jobs: who sits on a bench, who has a
-  planter's tile, a mural's extra visitors, who a fountain calms, and their
-  tooltips.
+  planter's tile, a mural's extra visitors, who a fountain calms, which floors
+  earn a ribbon, and their tooltips.
 - `parking.js` — car parks: which one a driver uses, their spaces (5 a
   bay), which condos have a space in those kept for residents and what
   that does to their stress, the week's grace, and the car park's tooltip.
