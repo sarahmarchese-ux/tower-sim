@@ -4,8 +4,8 @@
 // This file is what every kind of incident shares: when they start, how
 // often they come, which guard goes, and how long there is to get there.
 // What a kind does is in a file of its own, which adds itself to `kinds`.
-// So far: kitchen fires (fires.js), burst pipes (pipes.js) and workshop
-// accidents (accidents.js). Each kind gives:
+// They are kitchen fires (fires.js), burst pipes (pipes.js), workshop
+// accidents (accidents.js) and stuck elevators (stuck.js). Each kind gives:
 //
 //   what            — "kitchens", the places it happens, for messages
 //   called          — "fire", what it is, for tooltips
@@ -29,6 +29,19 @@
 //   roomGone(incident) — its room was demolished: it's over
 //   involves(room)  — is this room part of the one happening now?
 //   describe(room)  — what's going on in such a room, for its tooltip
+//
+// A stuck elevator happens in a shaft, so for a kind with `inShaft` every
+// "room" above is a shaft from World.transit instead. The one happening has
+// a `shaft` and no `room`, and the kind also gives:
+//
+//   scenes(incident) — where a guard could deal with it, as places for
+//                     Routing.plan
+//   carryOn(incident, minutes) — a step of it. The guard has work to do once
+//                     they get there, and it ends when this says it's done
+//   letGo(incident) — it's over, for the people in it and waiting for it
+//   shaftGone(incident) — its shaft was demolished (in place of roomGone)
+//   sceneName()     — "elevator stuck at 5F", where the guard is going
+//   noWay           — why no guard can get there, if they've no way to it
 //
 // Incidents begin two weeks after a tower is first seen at 3★, whether it
 // has just got there or was loaded from an older save, at 9 in the morning
@@ -102,7 +115,8 @@ const Incidents = {
   // The one happening now, if any: { kind, room, startedAt, late, hurt,
   // spreadTo (another room it has reached, or null), guard (on the way, or
   // null), guardDueAt (when they're expected), lookAt (when to look for
-  // one), arrivedAt }, and a workshop accident's `story` (accidents.js).
+  // one), arrivedAt }, and a workshop accident's `story` (accidents.js). A
+  // stuck elevator's `room` is null, and it has its `shaft` (stuck.js).
   current: null,
 
   // Have the two weeks passed?
@@ -111,7 +125,7 @@ const Incidents = {
   },
 
   // Called every step (main.js), after everything else has moved.
-  update() {
+  update(minutes) {
     const now = Clock.totalMinutes;
     if (this.startsAt === null) {
       if (this.noticeDue(now)) this.giveNotice();
@@ -121,7 +135,7 @@ const Incidents = {
     if (now < this.startsAt) return;
     if (!this.begun()) this.begin();
     if (this.rolledDay !== Clock.day) this.newDay();
-    if (this.current) this.carryOn(now);
+    if (this.current) this.carryOn(now, minutes);
     else if (this.due && now >= this.due.at) this.happen();
   },
 
@@ -187,6 +201,10 @@ const Incidents = {
     for (const kind of kinds) {
       const rooms = kind.rooms();
       const slow = rooms.filter((room) => !this.inReach(room));
+      if (kind.inShaft) {
+        if (slow.length) far.push(rooms.length === 1 ? "the elevator" : `${slow.length} of the ${rooms.length} ${kind.what}`);
+        continue;
+      }
       const floors = [...new Set(slow.map((room) => room.floor))].sort((a, b) => a - b);
       if (floors.length > MOST_FLOORS_NAMED) far.push(`${slow.length} of the ${rooms.length} ${kind.what}`);
       else if (floors.length) far.push(`the ${kind.what} on ${listOf(floors.map(floorLabel))}`);
@@ -247,17 +265,21 @@ const Incidents = {
 
   // --- One incident, from start to end ---
 
-  start(kind, room) {
+  // `place` is a room, or a shaft for a kind that happens in one.
+  start(kind, place) {
     const now = Clock.totalMinutes;
+    const { inShaft } = this.kinds[kind];
     this.due = null;
-    this.current = { kind, room, startedAt: now, late: false, hurt: 0, spreadTo: null, guard: null, guardDueAt: null, lookAt: now, arrivedAt: null };
+    this.current = { kind, room: inShaft ? null : place, startedAt: now, late: false, hurt: 0, spreadTo: null, guard: null, guardDueAt: null, lookAt: now, arrivedAt: null };
+    if (inShaft) this.current.shaft = place;
     this.sendGuard();
     this.kinds[kind].start(this.current);
   },
 
-  carryOn(now) {
+  carryOn(now, minutes) {
     const incident = this.current;
     const kind = this.kinds[incident.kind];
+    if (incident.shaft && kind.carryOn(incident, minutes)) incident.arrivedAt = now;
     if (incident.arrivedAt !== null) {
       this.finish(incident.arrivedAt - incident.startedAt);
       return;
@@ -276,17 +298,29 @@ const Incidents = {
     this.over();
   },
 
-  // A guard who's still on the way turns back.
+  // A guard who's still on the way turns back, and one at the scene is soon
+  // off, however it ended.
   over() {
-    const { guard } = this.current;
+    const incident = this.current;
+    const { guard } = incident;
     this.current = null;
-    if (guard) this.turnBack(guard);
+    if (incident.shaft) this.kinds[incident.kind].letGo(incident);
+    if (!guard) return;
+    if (guard.state === "atIncident") guard.idleUntil = Math.min(guard.idleUntil, Clock.totalMinutes + ATTEND_MINUTES);
+    else this.turnBack(guard);
   },
 
-  // Where the incident is: the middle of its room.
-  scene() {
-    const { room } = this.current;
-    return { floor: room.floor, x: room.tileStart + roomWidth(room) / 2 };
+  // The shaft whose car is stuck right now, or null.
+  stuckShaft() {
+    return (this.current && this.current.shaft) || null;
+  },
+
+  // Where a guard would deal with it: the middle of its room or, in a shaft,
+  // any of its doors.
+  scenes() {
+    const { kind, room, shaft } = this.current;
+    if (shaft) return this.kinds[kind].scenes(this.current);
+    return [{ floor: room.floor, x: room.tileStart + roomWidth(room) / 2 }];
   },
 
   // --- The guard who goes ---
@@ -302,7 +336,8 @@ const Incidents = {
     const now = Clock.totalMinutes;
     incident.lookAt = now + LOOK_FOR_GUARD_MINUTES;
     const guards = People.list.filter((p) => Security.canRespond(p)).map((person) => ({ person, from: People.standingPoint(person) }));
-    const route = guards.length ? Routing.plan(guards.map((g) => g.from), [this.scene()], { staff: true, pace: PACES.hurry }) : null;
+    const plan = { staff: true, pace: PACES.hurry, avoid: this.stuckShaft() };
+    const route = guards.length ? Routing.plan(guards.map((g) => g.from), this.scenes(), plan) : null;
     if (!route) return;
     const { person, from } = guards.find((g) => g.from.floor === route.start.floor && g.from.x === route.start.x);
     incident.guard = person;
@@ -313,9 +348,12 @@ const Incidents = {
 
   // Called by people.js when a guard reaches the scene. (It ends in this
   // same step, once everyone has moved; see carryOn.)
+  // With a stuck elevator they've work to do first, and stay until it's over.
   onGuardArrived(person) {
     person.idleUntil = Clock.totalMinutes + ATTEND_MINUTES;
-    if (this.isResponder(person)) this.current.arrivedAt = Clock.totalMinutes;
+    if (!this.isResponder(person)) return;
+    if (this.stuckShaft()) person.idleUntil = this.current.startedAt + this.kinds[this.current.kind].lastsMinutes + 1;
+    else this.current.arrivedAt = Clock.totalMinutes;
   },
 
   // Called by people.js when the guard on the way has no way left to get
@@ -351,17 +389,21 @@ const Incidents = {
     const offices = World.rooms.filter((room) => room.type === "security");
     if (!offices.length) return "the tower has no Security office. Build one, so somebody can go";
     if (!offices.some((office) => office.status === "occupied")) return "the Security office has no guards yet";
-    if (People.list.some((p) => Security.canRespond(p))) return "the guards at work have no way to get to it. Connect it with floor, stairs or an elevator";
+    if (People.list.some((p) => Security.canRespond(p))) return this.kinds[this.current.kind].noWay || "the guards at work have no way to get to it. Connect it with floor, stairs or an elevator";
+    const inside = People.list.filter((p) => p.role === "guard" && StuckElevators.holds(p)).length;
+    if (inside) return inside === 1 ? "the only guard at work is stuck inside it" : "the only guards at work are stuck inside it";
     return "none of them is at work";
   },
 
   // How the guards did, for the message about one that ended late: how long
   // a guard took and how much of it went on queueing, or why nobody came.
-  whoCame({ guard }, took) {
+  whoCame({ guard, kind }, took) {
+    const { lastsMinutes } = this.kinds[kind];
+    const lasted = lastsMinutes === 60 ? "an hour" : `${lastsMinutes / 60} hours`;
     const queued = took !== null ? guard.lastTripWaitMinutes : guard ? guard.tripWaitMinutes : 0;
     const queueing = queued >= 5 ? ` (${minutesLabel(queued)} of it queueing for an elevator)` : "";
     if (took !== null) return `a guard took ${minutesLabel(took)} to get there${queueing}`;
-    return guard ? `the guard was still on the way after an hour${queueing}` : `no guard could get there: ${this.whyNoGuard()}`;
+    return guard ? `the guard was still on the way after ${lasted}${queueing}` : `no guard could get there: ${this.whyNoGuard()}`;
   },
 
   // --- What it leaves behind ---
@@ -445,9 +487,17 @@ const Incidents = {
     this.over();
   },
 
+  // The same for a shaft. Called by elevators.js while its car and everyone
+  // in it are still there.
+  onShaftRemoved(shaft) {
+    if (this.stuckShaft() !== shaft) return;
+    this.kinds[this.current.kind].shaftGone(this.current);
+    this.over();
+  },
+
   // --- For tooltips ---
 
-  // Is the incident happening now in this room, or has it reached it?
+  // Is the incident happening now in this room (or shaft), or has it reached it?
   isHappeningIn(room) {
     return this.current !== null && this.kinds[this.current.kind].involves(room);
   },
@@ -458,7 +508,9 @@ const Incidents = {
 
   // "fire at the Restaurant on 2F", for the guard on the way to it.
   describeScene() {
-    return `${this.kinds[this.current.kind].called} at the ${placeName(this.current.room)}`;
+    const kind = this.kinds[this.current.kind];
+    if (kind.inShaft) return kind.sceneName();
+    return `${kind.called} at the ${placeName(this.current.room)}`;
   },
 
   // "closed after a fire, opens again on Thursday"; null if it isn't.
@@ -469,6 +521,7 @@ const Incidents = {
   // "a guard is on the way, about 8 minutes away", or why none is.
   describeGuard() {
     if (!this.current.guard) return `no guard can get there: ${this.whyNoGuard()}`;
+    if (this.stuckShaft() && StuckElevators.isWinding()) return StuckElevators.describeWinding();
     return `a guard is on the way, ${this.guardAway()}`;
   },
 
@@ -496,9 +549,11 @@ const Incidents = {
     return `${this.kinds[key].describeSlow(Security.minutesTo(room))}${when}`;
   },
 
-  // The kind of incident that could ever happen in this room, if any.
+  // The kind of incident that could ever happen in this room or shaft, if any.
+  // (A shaft has a `kind`, where a room has a `type`.)
   kindFor(room) {
-    return Object.keys(this.kinds).find((kind) => this.kinds[kind].couldBeIn(room)) || null;
+    const inShaft = room.kind !== undefined;
+    return Object.keys(this.kinds).find((kind) => !!this.kinds[kind].inShaft === inShaft && this.kinds[kind].couldBeIn(room)) || null;
   },
 };
 

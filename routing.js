@@ -44,6 +44,8 @@
 // goes by in a quarter of the time, its car takes 16, and its round trip
 // has only a few stops. So people ride it for a long trip even when that
 // means changing to an ordinary elevator at a sky lobby.
+// An elevator that's stuck (stuck.js) costs the wait until it's likely to be
+// freed as well, so people go another way if there's one about as good.
 const STAIRS_COST_PER_FLOOR = 12;
 const ELEVATOR_BOARD_COST = 15;
 const ELEVATOR_COST_PER_FLOOR = 1.5; // at an ordinary elevator's speed; see rideCost
@@ -55,6 +57,7 @@ const TILES_PER_FELT_MINUTE = 6; // 3 tiles a minute, a queueing minute felt twi
 // queueing once, not twice, and a route's cost is then simply its minutes
 // (costMinutes). They queue like anyone else; they only choose differently.
 // Each ride also allows for the car's stops to let other people on and off.
+// A guard on the way to a stuck elevator keeps out of its shaft (`avoid`).
 // The typical pace is for judging a layout rather than making a trip: it
 // allows a usual wait for each elevator, whatever its queue is right now.
 const TILES_PER_MINUTE = TILES_PER_FELT_MINUTE / 2;
@@ -183,13 +186,14 @@ const Routing = {
   // starts / goals: arrays of { floor, x }. Several starts or goals are
   // allowed (e.g. "any lobby") — the cheapest one wins. `staff`: the trip
   // is one of the tower's staff's, who can ride staff lifts too. `pace`:
-  // how the time is counted (see PACES).
+  // how the time is counted (see PACES). `avoid`: a shaft not to ride.
+  // A goal's `extra` is what it costs on top of getting there.
   // Returns { start, goal, legs, cost } or null if there's no way through.
-  plan(starts, goals, { staff = false, pace = PACES.felt } = {}) {
+  plan(starts, goals, { staff = false, pace = PACES.felt, avoid = null } = {}) {
     const graph = this._graphFor(staff);
     const nodes = [];
     for (const s of starts) nodes.push({ floor: s.floor, x: s.x, xMin: s.xMin, xMax: s.xMax, isStart: true });
-    for (const g of goals) nodes.push({ floor: g.floor, x: g.x, xMin: g.xMin, xMax: g.xMax, isGoal: true });
+    for (const g of goals) nodes.push({ floor: g.floor, x: g.x, xMin: g.xMin, xMax: g.xMax, extra: g.extra, isGoal: true });
     const ends = nodes.length; // the shafts' and stairs' stops come after these
     for (const stop of graph.nodes) nodes.push(stop);
 
@@ -223,7 +227,7 @@ const Routing = {
       // on it.
       const walkTo = (next) => {
         const [from, to] = this.nearestSpots(node, nodes[next]);
-        if (this.canWalk(node.floor, from, to)) relax(next, Math.abs(from - to));
+        if (this.canWalk(node.floor, from, to)) relax(next, Math.abs(from - to) + (nodes[next].extra || 0));
       };
       for (let i = starts.length; i < ends; i++) if (nodes[i].floor === node.floor) walkTo(i);
       if (!node.transit) {
@@ -234,6 +238,7 @@ const Routing = {
 
       // Riding or climbing to the same transit's stops on other floors.
       const t = node.transit;
+      if (t === avoid) continue;
       const lift = isLift(t.kind);
       const up = lift ? this.waitCost(t, node.floor, 1, pace) : 0;
       const down = lift ? this.waitCost(t, node.floor, -1, pace) : 0;
@@ -307,7 +312,7 @@ const Routing = {
     if (lobbyStopsOnly) others = Math.min(others, World.stopFloors(transit).length);
     const fullLoads = Math.floor(ahead / capacity);
     const firstLoad = ahead - fullLoads * capacity;
-    return ELEVATOR_BOARD_COST + fullLoads * this.roundTripMinutes(transit) * TILES_PER_FELT_MINUTE +
+    return ELEVATOR_BOARD_COST + StuckElevators.minutesLeft(transit) * TILES_PER_FELT_MINUTE + fullLoads * this.roundTripMinutes(transit) * TILES_PER_FELT_MINUTE +
       firstLoad * ELEVATOR_AHEAD_COST + others * ELEVATOR_STOP_COST;
   },
 

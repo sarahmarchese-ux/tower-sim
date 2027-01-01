@@ -37,9 +37,10 @@ its rent level, or for a car park, who it's for).
 Two test files, both run by GitHub Actions on every pull request
 (`.github/workflows/smoke.yml`), and both with `npm test`.
 
-**`tests/sim.mjs`** checks the game's rules without a browser, in about a
-minute, with nothing to install (`npm run sim`). To be quicker, run it in
-parts side by side: `node tests/sim.mjs 1/4`, then `2/4` and so on. It loads the game's logic
+**`tests/sim.mjs`** checks the game's rules without a browser, with nothing to
+install (`npm run sim`). It runs its tests side by side, one for each of the
+computer's processors, so it takes about 45 seconds with four. To run only some,
+`node tests/sim.mjs 1/4` is the first quarter of them. It loads the game's logic
 into a sandbox with seeded dice, builds towers through the game's own
 functions, and checks: someone at the front of an elevator queue keeps their
 place while someone at the back of a long one switches; each full carload
@@ -115,7 +116,16 @@ $25,000, three days closed and one maker hurt without one, and no spreading;
 the Clinic seeing them; an accident late on a Friday; a studio demolished or
 emptied, makers out at lunch and a guard cut off, mid-accident; the short
 notice; saves made mid-accident, while a studio is closed and just after
-demolishing something; and the furthest studio in both real towers); 4★ needing both 600 people and 15 floors (basements and
+demolishing something; and the furthest studio in both real towers); stuck
+elevators (the same dice again, each shaft as likely as the next, waiting until
+somebody's riding in it; 5 stress with a guard in time, 20 and two hours without
+one; the guard winding the car to their own floor, and never riding it;
+people in its queue taking another way one after another, or waiting if there's
+none; a guard, a nurse or a housekeeper inside; an empty car, a staff lift, an
+express and a tower with only one elevator; the shaft demolished or made taller;
+people inside whose home, job or way on is gone; midnight and the weekly review;
+the short notice; saves made with people inside, and just after demolishing
+something; and both real towers in the evening rush); 4★ needing both 600 people and 15 floors (basements and
 demolished floors don't count), and never being lost; sky lobbies (4★,
 only on 15F, 30F, 45F and so on, free, drawn and demolished tile by tile,
 no way in or out, but a place to change elevators); express elevators
@@ -163,7 +173,10 @@ pipe twice (once in time, and once when it comes through to three studios:
 checking the messages, the cost, the tooltips and that it's drawn in blue), has
 an accident in the pottery studio with a guard in time and one in the woodwork
 studio with nobody to go (checking the messages, the cost, the tooltips, the
-maker who's hurt, and that every craft's can be drawn), builds a
+maker who's hurt, and that every craft's can be drawn), gets the elevator stuck
+with people in it, once with a guard to wind it up and once for the whole 2 hours
+(checking the messages, the tooltips of the shaft, the car and the guard, and that
+it's drawn in violet), builds a
 bench and a planter strip from the Decor button (and not a fountain in the
 basement) and a staff lift (locked before 2★; hovering it says it's staff
 only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
@@ -196,7 +209,7 @@ npm run smoke
 ## Status
 
 **Milestone 16, so far: kitchen fires, guards who respond, a Clinic, burst
-pipes and workshop accidents.** The first four slices of the [Milestone 16 plan](docs/milestone-16-plan.md). Things can now
+pipes, workshop accidents and stuck elevators.** The first five slices of the [Milestone 16 plan](docs/milestone-16-plan.md). Things can now
 go wrong in a big tower, and where the Security offices are decides how much
 it hurts.
 
@@ -310,6 +323,29 @@ it hurts.
   (one in each studio, twice), taking 14 minutes at the median. In the day-85
   tower it was 171 of 211, at 19 minutes. Over three weeks of ordinary play,
   elevator waits, stress and money stayed within their usual range.
+- **Elevators get stuck**, with people inside: any elevator, express or staff lift,
+  each as likely as the next. They share the dice with the other three kinds, so there
+  still aren't any more incidents than before. It costs no money, and nobody's hurt.
+- **A guard winds the car to them by hand**, a minute a floor, from whichever of the
+  shaft's floors has everyone out soonest. They never ride the stuck elevator to get
+  there. So an office near an elevator is near all of it, even if that's the only one
+  in the tower.
+- **In time, within 30 minutes:** everyone inside gains 5 stress. **Too late:** 20, and
+  if no guard can come at all, it gets going by itself after 2 hours. The time in there
+  doesn't count as part of their trip.
+- **People waiting for it go another way** if there's one about as good, one after
+  another so they don't all crowd onto the next elevator. If there's no other way they
+  wait, and only 5 minutes of the hold-up count towards their stress.
+- A stuck elevator has a violet outline from top to bottom, and its car a STUCK sign and
+  a ringing bell. Hover the shaft to see how far away the guard is, or the car to see
+  who's inside. The guard on the way carries a crank. A tower that has had its notice
+  about the others gets a short one, and at least three days before the first. A shaft
+  that guards would be slow to reach says so when you hover it.
+- In the day-61 test tower, guards freed 79 of 102 in time, each of its shafts stuck
+  eight times, and took 19 minutes at the median. In the day-85 tower it was 54 of 70,
+  at 17 minutes. Over three weeks of ordinary play, and even with an elevator stuck
+  every day, the average wait stayed at 7.4 minutes in the first and 7.8 in the second,
+  and stress and the number of rooms that emptied stayed close to their usual range.
 - Older saves load and save back unchanged. A save made just after
   demolishing an elevator or stairs, with someone still on a trip that had
   used it, sometimes wouldn't load. It does now.
@@ -1004,8 +1040,8 @@ the building), to prove the setup worked end to end before any real code.
 What comes next is in [docs/roadmap.md](docs/roadmap.md):
 
 - **Milestone 16: incidents, Security and the clinic** (under way): kitchen
-  fires, the Clinic, burst pipes and workshop accidents are built (see Status).
-  Next come stuck elevators. The plan is in
+  fires, the Clinic, burst pipes, workshop accidents and stuck elevators are built
+  (see Status). Next comes a playtest, to tune them. The plan is in
   [docs/milestone-16-plan.md](docs/milestone-16-plan.md).
 - **Milestone 17: tools and polish** (intended): finance and stress
   graphs, a tower overview panel, and saved tower names.
@@ -1038,7 +1074,8 @@ or visiting a GitHub Pages link.
   Only housekeepers', guards' and medics' routes use staff lifts, and express
   elevators are only used between the floors they stop at, and judged by
   their own speed. A guard going to an incident, or a nurse to a patient, is
-  given the quickest way by the clock.
+  given the quickest way by the clock. A stuck elevator costs the time it's
+  likely to be stuck for, so most people go another way.
 - `elevators.js` — self-running elevator cars ("collective control"),
   staff lifts' included, and who rode a staff lift today.
 - `people.js` — every tenant, shopper and hotel guest: moving in, their
@@ -1081,6 +1118,9 @@ or visiting a GitHub Pages link.
   which of those close, and the messages.
 - `accidents.js` — workshop accidents: which studio has one, each craft's own
   story, what happens in time and too late, and the messages.
+- `stuck.js` — stuck elevators: which shaft's car stops and when, the guard winding
+  it free, what it does to the people inside and those waiting for it, and the
+  messages.
 - `clinic.js` — the Clinic: who comes to be seen, which trips are short
   enough, the nurse's house calls, what being seen does, and its tooltip.
 - `parking.js` — car parks: which one a driver uses, their spaces (5 a
@@ -1105,7 +1145,7 @@ or visiting a GitHub Pages link.
   controls, status hint, tooltips, the rent panel, and the same panel for
   who a car park is for.
 - `render.js` — draws everything each frame: the sky (colored by time of
-  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, the Clinic, and a live green/red placement preview.
+  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
   people, shops, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.

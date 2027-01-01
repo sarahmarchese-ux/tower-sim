@@ -13,7 +13,7 @@
 // residents, and kitchen fires, rooms closed after one, and the guard on
 // the way, and the Clinic, its nurse and how far house calls go, and burst
 // pipes, the rooms they drip on and the puddles they leave, and workshop
-// accidents, each craft's in its own way (milestone 16).
+// accidents, each craft's in its own way, and stuck elevators (milestone 16).
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -43,6 +43,7 @@ function draw() {
   drawRooms(w, h);
   drawTransit(w, h);
   drawPeople(w, h);
+  drawStuckElevator(w, h);
   drawFires(w, h);
   drawBurstPipe(w, h);
   drawAccident(w, h);
@@ -550,6 +551,80 @@ const ACCIDENT_ART = {
   },
 };
 
+// A stuck elevator: violet, where a fire is red, a burst pipe blue and an
+// accident amber. The whole shaft is outlined, so it can be found from across
+// the tower. The car's light flickers and it shudders on its cable, with its
+// alarm ringing above it and a sign saying STUCK. Drawn over the people, as
+// the others are, but lightly enough to see who's inside.
+function drawStuckElevator(w, h) {
+  const t = Incidents.stuckShaft();
+  if (!t) return;
+  const { width } = TRANSIT_TYPES[t.kind];
+  const box = areaScreenBox(t.floorBottom, t.floorTop, t.tileStart, t.tileStart + width - 1);
+  if (box.right < -60 || box.left > w + 60 || box.bottom < 0 || box.top > h) return;
+  const time = performance.now() / 1000;
+  ctx.fillStyle = "rgba(139, 84, 214, 0.18)";
+  ctx.fillRect(box.left, box.top, box.width, box.height);
+  ctx.strokeStyle = "#8b54d6";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(box.left, box.top, box.width, box.height);
+
+  const { floor } = Elevators.cars.get(t.id);
+  const middle = box.left + box.width / 2;
+  const top = Camera.worldToScreenY(Grid.floorToY(floor + 1)) + 3;
+  const height = Grid.FLOOR_HEIGHT - 6;
+  // The cable, twanging.
+  const sway = 2 * Math.sin(time * 9);
+  ctx.strokeStyle = "#e9dcff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(middle, box.top);
+  ctx.quadraticCurveTo(middle + sway, (box.top + top) / 2, middle, top);
+  ctx.stroke();
+  const lit = Math.sin(time * 5) + Math.sin(time * 13) > -0.4;
+  ctx.fillStyle = lit ? "rgba(255, 214, 90, 0.3)" : "rgba(50, 20, 90, 0.35)";
+  ctx.fillRect(box.left + 3, top, box.width - 6, height);
+  ctx.strokeStyle = "#6a2fc0";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(box.left + 3, top, box.width - 6, height);
+
+  // Its sign, over the car and a little wider than a narrow shaft.
+  const sign = "STUCK";
+  ctx.font = "bold 11px sans-serif";
+  const signWidth = Math.max(box.width, ctx.measureText(sign).width + 10);
+  ctx.fillStyle = "#6a2fc0";
+  ctx.fillRect(middle - signWidth / 2, top - 15, signWidth, 15);
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(sign, middle, top - 7);
+  drawAlarmBell(middle, top - 24, time);
+}
+
+// A brass bell swinging, with a ring of sound either side of it.
+function drawAlarmBell(x, y, time) {
+  ctx.save();
+  ctx.translate(x, y - 6);
+  ctx.rotate(0.35 * Math.sin(time * 16));
+  ctx.fillStyle = "#ffd447";
+  ctx.beginPath();
+  ctx.arc(0, 4, 5, Math.PI, 0);
+  ctx.lineTo(7, 11);
+  ctx.lineTo(-7, 11);
+  ctx.fill();
+  ctx.fillStyle = "#8a6a1f";
+  ctx.fillRect(-1.5, 11, 3, 3); // its clapper
+  ctx.restore();
+  ctx.strokeStyle = "#ffd447";
+  ctx.lineWidth = 2;
+  for (const side of [0, Math.PI]) {
+    const spread = 11 + 3 * ((time * 3) % 1);
+    ctx.beginPath();
+    ctx.arc(x, y, spread, side - 0.6, side + 0.6);
+    ctx.stroke();
+  }
+}
+
 // Smoke rising from a point, each puff in its own time.
 function drawPuffs(x, y, t, rgb) {
   for (let i = 0; i < 5; i++) {
@@ -849,11 +924,11 @@ function drawPeople(w, h) {
     }
 
     // A guard on the way to an incident carries an extinguisher (or a wrench
-    // for a burst pipe, or a yellow toolbox for a workshop accident), under a
-    // blue light that flashes, so they can be found in a crowd or a car.
+    // for a burst pipe, a yellow toolbox for a workshop accident, or a crank to
+    // wind a stuck elevator), under a blue light that flashes, so they can be found in a crowd or a car.
     if (Incidents.isResponder(person)) {
       const { kind } = Incidents.current;
-      ctx.fillStyle = kind === "burstPipe" ? "#8b959e" : kind === "workshopAccident" ? "#ffc400" : "#d62828";
+      ctx.fillStyle = kind === "burstPipe" ? "#8b959e" : kind === "workshopAccident" ? "#ffc400" : kind === "stuckElevator" ? "#8b54d6" : "#d62828";
       if (kind === "workshopAccident") {
         ctx.fillRect(x + 2, feet - 6, 8, 5);
         ctx.fillRect(x + 4, feet - 8, 4, 2); // its handle
@@ -861,6 +936,10 @@ function drawPeople(w, h) {
         ctx.fillRect(x + 3, feet - 9, 2, 8);
         ctx.fillRect(x + 1, feet - 11, 2, 4); // its jaws
         ctx.fillRect(x + 5, feet - 11, 2, 4);
+      } else if (kind === "stuckElevator") {
+        ctx.fillRect(x + 2, feet - 10, 3, 7); // its arm...
+        ctx.fillRect(x + 2, feet - 5, 7, 3);
+        ctx.fillRect(x + 7, feet - 5, 3, 6); // ...and its handle
       } else ctx.fillRect(x + 2, feet - 8, 4, 7);
       const flash = Math.floor(performance.now() / 250) % 2 === 0;
       ctx.fillStyle = flash ? "#2f7bff" : "#bcd6ff";
