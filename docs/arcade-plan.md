@@ -79,7 +79,7 @@ on behind, its messages still show, and there's a pause button for it.
 1. **The quilt game.** Patches fall, and you fit them into a quilt. Its name,
    look and rules are our own. Closing the window pauses it. The best score is
    kept with the tower's save, and the best finished quilt hangs on the
-   arcade's wall. To be worked out in its own short plan.
+   arcade's wall. Drafted in [quilt-game-plan.md](quilt-game-plan.md).
 2. **The dungeon adventure.** Turn by turn, one room at a time. To be worked
    out in its own short plan, after the quilt game.
 
