@@ -1,7 +1,8 @@
 # Arcade plan: a 4★ place to have fun
 
-Drafted on 2027-01-01. The arcade is a 4★ perk (see "Entertainment" in
-[roadmap.md](roadmap.md)). Nothing here is built yet. The cinema comes
+Drafted and agreed on 2027-01-01. The arcade is a 4★ perk (see "Entertainment" in
+[roadmap.md](roadmap.md)). Nothing here is built yet. The
+rules are decided; the numbers are starting points, to tune in playtests. The cinema comes
 afterwards, with a plan of its own.
 
 ## Decided before this plan
@@ -14,7 +15,7 @@ afterwards, with a plan of its own.
 - It holds two little games for the player: the quilt game, then the dungeon
   adventure. Both are just for fun, with no money and no stress relief.
 
-## Who goes (proposed)
+## Who goes
 
 **Makers, after work.** About 1 in 3 stop in on a weekday evening as they
 leave, if it's a short detour on their way out (as shoppers do for a Snack
@@ -81,10 +82,6 @@ on behind, its messages still show, and there's a pause button for it.
    arcade's wall. To be worked out in its own short plan.
 2. **The dungeon adventure.** Turn by turn, one room at a time. To be worked
    out in its own short plan, after the quilt game.
-
-## Still to decide
-
-1. Whether these rules and numbers feel right.
 
 ## Build slices
 

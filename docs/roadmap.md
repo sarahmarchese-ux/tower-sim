@@ -110,7 +110,7 @@ Somewhere to have fun, decided on 2026-12-31:
   and go home less stressed, and makers can stop in after work on their way
   down to the lobby; visitors from outside pay to play. It may be
   noisy, as a woodshop is.
-  Drafted in [arcade-plan.md](arcade-plan.md).
+  Planned in [arcade-plan.md](arcade-plan.md), agreed on 2027-01-01.
 - **A cinema**, after the arcade, as a 4★ perk (decided on 2027-01-01). It's big, perhaps two
   floors tall, with a couple of showings a night, so its crowd arrives
   and leaves all at once.
@@ -144,7 +144,7 @@ People do travel to these, unlike the lounge. So residents and guests
 should only go when it's a short trip, as with Snack Bars, or a night out
 would cause more stress than it cures.
 
-To decide when it's scoped: sizes, hours and ticket prices, how much
+To decide for the cinema, when it's scoped: its size, hours and ticket prices, how much
 stress a visit takes off, and which milestone it belongs to.
 
 ## Decorations with a small job (built, to be playtested)
