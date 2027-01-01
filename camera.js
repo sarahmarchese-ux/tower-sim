@@ -73,10 +73,11 @@ function isTyping(e) {
   return e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA";
 }
 
-// Is a dialog (New game, Save file, game over) up? While one is, the
-// game's keys are off: nothing should scroll, pause or speed up behind it.
+// Is a dialog (New game, Save file, game over, the Arcade's window) up? While
+// one is, the game's keys are off: nothing should scroll, pause or speed up
+// behind it.
 function dialogOpen() {
-  return document.querySelector("#newgame.shown, #savefile.shown, #gameover.shown") !== null;
+  return document.querySelector("#newgame.shown, #savefile.shown, #gameover.shown, #arcadewindow.shown") !== null;
 }
 
 function attachCameraControls(canvas) {

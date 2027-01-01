@@ -70,6 +70,7 @@ const UI = {
     } else if (room && room.type === "arcade" && !Pointer.dragging) {
       tip.textContent = Arcades.describe(room);
       for (const line of Arcades.warnings(room)) this.addWarning(tip, line);
+      if (!Tool.current) this.addLine(tip, `Click it to play Scrap Basket, the quilt game${Quilts.best === null ? "" : ` · best quilt ${countOf(Quilts.bestPoints(), "point")}`}`);
     } else if (tenanted && !Pointer.dragging) {
       tip.textContent = this.describeRoom(room);
       if (!Routing.isReachable(room)) this.addWarning(tip, "! " + this.unreachableAdvice(room));
@@ -535,6 +536,7 @@ const UI = {
 
   showGameOver() {
     SaveGame.clear(); // a bankrupt tower isn't worth coming back to
+    ArcadeWindow.close(); // it was in that tower
     this.setSpeed(0);
     document.getElementById("gameover").classList.add("shown");
   },

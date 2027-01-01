@@ -933,8 +933,9 @@ function drawRoofGarden(box, open) {
 // a claw machine full of plush toys, and coloured lights strung under the
 // ceiling. Open, the screens play and the lights chase; closed, it's all dark
 // but for an exit light. There's a bare patch of wall between the cabinets and
-// the claw machine, with a picture rail over it, for the best quilt from the
-// quilt game to hang on (docs/arcade-plan.md, slice 2).
+// the claw machine, with a picture rail over it. The best quilt from the quilt
+// game hangs there (quiltview.js paints it, once), from the ceiling to just above
+// the carpet so it can be made out.
 const ARCADE_LIGHTS = ["#ff5d8f", "#ffd447", "#4fe0c4", "#7aa8ff", "#c58bff"];
 const ARCADE_CABINETS = [ // left to right: the cabinet's colour, and what's on its screen
   { body: "#d9486f", show: "ripples" }, { body: "#2f9e8f", show: "fish" }, { body: "#e08a2e", show: "hills" },
@@ -979,6 +980,16 @@ function drawArcade(room, box) {
   ctx.fillRect(patch + 2, wallTop + 4, patchWidth - 4, floorY - wallTop - 7);
   ctx.fillStyle = open ? "#a98a5a" : "#4d4437";
   ctx.fillRect(patch + 1, wallTop + 4, patchWidth - 2, 1);
+  const quilt = wallQuiltPicture();
+  if (quilt) {
+    const left = Math.round(patch + (patchWidth - WALL_QUILT_SIZE) / 2);
+    const top = Math.round(floorY - 2 - WALL_QUILT_SIZE);
+    ctx.drawImage(quilt, left, top);
+    if (!open) {
+      ctx.fillStyle = "rgba(15, 10, 30, 0.45)";
+      ctx.fillRect(left, top, WALL_QUILT_SIZE, WALL_QUILT_SIZE);
+    }
+  }
 
   drawClawMachine(box.left + box.width * ARCADE_QUILT_PATCH.to + 3, floorY, box.width * 0.17, open, t);
 
@@ -1944,5 +1955,6 @@ UI.attachBanner();
 UI.attachSaveControls();
 UI.attachSaveFile();
 UI.attachRoomPanel();
+ArcadeWindow.attach();
 UI.showHint(null);
 resize();

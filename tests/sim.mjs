@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "grid", "clock", "rooms", "world", "routing", "elevators", "people", "economy", "stress",
-  "shops", "cafes", "restaurants", "snackbars", "arcade", "hotels", "housekeeping", "security", "amenities", "decorations", "market", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
+  "shops", "cafes", "restaurants", "snackbars", "arcade", "quilt", "hotels", "housekeeping", "security", "amenities", "decorations", "market", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
 ];
 const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf8")).join("\n;\n");
 // The game's objects are top-level `const`s, which a sandbox doesn't expose
@@ -30,7 +30,8 @@ const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
   SnackBars, Arcades, Hotels, Housekeeping, Security, Amenities, RooftopGarden, Decorations, Market, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
   RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, MARKET_COST, MARKET_SPEND, MARKET_MIN_TILES, howToReach, parkingSpaces, roomWidth, roomCost,
-  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES, SNACK_DETOUR_COST, ARCADE_DETOUR_COST, MAX_DINNER_TRIP_COST };`;
+  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES, SNACK_DETOUR_COST, ARCADE_DETOUR_COST, MAX_DINNER_TRIP_COST,
+  Quilts, quiltScore, stitchedBlocks, QUILT_SHAPES, QUILT_TURNS, QUILT_FABRICS, QUILT_TRAY, QUILT_REST_MS, QUILT_QUICKEST_MS };`;
 
 // A new game, with `seed` for its dice.
 function newGame(seed = 1) {
@@ -6654,6 +6655,402 @@ test("an arcade's tooltip: who's playing, who came, what it took, who passes, an
   // Makers with no way out of the building don't pass anything.
   build(G, G.World.demolishAt(5, 20), "demolishing the elevator");
   check(G.Arcades.whoCould(G.arcade).maker === 0, "makers who can't get out are said to pass it");
+});
+
+// --- Scrap Basket, the quilt game (quilt.js) -----------------------------------
+
+// A quilt with these squares already sewn: the bottom rows, as many as are
+// given, a letter a square ("f", "d", "s", "c", or "." for a gap).
+function quiltWith(rows, patch = {}) {
+  const G = newGame();
+  const quilt = G.Quilts.start(1);
+  quilt.cells = [...rows.join("").padStart(144, ".")];
+  quilt.patch = { ...G.Quilts.inTray({ shape: "hem", fabric: "flowers", ...patch }), ...patch };
+  return { G, Q: G.Quilts, quilt, rows: () => quilt.cells.join("").match(/.{12}/g) };
+}
+const ROW = { f: "f".repeat(12), gap: ".".repeat(12) };
+
+test("Scrap Basket: eight shapes of 2 to 5 squares, each its own mirror image, in four fabrics", () => {
+  const G = newGame();
+  const shapes = Object.keys(G.QUILT_SHAPES);
+  check(shapes.length === 8 && Object.keys(G.QUILT_FABRICS).length === 4, `${shapes.length} shapes in ${Object.keys(G.QUILT_FABRICS).length} fabrics`);
+  const look = (squares) => {
+    const left = Math.min(...squares.map(([c]) => c));
+    const top = Math.min(...squares.map(([, r]) => r));
+    return squares.map(([c, r]) => `${c - left},${r - top}`).sort().join(" ");
+  };
+  for (const shape of shapes) {
+    const turns = G.QUILT_TURNS[shape];
+    check(turns.every((t) => t.length >= 2 && t.length <= 5 && t.length === turns[0].length), `a ${shape} has ${turns.map((t) => t.length)} squares`);
+    check(turns.some((t) => look(t) === look(turns[0].map(([c, r]) => [-c, r]))), `a ${shape} can't be matched by its mirror image`);
+  }
+  // All of them turn up, in every fabric.
+  const seen = new Set();
+  G.Quilts.start(3);
+  for (let i = 0; i < 500; i++) {
+    const { shape, fabric } = G.Quilts._pick();
+    seen.add(shape).add(fabric);
+  }
+  check(seen.size === 12, `only ${[...seen]} turned up in 500 patches`);
+});
+
+test("Scrap Basket: patches slide, turn, lower and drop, and stay inside the quilt", () => {
+  const { Q, quilt, rows } = quiltWith([], { shape: "elbow", fabric: "dots" });
+  const next = { ...quilt.next };
+  while (Q.slide(-1));
+  check(Math.min(...Q.squaresOf(quilt.patch).map(([c]) => c)) === 0, "a patch doesn't slide to the left edge and stop");
+  while (Q.slide(1));
+  check(Math.max(...Q.squaresOf(quilt.patch).map(([c]) => c)) === 11, "a patch doesn't slide to the right edge and stop");
+  const start = JSON.stringify(quilt.patch);
+  for (let i = 0; i < 4; i++) check(Q.turn(), "a patch won't turn in the tray");
+  check(JSON.stringify(quilt.patch) === start, "four turns don't bring a patch back to where it was");
+  check(Q.lower() && quilt.patch.row === -2, "a patch doesn't lower a row");
+  check(Q.drop(), "a patch won't drop");
+  check(rows()[10].endsWith("d.") && rows()[11].endsWith("dd"), `an elbow dropped at the right left ${rows().slice(10)}`);
+  check(quilt.sewn === 1 && quilt.patch.shape === next.shape && quilt.patch.fabric === next.fabric && quilt.patch.row === -3, "the next patch isn't the one that was shown, in the tray");
+
+  // Upright against the wall, a band budges over to turn.
+  const wall = quiltWith([], { shape: "band" });
+  wall.Q.turn();
+  while (wall.Q.slide(-1));
+  check(wall.Q.turn() && Math.min(...wall.Q.squaresOf(wall.quilt.patch).map(([c]) => c)) === 0, "a band won't turn beside the edge");
+});
+
+test("Scrap Basket: a patch can slide under an overhang, and one that would stick out goes back to the tray", () => {
+  // The bottom row is open under two squares on the left.
+  const { Q, quilt, rows } = quiltWith(["fff.........", "............"], { shape: "hem", fabric: "checks" });
+  for (let i = 0; i < 14; i++) Q.lower();
+  check(!Q.lower(), "a patch lowers through the bottom");
+  while (Q.slide(-1));
+  check(Q.drop() && rows()[11] === "cc..........", `under the overhang: ${rows()[11]}`);
+
+  // All but full: an upright band would stick out in the middle, but not at the right.
+  const full = quiltWith([".........fff", ...Array(11).fill("fffffffff...")].map((row, i) => (i ? row : "ffffffff....")), { shape: "band", turn: 1 });
+  const before = full.quilt.cells.join("");
+  check(!full.Q.drop() && full.quilt.cells.join("") === before && full.quilt.patch.row === -3 && full.quilt.phase === "sewing", "a patch that sticks out was sewn, or lost");
+  // Left to drift, it does the same, however long it's left.
+  full.Q.advance(60000);
+  check(full.quilt.cells.join("") === before && full.quilt.phase === "sewing", "left alone, a patch that sticks out was sewn");
+  while (full.Q.slide(1));
+  check(full.Q.drop() && full.quilt.cells.join("") !== before, "it couldn't be sewn where there is room");
+});
+
+test("Scrap Basket: patches drift a little quicker as you go, and wait if you take your time", () => {
+  const { Q, quilt } = quiltWith([], { shape: "elbow" });
+  const first = Q.driftMs();
+  check(!Q.advance(first - 1) && quilt.patch.row === -3 && Q.advance(1) && quilt.patch.row === -2, "a patch doesn't drift down a row on time");
+  quilt.sewn = 10;
+  const later = Q.driftMs();
+  quilt.sewn = 500;
+  check(later < first && Q.driftMs() === newGame().QUILT_QUICKEST_MS && first / Q.driftMs() < 2, `it drifts a row in ${first}ms, then ${later}, then ${Q.driftMs()}`);
+  quilt.sewn = 0;
+  Q.advance(first * 12);
+  check(quilt.patch.row === 10 && quilt.sewn === 0, "a patch is sewn before it has rested");
+  Q.advance(800);
+  Q.slide(1); // still being placed, so it rests afresh
+  Q.advance(800);
+  check(quilt.sewn === 0, "a patch still being moved was sewn");
+  Q.advance(100);
+  check(quilt.sewn === 1 && quilt.patch.row === -3, "a patch that has rested isn't sewn");
+
+  Q.noHurry = true;
+  const still = JSON.stringify(quilt);
+  check(!Q.advance(1e7) && JSON.stringify(quilt) === still, "a patch didn't wait for someone taking their time");
+  check(Q.drop() && quilt.sewn === 2, "it won't drop when they're ready");
+});
+
+test("Scrap Basket: the score, line by line", () => {
+  const G = newGame();
+  const score = (rows) => G.quiltScore(rows.join("").padStart(144, "."));
+  const points = (s) => s.lines.map((l) => `${l.what} ${l.count}=${l.points}`).join(", ");
+  const empty = score([]);
+  check(empty.total === 0 && empty.matching === 0 && !empty.balanced, `an empty quilt scores ${points(empty)}: gaps mustn't match`);
+  // Two blocks on the left: one all flowers, one mixed. Nothing opposite.
+  let s = score(["fffffd......", "ffffff......", "ffffff......"]);
+  check(points(s) === "stitched 2=40, oneFabric 1=20, matching 0=0, covered 0=0" && s.total === 60, `two blocks: ${points(s)}`);
+  // One pair matches, one pair doesn't, and one square faces a gap.
+  s = score(["fds.......cf"]);
+  check(points(s) === "stitched 0=0, oneFabric 0=0, matching 2=2, covered 0=0", `a pair matching: ${points(s)}`);
+  // Covered, every row the same from both ends, in blocks of one fabric.
+  s = score(Array(12).fill("fffdddddd" + "fff"));
+  check(points(s) === "stitched 16=320, oneFabric 16=320, matching 144=144, covered 1=100" && s.total === 884 && s.balanced && s.covered, `a perfect quilt: ${points(s)}`);
+  // One square out of place spoils the pair, its block, and the balance.
+  s = score(["dffdddddd" + "fff", ...Array(11).fill("fffdddddd" + "fff")]);
+  check(points(s) === "stitched 16=320, oneFabric 15=300, matching 142=142, covered 1=100" && !s.balanced, `one square out: ${points(s)}`);
+  // Matching everywhere but for one pair of gaps isn't balanced.
+  s = score([".ffdddddd" + "ff.", ...Array(11).fill("fffdddddd" + "fff")]);
+  check(s.matching === 142 && !s.balanced && !s.covered, "a quilt with a pair of gaps is balanced");
+});
+
+test("Scrap Basket: a stitched block earns a scrap, which mends any gap with its mirror image's fabric", () => {
+  // A hem short of a block, bottom left; the other corner is stripes, with a gap.
+  const { Q, quilt, rows } = quiltWith(["..f.........", "fff......ss.", "fff......sss"], { shape: "hem", fabric: "flowers" });
+  check(Q.scraps() === 0 && !Q.mend(11, 10), "there's a scrap before a block is stitched");
+  while (Q.slide(-1));
+  Q.drop();
+  check(Q.scraps() === 1 && quilt.mended === 0, `stitching a block gave ${Q.scraps()} scraps`);
+  quilt.patch = { ...Q.inTray({ shape: "elbow", fabric: "dots" }), row: 3 };
+  const [[col, row]] = Q.squaresOf(quilt.patch);
+  check(!Q.mend(0, 11) && !Q.mend(col, row) && !Q.mend(-1, 5) && !Q.mend(5, 12) && Q.scraps() === 1, "a scrap was sewn over a square, under the patch, or off the quilt");
+  check(Q.mend(11, 10) && rows()[10] === "fff......ssf", `a scrap opposite flowers made ${rows()[10]}`);
+  check(Q.scraps() === 0 && !Q.mend(5, 5), "a scrap was used twice");
+
+  // Opposite a gap it takes the fabric its block has most of, and finishing a
+  // block with a scrap earns another.
+  const two = quiltWith(["ccc...dd....", "ccc...dds...", "ccc...d.s..."]);
+  check(two.Q.scraps() === 1 && two.Q.mend(8, 9) && two.rows()[9] === "ccc...ddd...", `a scrap facing a gap made ${two.rows()[9]}`);
+  const chain = quiltWith(["ccc...ddd...", "ccc...ddd...", "ccc...d.d..."]);
+  check(chain.Q.mend(7, 11) && chain.Q.scraps() === 1, "stitching a block with a scrap didn't earn another");
+});
+
+test("Scrap Basket: a quilt ends when it's covered, out of room or finished, and is always scored", () => {
+  // Covered by its last patch.
+  const last = quiltWith(["ffffffffff..", ...Array(11).fill(ROW.f)], { shape: "hem", fabric: "flowers" });
+  while (last.Q.slide(1));
+  last.Q.drop();
+  check(last.quilt.phase === "done" && last.quilt.newBest && last.Q.bestPoints() === 884, `covered, it's ${last.quilt.phase} with ${last.Q.bestPoints()} points`);
+  check(!last.Q.drop() && !last.Q.slide(1) && !last.Q.advance(1e6) && !last.Q.mend(0, 0), "a finished quilt can still be changed");
+
+  // No room for what comes next, with scraps to use up: mending, until they're gone.
+  const row = "fff.fff.fff.";
+  const tight = quiltWith(["...........f", ...Array(11).fill(row)], { shape: "hem", fabric: "dots" });
+  tight.quilt.next = { shape: "pleat", fabric: "dots" };
+  for (let r = 1; r < 4; r++) for (let c = 3; c < 9; c++) tight.quilt.cells[r * 12 + c] = "f"; // stitches one block
+  for (let c = 2; c < 12; c++) tight.quilt.cells[c] = "f";
+  tight.quilt.cells[5 * 12 + 7] = "f";
+  const scraps = tight.Q.scraps();
+  while (tight.Q.slide(-1));
+  check(scraps > 0 && tight.Q.drop(), `there are ${scraps} scraps to mend with`);
+  check(tight.quilt.phase === "mending" && !tight.quilt.patch && !tight.Q.drop() && !tight.Q.advance(1e6), `with no room left it's ${tight.quilt.phase}`);
+  for (let i = 0; i < 200 && tight.quilt.phase === "mending"; i++) {
+    const at = tight.quilt.cells.indexOf(".");
+    check(tight.Q.mend(at % 12, Math.floor(at / 12)), "a gap couldn't be mended at the end");
+  }
+  check(tight.quilt.phase === "done" && tight.Q.best !== null, "using the last scrap didn't finish the quilt");
+
+  // Room only under an overhang is room all the same.
+  const under = quiltWith(["fffffffffff.", "fffffffff...", "ffffffffffff"].concat(Array(9).fill(ROW.f)), { shape: "band" });
+  check(under.Q.hasRoomFor(under.quilt.patch) === false, "a band was said to fit through a hole one square wide");
+  const wide = quiltWith(["ffffffffff..", "ffffffff....", "ffffffffffff"].concat(Array(9).fill(ROW.f)), { shape: "hem" });
+  check(wide.Q.hasRoomFor(wide.quilt.patch), "a hem was said not to fit where it does");
+
+  // Finish, any time. Only a better one is the new best, and nothing is no best.
+  const { Q } = quiltWith([]);
+  Q.finish();
+  check(Q.current.phase === "done" && Q.best === null, "an empty quilt is hung on the wall");
+  const sew = (rows) => {
+    Q.start(5).cells = [...rows.join("").padStart(144, ".")];
+    Q.finish();
+    return Q.current.newBest;
+  };
+  check(sew(["fff", "fff", "fff"].map((r) => r.padEnd(12, "."))) && Q.bestPoints() === 40, "the first quilt isn't the best");
+  check(!sew(["f..........f"]) && Q.bestPoints() === 40, "a worse quilt took the best one's place");
+  check(!sew(["ddd", "ddd", "ddd"].map((r) => r.padEnd(12, "."))) && Q.best.includes("f"), "a quilt that only equals the best took its place");
+});
+
+// Scrap Basket as a simple quilter plays it: each patch goes where it buries the
+// fewest gaps, as low as it can, beside its own fabric; scraps mend buried gaps, in
+// the block nearest done. It moves as a player does.
+function sewQuilt(G) {
+  const Q = G.Quilts;
+  const quilt = Q.current;
+  const at = (col, row) => quilt.cells[row * 12 + col];
+  const left = (col, row) => {
+    let gaps = 0;
+    for (let r = row - (row % 3), i = 0; i < 9; i++) if (at(col - (col % 3) + (i % 3), r + Math.floor(i / 3)) === ".") gaps++;
+    return gaps;
+  };
+  for (let goes = 0; quilt.phase !== "done"; goes++) {
+    if (goes > 400) throw new Error("a quilt never finished");
+    let gap = null;
+    if (Q.scraps() > 0) {
+      for (let row = 0; row < 12; row++) for (let col = 0; col < 12; col++) {
+        const buried = quilt.phase === "mending" || (row > 0 && at(col, row - 1) !== ".");
+        if (buried && Q.canMend(col, row) && (!gap || left(col, row) < left(...gap))) gap = [col, row];
+      }
+    }
+    if (gap) {
+      Q.mend(...gap);
+      continue;
+    }
+    let best = null;
+    for (let turn = 0; turn < 4; turn++) for (let col = -1; col < 12; col++) {
+      const from = { ...Q.inTray(quilt.patch), turn, col };
+      if (!Q.fits(from)) continue;
+      const landed = Q.landing(from);
+      if (Q.sticksOut(landed)) continue;
+      const squares = Q.squaresOf(landed);
+      let cost = 0;
+      for (const [c, r] of squares) {
+        cost += (12 - r) * 0.5;
+        for (let under = r + 1; under < 12 && at(c, under) === "." && !squares.some(([a, b]) => a === c && b === under); under++) cost += 12;
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1]]) if (r + dr < 12 && at(c + dc, r + dr) === G.QUILT_FABRICS[landed.fabric]) cost -= 0.4;
+      }
+      if (!best || cost < best.cost) best = { cost, turn, col };
+    }
+    if (!best) { // only room under an overhang
+      Q.finish();
+      break;
+    }
+    while (quilt.patch.turn !== best.turn) Q.turn();
+    while (quilt.patch.col !== best.col) if (!Q.slide(Math.sign(best.col - quilt.patch.col))) throw new Error("a patch got stuck in the tray");
+    if (!Q.drop()) throw new Error("a patch wouldn't drop where it should");
+  }
+  return { ...G.quiltScore(quilt.cells), sewn: quilt.sewn, mended: quilt.mended, gaps: quilt.cells.filter((c) => c === ".").length };
+}
+
+test("Scrap Basket: a simple quilter finishes 300 quilts, some of them covered", () => {
+  const G = newGame();
+  const quilts = [];
+  let best = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    G.Quilts.start(seed);
+    const quilt = sewQuilt(G);
+    best = Math.max(best, quilt.total);
+    check(quilt.mended <= quilt.stitched, `quilt ${seed} used ${quilt.mended} scraps from ${quilt.stitched} blocks`);
+    quilts.push(quilt);
+  }
+  check(G.Quilts.bestPoints() === best, `the best is ${G.Quilts.bestPoints()}, not ${best}`);
+  const middle = (what) => [30, 150, 269].map((i) => quilts.map((q) => q[what]).sort((a, b) => a - b)[i]).join("/");
+  const covered = quilts.filter((q) => q.covered).length / 3;
+  console.log(`    covered ${covered.toFixed(0)}%; lowest/typical/highest of the middle 8 in 10: ${["total", "sewn", "stitched", "mended", "gaps"].map((w) => `${w} ${middle(w)}`).join(", ")}`);
+  check(covered > 10 && covered < 70, `it covered ${covered.toFixed(0)}% of them: a whole quilt should be a treat, but not a fluke`);
+});
+
+test("Scrap Basket: playing it changes nothing in the tower", () => {
+  const play = (quilts) => {
+    const G = shopTower();
+    build(G, G.World.placeRoom("condo", 2, 0), "a condo");
+    G.run(60);
+    for (let i = 0; i < 6; i++) {
+      if (quilts) {
+        G.Quilts.start();
+        G.Quilts.advance(5000);
+        sewQuilt(G);
+      }
+      G.run(120);
+    }
+    return JSON.parse(sameSave(G.SaveGame.exportText()));
+  };
+  const [without, withQuilts] = [play(false), play(true)];
+  check(!("quilts" in without) && withQuilts.quilts.best, "the save with quilts has none, or the one without has some");
+  delete withQuilts.quilts;
+  check(JSON.stringify(withQuilts) === JSON.stringify(without), "the tower went differently with quilts being made");
+});
+
+test("Scrap Basket: the best quilt, the one in progress and taking your time are saved", () => {
+  const G = newGame();
+  check(!/quilt/.test(G.SaveGame.exportText()), "a tower where nobody has played saves something about quilts");
+  const reload = (what) => {
+    const text = G.SaveGame.exportText();
+    const H = newGame();
+    H.Quilts.start(99); // another tower's, to be replaced
+    H.Quilts.best = "f".repeat(144);
+    H.Quilts.noHurry = true;
+    check(H.SaveGame.load(text) && sameSave(H.SaveGame.exportText()) === sameSave(text), `${what}, it doesn't save back the same`);
+    return H;
+  };
+  let H = reload("with no quilts");
+  check(H.Quilts.best === null && H.Quilts.current === null && !H.Quilts.noHurry, "the last tower's quilts came along to the next");
+  G.Quilts.noHurry = true;
+  check(reload("taking your time").Quilts.noHurry, "taking your time isn't saved");
+  G.Quilts.noHurry = false;
+
+  // Left halfway down, it comes back exactly as it was, and plays on the same.
+  G.Quilts.start(11);
+  sewQuilt(G);
+  const best = G.Quilts.best;
+  check(reload("with a finished quilt").Quilts.best === best, "the best quilt isn't saved");
+  G.Quilts.start(12);
+  for (let i = 0; i < 9; i++) {
+    G.Quilts.slide(i % 2 ? 2 : -2);
+    for (let n = 0; n < i - 4; n++) G.Quilts.slide(-1);
+    G.Quilts.drop();
+  }
+  G.Quilts.turn();
+  G.Quilts.advance(3000);
+  H = reload("with a quilt in progress");
+  check(JSON.stringify(H.Quilts.current) === JSON.stringify(G.Quilts.current), "the quilt in progress came back different");
+  sewQuilt(G);
+  sewQuilt(H);
+  check(JSON.stringify(H.Quilts.current.cells) === JSON.stringify(G.Quilts.current.cells), "the reloaded quilt got different patches");
+  check(JSON.parse(G.SaveGame.exportText()).version === 1, "the save's version changed");
+  check(JSON.parse(G.SaveGame.exportText()).quilts.current === undefined, "a finished quilt is saved as in progress");
+
+  // With only mending left to do.
+  const mending = quiltWith(["fff.........", "fff.........", "fff........."]).quilt;
+  mending.sewn = 3;
+  Object.assign(mending, { phase: "mending", patch: null, next: null });
+  G.Quilts.current = mending;
+  H = reload("while mending");
+  check(H.Quilts.current.phase === "mending" && H.Quilts.scraps() === 1, "a quilt being mended came back different");
+
+  // Demolishing the arcade keeps them, and the real towers can have some.
+  for (const name of ["day-61", "day-85"]) {
+    const text = fs.readFileSync(path.join(ROOT, "tests", "saves", `${name}.json`), "utf8");
+    const T = newGame();
+    check(T.SaveGame.load(text) && sameSave(T.SaveGame.exportText()) === sameSave(text), `the ${name} save doesn't save back the same`);
+  }
+  const A = arcadeTower({ hour: 10 });
+  A.Quilts.start(4);
+  sewQuilt(A);
+  A.Quilts.start(5);
+  const kept = JSON.stringify(A.Quilts.snapshot());
+  const arcade = room(A, "arcade");
+  check(A.World.demolishAt(arcade.floor, arcade.tileStart).ok && JSON.stringify(A.Quilts.snapshot()) === kept, "demolishing the arcade lost its quilts");
+});
+
+test("Scrap Basket: a damaged quilt is dropped, and the tower and the other quilts still load", () => {
+  const G = newGame();
+  G.Quilts.start(11);
+  sewQuilt(G);
+  G.Quilts.start(12);
+  for (let i = 0; i < 4; i++) {
+    for (let n = 0; n < 6; n++) G.Quilts.slide(i % 2 ? 1 : -1);
+    G.Quilts.drop();
+  }
+  const good = JSON.parse(G.SaveGame.exportText());
+  const load = (damage) => {
+    const d = structuredClone(good);
+    damage(d.quilts, d);
+    const H = newGame();
+    check(H.SaveGame.load(JSON.stringify(d)), "a save with a damaged quilt didn't load");
+    H.SaveGame.exportText();
+    return H.Quilts;
+  };
+  check(load(() => {}).current !== null, "a good quilt was dropped");
+  for (const [what, damage] of Object.entries({
+    "too few squares": (q) => (q.cells = q.cells.slice(1)),
+    "an unknown fabric": (q) => (q.cells = q.cells.replace(/[fdsc]/, "x")),
+    "squares in a list": (q) => (q.cells = [...q.cells]),
+    "squares from nowhere": (q) => (q.cells = "f".repeat(100) + q.cells.slice(100)),
+    "no squares left": (q) => (q.cells = "f".repeat(144)),
+    "more scraps used than earned": (q) => (q.mended = 20),
+    "a count that isn't one": (q) => (q.sewn = -1),
+    "a word for its dice": (q) => (q.dice = "six"),
+    "no time": (q) => (q.waited = null),
+    "a year of waiting": (q) => (q.waited = 3e10),
+    "an unknown shape": (q) => (q.patch.shape = "toString"),
+    "an unknown next fabric": (q) => (q.next.fabric = "constructor"),
+    "no next patch": (q) => delete q.next,
+    "a patch off the side": (q) => (q.patch.col = 40),
+    "half a turn": (q) => (q.patch.turn = 0.5),
+    "a patch on top of another": (q) => Object.assign(q.patch, { col: 0, row: 10 }),
+    "nothing to sew or mend": (q) => { delete q.patch; delete q.next; },
+  })) {
+    const Q = load((q) => damage(q.current));
+    check(Q.current === null, `a quilt with ${what} loaded`);
+    check(Q.best === good.quilts.best, `a quilt with ${what} took the best one with it`);
+  }
+  for (const best of ["f", 12, null, ".".repeat(144), "z".repeat(144)]) {
+    const Q = load((q) => (q.best = best));
+    check(Q.best === null && Q.current !== null, `a best quilt of ${JSON.stringify(best)} loaded, or took the one in progress with it`);
+  }
+  for (const quilts of [null, 7, "quilts", []]) {
+    const Q = load((q, d) => (d.quilts = quilts));
+    check(Q.best === null && Q.current === null && !Q.noHurry, `quilts saved as ${JSON.stringify(quilts)} loaded as something`);
+  }
+  check(load((q) => (q.noHurry = "yes")).noHurry === false, "taking your time loaded from a word");
 });
 
 // --- Run --------------------------------------------------------------------

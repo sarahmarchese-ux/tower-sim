@@ -151,6 +151,196 @@ const simulate = (minutes) =>
     for (let left = minutes; left > 0; left -= 60) advanceSimulation(Math.min(left, 60));
   }, minutes);
 
+// Scrap Basket, in the Arcade at this tile and floor: opened with a click while
+// it's shut for the night, played with keys and buttons, closed and opened
+// again, finished, and seen on the wall.
+async function playQuilt(tile, floor) {
+  const open = () => page.evaluate(() => ArcadeWindow.game !== null);
+  const patch = () => page.evaluate(() => ({ ...Quilts.current.patch, sewn: Quilts.current.sewn }));
+  const camera = () => page.evaluate(() => `${Camera.x},${Camera.y}`);
+  const speed = () => page.evaluate(() => Clock.speed);
+
+  // With a tool in hand, or on another room, a click doesn't open it.
+  await pickTool("sewing");
+  await clickAt(tile, floor);
+  check(!(await open()), "clicking an arcade with a tool in hand opened its window");
+  await page.keyboard.press("Escape");
+  await dragAcross([tile, floor], [tile + 3, floor + 1]);
+  check(!(await page.evaluate(() => Quilts.current)), "dragging across an arcade began a quilt");
+  await settle();
+  const p = await spot(tile, floor);
+  await page.mouse.move(p.x, p.y);
+  await settle();
+  check(/Click it to play Scrap Basket/.test(await page.textContent("#tooltip")), `the arcade's tooltip doesn't say it can be played: "${await page.textContent("#tooltip")}"`);
+
+  await clickAt(tile, floor);
+  check(await open() && (await page.isVisible("#quilt-how")), "clicking the arcade didn't open it at how to play");
+  check((await page.textContent("#arcadewindow-title")) === "Scrap Basket", "the window has the wrong title");
+  await page.keyboard.press("Space"); // presses Start sewing, and nothing else
+  await settle();
+  check(!(await page.isVisible("#quilt-how")) && (await patch()).sewn === 0, "Space on Start sewing didn't start, or dropped a patch too");
+
+  // Taking our time, so nothing moves but by these keys.
+  await page.click("#quilt-time");
+  check(await page.evaluate(() => Quilts.noHurry && document.getElementById("quilt-time").getAttribute("aria-checked") === "true"), "Take your time didn't switch on");
+  const [was, view] = [await patch(), await camera()];
+  await page.evaluate(() => UI.setSpeed(0));
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  let now = await patch();
+  check(now.col === was.col - 1 && now.turn === 1 && now.row === was.row + 1, `Left, Up and Down took a patch from ${JSON.stringify(was)} to ${JSON.stringify(now)}`);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForFunction(() => !Quilts._moved(Quilts.current.patch, 1, 0), null, { timeout: 5000 });
+  await page.keyboard.up("ArrowRight");
+  check((await camera()) === view, "the arrows scrolled the tower behind the window");
+  // Held down, Space drops one patch. The last button clicked isn't pressed.
+  for (let i = 0; i < 4; i++) await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  now = await patch();
+  check(now.sewn === 1, `holding Space dropped ${now.sewn} patches`);
+  check((await page.evaluate(() => Quilts.noHurry)) && (await speed()) === 0, "Space pressed the last button clicked too, or paused the tower");
+  // A button reached with Tab is pressed, and nothing's dropped.
+  await page.focus("#arcadewindow-pause");
+  await page.keyboard.press("Space");
+  check((await speed()) === 1 && (await patch()).sewn === 1, "Space on the Pause tower button didn't just press it");
+  await page.click("#arcadewindow-pause");
+  await settle();
+  check((await speed()) === 0 && /paused/.test(await page.textContent("#arcadewindow-clock")) && (await page.textContent("#arcadewindow-pause")) === "Play tower", "the window doesn't show the tower is paused");
+
+  // Turning while an arrow is held doesn't stop the slide, and nothing's drawn
+  // while nothing moves.
+  await page.keyboard.down("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await page.waitForFunction(() => !Quilts._moved(Quilts.current.patch, -1, 0), null, { timeout: 5000 }).catch(() => fail("turning a patch stopped it sliding"));
+  await page.keyboard.up("ArrowLeft");
+  await settle(15); // past any glide
+  const drawn = await page.evaluate(() => new Promise((done) => {
+    let times = 0;
+    const draw = QuiltView._draw;
+    QuiltView._draw = function () { times++; draw.call(this); };
+    setTimeout(() => { QuiltView._draw = draw; done(times); }, 300);
+  }));
+  check(drawn === 0, `the quilt was drawn ${drawn} times with nothing moving`);
+  // Enter held on a button presses it once, even after a press that slid off it.
+  const drop = await page.locator('[data-action="drop"]').boundingBox();
+  await page.evaluate(() => (Quilts.current.patch = Quilts.inTray(Quilts.current.patch)));
+  const turn = await page.locator('[data-action="turn"]').boundingBox();
+  await page.mouse.move(turn.x + 9, turn.y + 9);
+  await page.mouse.down();
+  await page.mouse.move(drop.x, drop.y - 60);
+  await page.mouse.up();
+  await page.focus('[data-action="turn"]');
+  for (let i = 0; i < 4; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  check((await patch()).turn === 2, `a press and then Enter on Turn left it at turn ${(await patch()).turn}, not 2`);
+  await page.evaluate(() => (Quilts.current.patch = Quilts.inTray(Quilts.current.patch)));
+
+  // The buttons.
+  const from = await patch();
+  await page.click('[data-action="left"]');
+  await page.click('[data-action="turn"]');
+  await page.click('[data-action="right"]');
+  await page.click('[data-action="lower"]');
+  now = await patch();
+  check(now.turn === 1 && now.row === from.row + 1 && now.sewn === 1, `the buttons took a patch from ${JSON.stringify(from)} to ${JSON.stringify(now)}`);
+  await page.click('[data-action="drop"]');
+  check((await patch()).sewn === 2, "the Drop button didn't drop one patch");
+
+  // The tower's messages show in the window, and a click dismisses one.
+  await page.evaluate(() => UI.announce("A message from the tower"));
+  check(await page.isVisible("#arcadewindow #banner"), "a message from the tower can't be seen");
+  await page.click("#banner");
+  check(!(await page.isVisible("#banner")), "a message can't be dismissed in the window");
+
+  // Drifting again; then closed it waits, and comes back exactly as it was.
+  await page.click("#quilt-time");
+  await page.waitForFunction((row) => Quilts.current.patch.row > row, (await patch()).row, { timeout: 5000 });
+  await page.keyboard.press("Escape");
+  check(!(await open()) && !(await page.isVisible("#arcadewindow")), "Escape didn't close the window");
+  const left = await page.evaluate(() => JSON.stringify(Quilts.current));
+  await page.waitForTimeout(1200);
+  check((await page.evaluate(() => JSON.stringify(Quilts.current))) === left, "the quilt went on with the window closed");
+  // The keys are the tower's again.
+  await page.keyboard.press("Space");
+  check((await speed()) === 1, "Space doesn't run the tower once the window is closed");
+  await page.keyboard.press("Space");
+  const before = await camera();
+  await page.keyboard.down("ArrowRight");
+  await settle(3);
+  await page.keyboard.up("ArrowRight");
+  check((await camera()) !== before, "the arrows don't scroll the tower once the window is closed");
+  await page.evaluate((was) => ([Camera.x, Camera.y] = was.split(",").map(Number)), before);
+
+  await clickAt(tile, floor);
+  check((await open()) && !(await page.isVisible("#quilt-card")) && (await patch()).sewn === 2, "opened again, the quilt isn't where it was left");
+  await page.click("#quilt-help");
+  const held = await page.evaluate(() => JSON.stringify(Quilts.current));
+  await page.waitForTimeout(1200);
+  check((await page.evaluate(() => JSON.stringify(Quilts.current))) === held, "the quilt went on behind How to play");
+  await page.click("#quilt-start");
+
+  // A block short of one square, and a scrap to mend with: a click mends the gap.
+  await page.evaluate(() => {
+    const quilt = Quilts.current;
+    quilt.cells = [...(".".repeat(108) + "fff.........".repeat(2) + "fff......f.f")];
+    quilt.mended = 0;
+    quilt.patch = Quilts.inTray(quilt.patch);
+    QuiltView._showAll();
+  });
+  const board = await page.locator("#quilt-board").boundingBox();
+  await page.mouse.click(board.x + (10.5 / 12) * board.width, board.y + (14.5 / 15) * board.height);
+  check(await page.evaluate(() => Quilts.current.cells[142] === "f" && Quilts.scraps() === 0), "clicking a gap didn't mend it");
+
+  // Finish asks first.
+  await page.click("#quilt-finish");
+  check(await page.isVisible("#quilt-ask"), "Finish doesn't ask first");
+  await page.click("#quilt-keep");
+  check(await page.evaluate(() => Quilts.isSewing()), "Keep sewing finished the quilt");
+  await page.click("#quilt-finish");
+  await page.click("#quilt-bind");
+  check(await page.isVisible("#quilt-result") && /A new best/.test(await page.textContent("#quilt-verdict")), `a finished quilt says "${await page.textContent("#quilt-verdict")}"`);
+  const lines = await page.evaluate(() => [...document.querySelectorAll("#quilt-lines tr")].map((row) => Number(row.cells[1].textContent)));
+  check(lines.length === 5 && lines[4] === lines.slice(0, 4).reduce((a, b) => a + b) && lines[4] === (await page.evaluate(() => Quilts.bestPoints())), `the score's lines are ${lines}`);
+
+  // On the wall: painted once, and the same after saving and loading.
+  const onWall = () => page.evaluate(() => {
+    const arcade = World.rooms.find((r) => r.type === "arcade");
+    const box = roomScreenBox(arcade);
+    const x = Math.round(box.left + box.width * (ARCADE_QUILT_PATCH.from + ARCADE_QUILT_PATCH.to) / 2);
+    const data = ctx.getImageData(x - 12, box.top, 24, box.height).data;
+    // (Darker than it was painted, with the lights out.)
+    const dim = (hex) => hexToRgb(hex).map((v, i) => Math.round(v * 0.55 + [15, 10, 30][i] * 0.45));
+    const shows = (hex) => {
+      const want = dim(hex);
+      for (let i = 0; i < data.length; i += 4) if (want.every((v, n) => Math.abs(v - data[i + n]) <= 2)) return true;
+      return false;
+    };
+    return { linen: shows(QUILT_COLORS.linen), pink: shows(FABRIC_ART.f.wall[0]), picture: wallQuiltPicture() === wallQuiltPicture(), cells: Quilts.best };
+  });
+  await page.evaluate(() => QuiltView._showCard("how")); // left up, it mustn't cover the next one
+  await page.click("#quilt-new");
+  check((await patch()).sewn === 0 && (await page.isVisible("#quilt-controls")) && !(await page.isVisible("#quilt-card")), "New quilt didn't begin one");
+  await page.click("#arcadewindow-close");
+  await settle();
+  const wall = await onWall();
+  check(wall.picture && wall.cells !== null, "there's no picture of the best quilt, or it's painted afresh each time");
+  check(wall.linen && wall.pink, `the quilt's linen and flowers aren't on the wall: ${JSON.stringify(wall)}`);
+  check(await page.evaluate(() => {
+    const before = JSON.stringify(Quilts.snapshot());
+    return SaveGame.load(SaveGame.exportText()) && JSON.stringify(Quilts.snapshot()) === before;
+  }), "the quilts didn't survive a save and a reload");
+
+  // A tower that stops after a problem, or goes bankrupt, doesn't shut anyone in.
+  await clickAt(tile, floor);
+  await page.evaluate(() => { const { clear } = SaveGame; SaveGame.clear = () => {}; UI.showGameOver(); SaveGame.clear = clear; });
+  check(!(await open()) && (await page.isVisible("#gameover")), "going bankrupt left the arcade's window open");
+  await page.evaluate(() => {
+    document.getElementById("gameover").classList.remove("shown");
+    Quilts.restore({ best: null, noHurry: false, current: null });
+  });
+}
+
 try {
   await step("start a new game", async () => {
     await page.goto(url);
@@ -1485,6 +1675,7 @@ try {
     });
     tip = await tipAt(at + 4, 2);
     check(/^Arcade · closed \(open 11am–11pm\)/.test(tip), `the shut arcade's tooltip reads "${tip}"`);
+    await playQuilt(at + 4, 2);
     await page.evaluate((kept) => {
       for (const floor of [5, 2]) for (let tile = kept.right; tile <= kept.right + 17; tile++) while (World.demolishAt(floor, tile).ok);
       Ratings.stars = kept.stars;
@@ -1919,6 +2110,27 @@ try {
     await touch("touchEnd", []);
     const after = await tab.evaluate(() => ({ x: Camera.x, rooms: World.rooms.length }));
     check(after.x === before.x - 100 && after.rooms === before.rooms, `a finger drag moved the camera by ${after.x - before.x} and built ${after.rooms - before.rooms}`);
+
+    // Scrap Basket by touch, upright and on its side: everything fits, and a
+    // finger held on a button repeats it.
+    await tab.evaluate(() => ArcadeWindow.open());
+    await tab.tap("#quilt-start");
+    await tab.tap("#quilt-time");
+    for (const size of [{ width: 375, height: 620 }, { width: 667, height: 340 }, { width: 375, height: 420 }]) {
+      await tab.setViewportSize(size);
+      await tab.waitForTimeout(100);
+      const astray = await tab.evaluate(() => [...document.querySelectorAll("#arcadewindow button, #quilt-board")].filter((el) => el.offsetParent).map((el) => ({ el, box: el.getBoundingClientRect() }))
+        .filter(({ el, box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight || box.height < 38 || box.width < 38).map(({ el }) => el.id || el.dataset.action));
+      check(astray.length === 0, `on a phone ${size.width} wide, these are off the screen or too small: ${astray}`);
+      const button = await tab.locator('[data-action="left"]').boundingBox();
+      await tab.evaluate(() => (Quilts.current.patch = Quilts.inTray(Quilts.current.patch)));
+      await touch("touchStart", [{ x: button.x + 20, y: button.y + 20 }]);
+      await tab.waitForFunction(() => !Quilts._moved(Quilts.current.patch, -1, 0), null, { timeout: 5000 });
+      await touch("touchEnd", []);
+      const sewn = await tab.evaluate(() => Quilts.current.sewn);
+      await tab.tap('[data-action="drop"]');
+      check((await tab.evaluate(() => Quilts.current.sewn)) === sewn + 1, "a tap on Drop didn't drop one patch");
+    }
     await phone.close();
   });
 

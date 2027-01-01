@@ -2,7 +2,7 @@
 
 Drafted and agreed on 2027-01-01. The arcade is a 4★ perk (see "Entertainment" in
 [roadmap.md](roadmap.md)). The arcade itself is built and to be playtested (see
-"As built"); its two games aren't. The
+"As built"), and so is the first of its two games, Scrap Basket. The
 rules are decided; the numbers are starting points, to tune in playtests. The cinema comes
 afterwards, with a plan of its own.
 
@@ -103,6 +103,7 @@ What was chosen along the way, in slice 1:
 - **The Makers' Market and murals** don't send anybody to it.
 - **The blank patch of wall** between the cabinets and the claw machine is for the
   quilt.
+- **Clicking it** opens its window, with the quilt game in it (slice 2).
 
 Measured over a week from a Monday in the day-85 tower given 4★ (309 people, eight runs
 each), and over six days in a test tower 400 tiles wide and 19 floors high (981
@@ -177,7 +178,8 @@ on behind, its messages still show, and there's a pause button for it.
 1. **The quilt game.** Patches fall, and you fit them into a quilt. Its name,
    look and rules are our own. Closing the window pauses it. The best score is
    kept with the tower's save, and the best finished quilt hangs on the
-   arcade's wall. Planned in [quilt-game-plan.md](quilt-game-plan.md).
+   arcade's wall. Called Scrap Basket. Built, to be playtested: see
+   [quilt-game-plan.md](quilt-game-plan.md).
 2. **The dungeon adventure.** Turn by turn, one room at a time. To be worked
    out in its own short plan, after the quilt game.
 
@@ -185,5 +187,6 @@ on behind, its messages still show, and there's a pause button for it.
 
 1. **The arcade itself:** the room, who goes, what it costs and earns. Built; to
    be playtested.
-2. **The quilt game.**
+2. **The quilt game,** Scrap Basket. Built; to be playtested. The window it opens in
+   (`arcadewindow.js`) keeps a list of games, ready for the second.
 3. **The dungeon adventure.**

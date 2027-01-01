@@ -26,13 +26,18 @@ button again puts it down. Scroll around with a right-drag, the mouse wheel
 (or a trackpad), or the arrow keys / WASD. Hover a room or an elevator shaft
 for details. With nothing picked, click a studio, condo or hotel room to set
 its rent level, a car park to choose who parks there, or (from 4★) the
-ground-floor lobby to hold a Makers' Market. Space pauses, and 1 and 3 set the speed.
+ground-floor lobby to hold a Makers' Market. Click an Arcade to play its quilt
+game, Scrap Basket. Space pauses, and 1 and 3 set the speed.
+
+In Scrap Basket, the left and right arrows slide a patch, up turns it, down lowers it
+a row and Space drops it. Click a gap to mend it with a scrap. Esc closes the
+window. There are buttons for all of it too.
 
 On a touch screen, tap to build, and drag a finger to scroll (or, with
 Floor, Lobby, Sky Lobby or Elevator picked, to build along the drag; two fingers still
 scroll). Tap a room for its details (and, for a studio, condo or hotel room,
 its rent level, for a car park, who it's for, or for the lobby, a Makers'
-Market).
+Market). Tap an Arcade to play; its details show once you close the window.
 
 ## Tests
 
@@ -176,7 +181,13 @@ and a game on the same evening; 30 machines, 12 for visitors, drivers included; 
 one free; visitors' hours and what they pay; its noise; 20 stress off, once;
 closing time, demolishing it, a cut-off way, a stuck elevator, and people moving
 out while they're at it; its tooltips; saves made with people there and on the
-way, and damaged ones; and a day of it in each real tower). It also loads a real player's
+way, and damaged ones; and a day of it in each real tower), and Scrap Basket, its
+quilt game (the eight shapes, each its own mirror image; sliding, turning,
+lowering and dropping; under an overhang; a patch that would stick out; the
+drift, and taking your time; every line of the score; mirror matching, and gaps
+never matching; scraps and what they're made of; covered, out of room and
+finished early; the best; a simple robot quilter's 300 quilts; the same tower with and
+without quilts being made; saves, and damaged ones, which lose only the quilt). It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
 and plays it for a day: drivers come, shops sell, money goes up, and it
@@ -232,7 +243,11 @@ Rooftop Garden on the top floor (refused lower down; checking the aiming hint,
 its price and tooltip, then building over it: the notice, and all its money
 back on demolishing), builds an Arcade on 3F (locked at 3★, refused on 6F; checking
 the aiming hint, its price, its tooltip open and shut, and its takings in the top
-bar), clicks the lobby for a Makers' Market (locked at 3★, and
+bar), clicks it to play Scrap Basket (how to play; the keys and buttons, held and
+pressed once; Space never pausing the tower or pressing a button too; pausing the
+tower from the window; its messages; closing it and coming back to the same
+quilt; mending a gap; finishing; the quilt on the wall, saved and reloaded; and
+going bankrupt with it open), clicks the lobby for a Makers' Market (locked at 3★, and
 refused until the lobby is drawn wider; booked, cancelled and booked again,
 then open on Saturday with its stalls and crowd, reloaded, and its summary on
 Sunday), clicks a studio with no tool to open its rent panel and sets its
@@ -247,8 +262,8 @@ whole save comes back the same), exports a save file and loads it back in
 demolishes the car park with drivers about, checks a second tab's save
 stops the first from saving over it, that a save that won't load is kept
 for Save file's Old save, that New game starts over, on a phone-sized
-touch screen, that the lobby starts in view, a tap builds and a drag
-scrolls, and that after an error in the game the clock stays stopped
+touch screen, that the lobby starts in view, a tap builds, a drag
+scrolls and Scrap Basket fits upright and sideways, and that after an error in the game the clock stays stopped
 however often Play is pressed. It fails on any page error, `console.error` or frozen game loop.
 To run it yourself:
 
@@ -262,10 +277,40 @@ npm run smoke
 
 ## Status
 
-**The Arcade (4★), ready to playtest.** Cabinets, a claw machine and coloured
+**Scrap Basket, the quilt game in the Arcade (4★), ready to playtest.** A little
+game for you to play, just for fun: it never touches the tower's money, stress or
+people. The rules and measurements are in
+[docs/quilt-game-plan.md](docs/quilt-game-plan.md).
+
+- **Click an Arcade** with nothing picked to open it, whether it's open or shut for
+  the night. The tower carries on behind. Its messages show in the window, which
+  has a button to pause the tower.
+- **You're making a quilt** 12 squares wide and 12 tall. Patches of 2 to 5 squares
+  drift down one at a time, in flowers, dots, stripes or checks, and you see the
+  next one. Slide, turn and drop them. What you sew never disappears.
+- **Fill a block of 9 squares** and it's stitched, which gives you a scrap: a single
+  square that mends any gap you click. It takes the fabric of the square's mirror
+  image, or if that's a gap too, the one its block has most of.
+- **You can't lose.** When no patch fits any more you use up your scraps, and the
+  quilt is bound, scored and shown. Finish does the same at any time.
+- **The score** is 20 for each block stitched, 20 more for one all in one fabric, 1
+  for each square that matches its mirror image, left and right, and 100 for leaving no
+  gaps. If every square matches, the quilt is beautifully balanced and wears a gold ribbon.
+- **Take your time:** patches drift a row in 0.85 seconds at first, and in 0.5 at the quickest. With
+  the switch on, each one waits until you drop it.
+- **Your best quilt hangs on the wall** of every Arcade. Closing the window keeps the
+  quilt you're making just as it is, and both are saved with the tower. They stay if
+  the Arcade is demolished.
+- A simple robot quilter covered the whole quilt in 34% of 300 quilts. Its
+  typical score was 370, and 8 in 10 of its quilts scored 284 to 506.
+- Older saves load and save back unchanged.
+
+<details>
+<summary>The Arcade</summary>
+
+**The Arcade (4★).** Cabinets, a claw machine and coloured
 lights: somewhere to play after work. The rules and measurements are in
-[docs/arcade-plan.md](docs/arcade-plan.md). Its two little games for you to play
-come later.
+[docs/arcade-plan.md](docs/arcade-plan.md).
 
 - **It costs $400,000** to build, 16 tiles wide, and $8,000 a day to run, less what
   visitors pay. It's open 11am to 11pm every day, with no tenant or staff.
@@ -298,6 +343,8 @@ come later.
   $4,200 on a weekend day, so it costs more than it earns. Badly placed, it drew no makers and
   residents were about 1 point more stressed.
 - Older saves load and save back unchanged.
+
+</details>
 
 <details>
 <summary>The Makers' Market</summary>
@@ -1339,6 +1386,13 @@ or visiting a GitHub Pages link.
 - `arcade.js` — the Arcade: which floors it can go on, which makers, residents and
   guests go and when, its machines, what a visit does, closing time, its
   takings, and its tooltip.
+- `quilt.js` — Scrap Basket's rules: its shapes and fabrics, moving and sewing a
+  patch, scraps, the score, its own dice and clock, and what's saved. Knows
+  nothing of the screen.
+- `quiltview.js` — draws Scrap Basket, turns keys, buttons and taps into
+  moves, and paints the best quilt for the Arcade's wall.
+- `arcadewindow.js` — the Arcade's window, which a game goes in: opening and closing it,
+  which keys go where, pausing the tower, and the tower's messages.
 - `hotels.js` — hotel rooms: bookings, checking guests in and out (early,
   if they're too stressed), reviews and occupancy, and nightly takings, at
   the rent level each stay was booked at.
@@ -1387,7 +1441,8 @@ or visiting a GitHub Pages link.
   turning pointers between objects into ids and back.
 - `input.js` — turns mouse events into grid coordinates and tool actions
   (left-click/drag builds; see camera.js for the right-click pan split;
-  with no tool, a click opens a room's rent panel, a car park's or the lobby's).
+  with no tool, a click opens a room's rent panel, a car park's or the lobby's,
+  or an Arcade's window).
 - `clock.js` — game time as one number (minutes elapsed), and the pause/speed
   controls on top of it.
 - `ui.js` — the HTML toolbar (and its Decor row), money display, clock
