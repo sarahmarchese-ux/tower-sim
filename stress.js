@@ -26,7 +26,8 @@
 //     single working day. A café is noisy too, while it's serving lunch
 //     on weekdays (cafes.js), a restaurant every evening while it's
 //     serving dinner (restaurants.js), and a Snack Bar all day, every day,
-//     while it serves, 10am–9pm (snackbars.js). Residents are home to unwind in the
+//     while it serves, 10am–9pm (snackbars.js). An Arcade is as loud as a
+//     woodwork studio, 11am–11pm every day (arcade.js). Residents are home to unwind in the
 //     evening, so from UNWIND_FROM_HOUR noise bothers them nearly four
 //     times as much as by day. Makers and shopkeepers don't mind noise.
 //   - A break-in (security.js): a jewellery studio's makers lose their
@@ -43,7 +44,8 @@
 //     night (parking.js), once a tower has been 3★ for a week.
 // What takes it away: resting, i.e. being at home in peace, or out of the
 // building; a little every night, a parking space for the condo; and, for a
-// few people a day, a visit to the clinic. Residents at home rest faster with
+// few people a day, a visit to the clinic. An evening at an Arcade takes some
+// off at once (arcade.js). Residents at home rest faster with
 // a Residents' Lounge in reach, and makers at work with a Makers' Common Room
 // (amenities.js). Decorations help a little too (decorations.js): a bench
 // eases a wait, a planter speeds a rest and a fountain calms people coming in.
@@ -124,17 +126,17 @@ const Stress = {
     let level = 0;
     for (const neighbour of this.noisyNeighbours(room)) {
       const noisy = when === "now" ? this._working.has(neighbour)
-        : neighbour.status === "occupied" && this.noisyWhen(neighbour, when);
+        : (neighbour.status === "occupied" || neighbour.type === "arcade") && this.noisyWhen(neighbour, when);
       if (noisy) level += ROOM_TYPES[neighbour.type].noise;
     }
     return level;
   },
 
   // Is this noisy room loud in working hours (`when` "working") or in the
-  // evening ("evening")? Restaurants only in the evening, Snack Bars both,
+  // evening ("evening")? Restaurants only in the evening, Snack Bars and Arcades both,
   // and studios and cafés only in working hours.
   noisyWhen(room, when) {
-    if (room.type === "snackbar") return true;
+    if (room.type === "snackbar" || room.type === "arcade") return true;
     return (room.type === "restaurant") === (when === "evening");
   },
 
@@ -152,7 +154,7 @@ const Stress = {
   // in yet (or are on their way out), so they're left alone.
   // Which rooms are making noise right now: studios with a maker at work
   // (not out at lunch), cafés serving lunch, restaurants serving dinner and
-  // Snack Bars serving.
+  // Snack Bars serving, and Arcades open.
   refreshWorking() {
     this._working = new Set(
       People.list.filter((p) => p.role === "maker" && p.state === "inRoom").map((p) => p.room),
@@ -161,6 +163,7 @@ const Stress = {
       if (room.type === "cafe" && Cafes.isServingLunch(room)) this._working.add(room);
       if (room.type === "restaurant" && Restaurants.isServingDinner(room)) this._working.add(room);
       if (room.type === "snackbar" && SnackBars.isServing(room)) this._working.add(room);
+      if (room.type === "arcade" && Arcades.isOpen()) this._working.add(room);
     }
   },
 
@@ -182,7 +185,7 @@ const Stress = {
           continue;
         }
       }
-      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating") this.add(person, -REST_PER_HOUR * this.restSpeed(person) * hours);
+      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating" || person.state === "playing") this.add(person, -REST_PER_HOUR * this.restSpeed(person) * hours);
     }
   },
 

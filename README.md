@@ -168,7 +168,15 @@ to a shop, and nobody at all when the shops are shut, full, too far or cut off;
 too little money; booked with the weekend under way; the lobby narrowed,
 cut, joined or demolished before it and during it; one announcement for a
 market every weekend; saves made before, during and after one, and damaged
-ones; and a market in each real tower). It also loads a real player's
+ones; and a market in each real tower), and the Arcade (4★, its price, and only in a
+basement or on the two floors above a lobby or sky lobby; its upkeep less its
+takings, and no weekly review; about 1 maker in 3 stopping in, and only on a short
+detour; about 1 resident or guest in 3 of an evening, if it's near enough; dinner
+and a game on the same evening; 30 machines, 12 for visitors, drivers included; the nearest with
+one free; visitors' hours and what they pay; its noise; 20 stress off, once;
+closing time, demolishing it, a cut-off way, a stuck elevator, and people moving
+out while they're at it; its tooltips; saves made with people there and on the
+way, and damaged ones; and a day of it in each real tower). It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
 and plays it for a day: drivers come, shops sell, money goes up, and it
@@ -222,7 +230,9 @@ lounge's 4★ lock, their prices, the floors shaded while aiming, and their
 tooltips and those of a condo and studios in and out of reach), builds a
 Rooftop Garden on the top floor (refused lower down; checking the aiming hint,
 its price and tooltip, then building over it: the notice, and all its money
-back on demolishing), clicks the lobby for a Makers' Market (locked at 3★, and
+back on demolishing), builds an Arcade on 3F (locked at 3★, refused on 6F; checking
+the aiming hint, its price, its tooltip open and shut, and its takings in the top
+bar), clicks the lobby for a Makers' Market (locked at 3★, and
 refused until the lobby is drawn wider; booked, cancelled and booked again,
 then open on Saturday with its stalls and crowd, reloaded, and its summary on
 Sunday), clicks a studio with no tool to open its rent panel and sets its
@@ -252,7 +262,43 @@ npm run smoke
 
 ## Status
 
-**The Makers' Market (4★), ready to playtest.** A weekend of stalls in the
+**The Arcade (4★), ready to playtest.** Cabinets, a claw machine and coloured
+lights: somewhere to play after work. The rules and measurements are in
+[docs/arcade-plan.md](docs/arcade-plan.md). Its two little games for you to play
+come later.
+
+- **It costs $400,000** to build, 16 tiles wide, and $8,000 a day to run, less what
+  visitors pay. It's open 11am to 11pm every day, with no tenant or staff.
+- **It goes in a basement, or on the first two floors above a lobby:** 2F and 3F,
+  or the two above a sky lobby, anywhere along them. Aiming it elsewhere says
+  where it can go.
+- **Makers stop in on their way home.** On weekday evenings about 1 in 3 do, if it's
+  hardly out of their way. That's a tight limit: it's best beside an elevator,
+  with stairs from there down to the lobby.
+- **Residents and hotel guests** at home between 6:30pm and 8:30pm: about 1 in 3
+  go, if it's no further than they'd go for dinner. They play for 30 to 60 minutes and go home,
+  and if dinner time has gone by, they have dinner then.
+- **A visit takes 20 stress off.** Everyone who lives, works or stays in the tower
+  plays free.
+- **Visitors from outside** come all day, on foot or by car, and more in the evenings
+  and at weekends. They pay $20 to $40, or less after a long trip.
+- **There's room for 30 at once,** at most 12 of them from outside. Nobody sets off
+  unless there's a machine free, and it's kept for them.
+- **It's as noisy as a woodwork studio** while it's open, so keep it away from condos
+  and hotel rooms.
+- **Hover it** to see who's playing, who came today, what it took, and who could
+  come. Aiming it says who could come before you pay.
+- In eight test weeks with the day-85 tower given 4★, a well-placed arcade drew 26–30
+  makers a weekday and 23–26 residents a day. Makers' average stress went from
+  25 to 23, and residents' from 21 to 19. Visitors paid about $3,300 on a weekday and
+  $4,200 on a weekend day, so it costs more than it earns. Badly placed, it drew no makers and
+  residents were about 1 point more stressed.
+- Older saves load and save back unchanged.
+
+<details>
+<summary>The Makers' Market</summary>
+
+**The Makers' Market (4★).** A weekend of stalls in the
 lobby, and a crowd of shoppers who come for them. The rules and measurements
 are in [docs/rewards-plan.md](docs/rewards-plan.md).
 
@@ -278,6 +324,8 @@ are in [docs/rewards-plan.md](docs/rewards-plan.md).
   5.9–6.0. A tower 430 tiles wide with 646 people drew 300 a day, and its wait
   went from 4.6 minutes to 4.4–4.5.
 - Older saves load and save back unchanged.
+
+</details>
 
 <details>
 <summary>The Rooftop Garden</summary>
@@ -1248,7 +1296,7 @@ or visiting a GitHub Pages link.
   / keyboard controls that scroll it.
 - `rooms.js` — the room and transit catalogue: widths, costs, colors, tenant
   counts, rent, sale prices and upkeep (starting numbers, for tuning),
-  amenities, the Rooftop Garden, decorations, the staff lift, the express elevator, car parks by the bay, sky lobbies, and rent
+  amenities, the Rooftop Garden, the Arcade, decorations, the staff lift, the express elevator, car parks by the bay, sky lobbies, and rent
   levels.
 - `world.js` — the building's actual state (floors, rooms, stairs,
   elevators, money) and the placement rules. Announces every change so
@@ -1284,6 +1332,9 @@ or visiting a GitHub Pages link.
   shoppers stopping on their way out of a shop, makers with no café seat,
   and residents and guests at lunchtime; what they pay, and when it's
   serving (and noisy).
+- `arcade.js` — the Arcade: which floors it can go on, which makers, residents and
+  guests go and when, its machines, what a visit does, closing time, its
+  takings, and its tooltip.
 - `hotels.js` — hotel rooms: bookings, checking guests in and out (early,
   if they're too stressed), reviews and occupancy, and nightly takings, at
   the rent level each stay was booked at.
@@ -1323,7 +1374,7 @@ or visiting a GitHub Pages link.
   or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
   rooms; 3★ unlocks basements, Parking, the Snack Bar, the Clinic and the Makers'
   Common Room; 4★ asks for a tower 15 floors high, and unlocks sky lobbies,
-  express elevators, the Residents' Lounge, the Rooftop Garden and the Makers' Market).
+  express elevators, the Residents' Lounge, the Rooftop Garden, the Makers' Market and the Arcade).
 - `stress.js` — each person's stress: trips (and what an express ride
   takes off one), noise, break-ins, injuries, nowhere to park, rest (faster with an amenity in reach), what
   caused it over the last week, and the weekly review that decides who
@@ -1339,7 +1390,7 @@ or visiting a GitHub Pages link.
   controls, status hint, tooltips, the rent panel, and the same panel for
   who a car park is for and for holding a market in the lobby.
 - `render.js` — draws everything each frame: the sky (colored by time of
-  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the Rooftop Garden, the Makers' Market, the floors a room reaches, and a live green/red placement preview.
+  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the Rooftop Garden, the Arcade, the Makers' Market, the floors a room reaches, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
-  people, shops, the market, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.
+  people, shops, the Arcade, the market, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.

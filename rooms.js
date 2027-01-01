@@ -69,6 +69,11 @@
 // under it. Floor built above it stops it working; it then costs no upkeep,
 // and demolishing it refunds all it cost (roomRefund).
 //
+// The Arcade (4★; docs/arcade-plan.md, arcade.js) goes in a basement or on the
+// `aboveLobby` floors over a lobby or sky lobby. It has no tenant or keeper,
+// so it isn't a storefront, but it draws `visitors` from outside by the same
+// rules (drawsVisitors). What they pay goes towards its `upkeepPerDay`.
+//
 // Basements (milestone 13) can be dug from BASEMENTS_AT_STARS, down to
 // BASEMENT_FLOORS below ground, and digging costs DIG_COST_PER_TILE, twice
 // the cost of floor above ground. Studios, condos and hotel rooms need daylight
@@ -199,6 +204,16 @@ const ROOM_TYPES = {
     openSky: true, reachBelow: 5, eveningLift: 4,
     upkeepPerDay: 4000, // only for an evening it had open sky (economy.js)
   },
+  // Starting numbers, still to be tuned in playtests. (The rest are in arcade.js.)
+  arcade: {
+    name: "Arcade", plural: "Arcades", width: 16, cost: 400000, color: "#4f3f82", labelColor: "#fff3d0", tenants: 0, noise: 3, unlocksAt: 4,
+    aboveLobby: 2,
+    visitors: {
+      who: "visitors", hours: [11, 22], gapMinutes: 10, weekendRush: 1.5, eveningRush: 1.5, max: 12, // drivers included (shops.js: isFull)
+      stayMinutes: [30, 60], spend: [20, 40],
+    },
+    upkeepPerDay: 8000,
+  },
   parking: {
     name: "Parking", plural: "Car parks", width: 16, cost: 20000, color: "#9a9a92", tenants: 0, noise: 0, unlocksAt: 3, basementOnly: true,
     sized: true, bayWidth: 4, spacesPerBay: 5, costPerBay: 25000,
@@ -258,6 +273,11 @@ const RENT_LEVELS = {
 // Shops, cafés, restaurants and Snack Bars: rooms with a keeper that sell
 // to visitors (shops.js).
 function isStorefront(room) {
+  return ROOM_TYPES[room.type].role === "shopkeeper";
+}
+
+// Rooms visitors from outside come to: storefronts, and Arcades.
+function drawsVisitors(room) {
   return !!ROOM_TYPES[room.type].visitors;
 }
 

@@ -22,6 +22,8 @@
 //     evenings they go to a restaurant in the tower for dinner (milestone
 //     11, restaurants.js); otherwise they eat at home. Some weekend
 //     lunchtimes they pop down to a Snack Bar (milestone 14).
+//     With an Arcade near enough (arcade.js), some of them play there of an
+//     evening, and so do hotel guests. Some makers stop in on their way home.
 //   - Shopkeepers open their shop every day, weekends too, from about 9:30
 //     in the morning to about 8:30 at night. A café's keeper keeps café
 //     hours instead, about 8am to 4pm, and a restaurant's about 5pm to
@@ -35,6 +37,7 @@
 //     shop, becoming its visitor (`afterShop`; snackbars.js). Those who come
 //     for a Makers' Market (market.js) are shoppers whose room is a piece of
 //     lobby (`atMarket`), and a few go on to a shop upstairs (`fromMarket`).
+//     Visitors to an Arcade are shoppers too.
 //   - Hotel guests (milestone 9) are visitors too. hotels.js checks a
 //     party in at a lobby; they stay in their room for a night or a few,
 //     apart from the odd daytime outing (and dinner at a restaurant, if
@@ -65,7 +68,7 @@
 // they're standing still: "given the time right now, where should I be — in
 // my room, out of the building, (a maker at lunch) at a café or Snack
 // Bar, (a resident or guest at dinner) at a restaurant, (a resident or
-// guest at lunchtime) at a Snack Bar, (a housekeeper) in the hotel room
+// guest at lunchtime) at a Snack Bar, at an Arcade, (a housekeeper) in the hotel room
 // they're cleaning, (a guard) at an incident, at the clinic, or (a nurse) with
 // a patient?" If the answer differs from where they are, they set off. That one question handles everything:
 // a studio placed at 2pm, a maker who got stuck in a queue past quitting
@@ -78,6 +81,7 @@
 //   eating             — a maker having lunch at a café or Snack Bar
 //                        (`lunchCafe`), a resident or guest at dinner
 //                        (`dinnerRoom`), or at a Snack Bar (`snackRoom`)
+//   playing            — at an Arcade (`arcadeRoom`)
 //   cleaning           — a housekeeper cleaning a room (`job`)
 //   atIncident         — a guard at the scene of an incident
 //   atClinic           — a patient at the clinic (`clinic`)
@@ -113,7 +117,7 @@ const DINNER_START_HOURS = [19, 21]; // residents and guests go for dinner 7–9
 const DINNER_MINUTES = [60, 90]; // ...and take this long over it
 
 // Standing still, somewhere in the building.
-const STANDING_STATES = ["inRoom", "eating", "cleaning", "atIncident", "atClinic", "onCall"];
+const STANDING_STATES = ["inRoom", "eating", "playing", "cleaning", "atIncident", "atClinic", "onCall"];
 
 const People = {
   list: [],
@@ -300,6 +304,7 @@ const People = {
     if (room.type === "cafe") Cafes.onClosed(room);
     if (room.type === "restaurant") Restaurants.onClosed(room);
     if (room.type === "snackbar") SnackBars.onClosed(room);
+    if (room.type === "arcade") Arcades.onClosed(room);
     Housekeeping.onRoomGone(room);
     if (room.type === "lobby") this.onLobbyRemoved();
     if (room.type === "clinic") Clinic.onClosed(room);
@@ -345,8 +350,9 @@ const People = {
     if (person.job) Housekeeping.dropJob(person); // a housekeeper leaving doesn't go and clean first
     if (Incidents.isResponder(person)) Incidents.releaseGuard(); // nor a guard to an incident
     Clinic.onSentAway(person); // nor anyone to the clinic, or a nurse to a patient
+    Arcades.onSentAway(person);
     if (person.state === "offsite") this.remove(person);
-    else if (["inRoom", "cleaning", "atIncident", "atClinic", "onCall"].includes(person.state)) person.idleUntil = Clock.totalMinutes + randomBetween(MOVER_GAP_MINUTES);
+    else if (["inRoom", "playing", "cleaning", "atIncident", "atClinic", "onCall"].includes(person.state)) person.idleUntil = Clock.totalMinutes + randomBetween(MOVER_GAP_MINUTES);
     else if (person.role === "shopper" && person.target === "room" && (person.state === "walking" || person.state === "waitingForElevator")) {
       person.target = "offsite";
       this.reroute(person);
@@ -372,7 +378,7 @@ const People = {
   },
 
   // Where someone is when standing still: "room", "cafe", "restaurant",
-  // "snack", "cleaning", "incident" or "offsite". Makers eat lunch (at a café or Snack
+  // "snack", "arcade", "cleaning", "incident" or "offsite". Makers eat lunch (at a café or Snack
   // Bar); everyone else who eats here, dinner, or a snack at lunchtime
   // (the trip that brought them says which). A housekeeper who has finished the room they're in
   // (`cleaningAt`) and taken another job isn't where they want to be yet,
@@ -380,6 +386,7 @@ const People = {
   whereIs(person) {
     if (person.state === "inRoom") return "room";
     if (person.state === "eating") return person.role === "maker" ? "cafe" : person.target === "snack" ? "snack" : "restaurant";
+    if (person.state === "playing") return person.arcadeRoom ? "arcade" : "played";
     if (person.state === "cleaning") return person.job && person.cleaningAt === person.job ? "cleaning" : "cleaned";
     if (person.state === "atIncident") return Incidents.isResponder(person) ? "incident" : "dealtWith";
     if (person.state === "atClinic" || person.state === "onCall") return "seen"; // (asked only once that's done)
@@ -393,6 +400,7 @@ const People = {
     if (place === "cafe") return person.lunchCafe ? [{ floor: person.lunchCafe.floor, x: person.seatX }] : [];
     if (place === "restaurant") return person.dinnerRoom ? [{ floor: person.dinnerRoom.floor, x: person.seatX }] : [];
     if (place === "snack") return person.snackRoom ? [{ floor: person.snackRoom.floor, x: person.seatX }] : [];
+    if (place === "arcade") return person.arcadeRoom ? [{ floor: person.arcadeRoom.floor, x: person.arcadeX }] : [];
     if (place === "cleaning") return person.job ? [{ floor: person.job.floor, x: person.workX }] : [];
     if (place === "clinic") return person.clinic ? [{ floor: person.clinic.floor, x: person.clinicX }] : [];
     if (place === "call") return person.patient ? [Clinic.bedside(person.patient)] : [];
@@ -414,10 +422,11 @@ const People = {
     if (person.patient) return "call";
     const day = Math.floor(t / MINUTES_PER_DAY);
     const minute = t - day * MINUTES_PER_DAY;
+    // Playing at an Arcade, or on the way to one. (Over as soon as
+    // arcade.js says so, and never planned over a dinner.)
+    if (person.arcadeRoom) return "arcade";
     // A resident or guest at a restaurant for dinner tonight.
-    if (person.dinnerRoom && person.dinnerDay === day && minute >= person.dinnerAt && minute < person.dinnerAt + person.dinnerMinutes) {
-      return "restaurant";
-    }
+    if (person.dinnerRoom && person.dinnerDay === day && Restaurants.isDinnerTime(person, t)) return "restaurant";
     // A resident or guest at a Snack Bar for lunch today.
     if ((person.role === "resident" || person.role === "guest") && SnackBars.wantsSnack(person, t, day)) return "snack";
     // A guest is in their room, unless they're out for the day's outing.
@@ -473,9 +482,12 @@ const People = {
         // Seen at the clinic, or done with a house call.
         if (person.state === "atClinic") Clinic.finishVisit(person);
         if (person.state === "onCall") Clinic.finishCall(person);
+        if (person.state === "playing") Arcades.finish(person);
         // A maker at work whose lunch break has come round decides where
         // to eat.
         if (person.role === "maker" && (person.state === "inRoom" || person.state === "atClinic") && !person.movingIn && !person.movingOut) Cafes.planLunch(person, now);
+        // ...and one whose day is over, whether to play on the way home.
+        if (person.role === "maker" && person.state === "inRoom" && !person.movingIn && !person.movingOut) Arcades.planAfterWork(person, now);
         // A resident or guest at home whose lunchtime or dinner time has
         // come decides whether to eat out today. (A guest still on their
         // way in to check in isn't home yet.)
@@ -483,6 +495,7 @@ const People = {
         if (diner && person.state === "inRoom" && !person.movingIn && !person.movingOut) {
           SnackBars.planSnack(person, now);
           Restaurants.planDinner(person, now);
+          Arcades.planEvening(person, now); // after dinner's been thought of
         }
         // Done browsing: pay (or not) on the way out, and maybe stop for a
         // snack on the way.
@@ -497,11 +510,11 @@ const People = {
         if (person.role === "housekeeper" && !person.movingIn && !person.movingOut) Housekeeping.planWork(person, now);
         const here = this.whereIs(person);
         const want = this.desiredLocation(person, now);
-        // From a hotel room that's been cleaned (or an incident dealt with,
+        // From an Arcade, or a hotel room that's been cleaned (or an incident dealt with,
         // the clinic or a house call), the next trip starts where they're
         // standing: the job they were on is done.
         if (want !== here) {
-          if (["cleaning", "atIncident", "atClinic", "onCall"].includes(person.state)) this.startTrip(person, want, { floor: person.floor, x: person.x }, true);
+          if (["playing", "cleaning", "atIncident", "atClinic", "onCall"].includes(person.state)) this.startTrip(person, want, { floor: person.floor, x: person.x }, true);
           else this.startTrip(person, want);
         }
       } else {
@@ -531,7 +544,7 @@ const People = {
 
   // Plan a route and set off, from where they are (or `from`, when
   // re-routing mid-trip) to `target`: "room", "cafe", "restaurant",
-  // "snack", "cleaning", "incident", "clinic", "call" or "offsite". Coming in, you appear at a lobby; going out, you head for
+  // "snack", "arcade", "cleaning", "incident", "clinic", "call" or "offsite". Coming in, you appear at a lobby; going out, you head for
   // one and vanish when you reach it.
   startTrip(person, target, from, freshTrip = false) {
     const starts = from ? [from] : this.pointsFor(person, this.whereIs(person));
@@ -557,6 +570,13 @@ const People = {
         else Clinic.dropCall(person, false);
         if (from) this.startTrip(person, this.desiredLocation(person, Clock.totalMinutes), from, freshTrip);
         else person.idleUntil = Clock.totalMinutes + RETRY_MINUTES;
+        return;
+      }
+      // The same goes for an Arcade: no game tonight, and nothing to be
+      // stressed about.
+      if (target === "arcade") {
+        Arcades.forget(person);
+        if (from) this.startTrip(person, this.desiredLocation(person, Clock.totalMinutes), from, freshTrip);
         return;
       }
       if (from) person.state = "offsite";
@@ -650,7 +670,7 @@ const People = {
   },
 
   finishTrip(person) {
-    const states = { room: "inRoom", cafe: "eating", restaurant: "eating", snack: "eating", cleaning: "cleaning", incident: "atIncident", clinic: "atClinic", call: "onCall" };
+    const states = { room: "inRoom", cafe: "eating", restaurant: "eating", snack: "eating", arcade: "playing", cleaning: "cleaning", incident: "atIncident", clinic: "atClinic", call: "onCall" };
     person.state = states[person.target] || "offsite";
     person.route = null;
     person.lastTripWaitMinutes = person.tripWaitMinutes;
@@ -698,6 +718,11 @@ const People = {
       person.floor = person.snackRoom.floor;
       person.x = person.seatX;
       SnackBars.onSnackerArrived(person);
+    }
+    if (person.target === "arcade" && person.arcadeRoom) {
+      person.floor = person.arcadeRoom.floor;
+      person.x = person.arcadeX;
+      Arcades.onArrived(person);
     }
     if (person.target === "cleaning") {
       person.floor = person.job.floor;

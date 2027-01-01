@@ -10,8 +10,8 @@
 // half the $20,000 it cost (rooms.js: parkingSpaces, roomCost).
 //
 // Drivers are visitors like shoppers, the lunch crowd and diners (shops.js
-// sends them), and come on top of them: every shop, café, restaurant and
-// Snack Bar gets DRIVER_SHARE as many again by car, with the same rushes. A driver
+// sends them), and come on top of them: every shop, café, restaurant,
+// Snack Bar and Arcade gets DRIVER_SHARE as many again by car, with the same rushes. A driver
 // comes only if a car park has a free space and a way through to where
 // they're going; with several, they use the one with the easiest trip,
 // and if even that's too far they don't come (MAX_VISITOR_TRIP_COST,
@@ -134,7 +134,7 @@ const Parking = {
     }
     if (!this._reaches.has(carPark.id)) {
       const goals = World.rooms
-        .filter((room) => isStorefront(room))
+        .filter((room) => drawsVisitors(room))
         .map((room) => ({ floor: room.floor, x: room.tileStart + roomWidth(room) / 2 }));
       const start = [this.middle(carPark)];
       this._reaches.set(carPark.id, goals.length > 0 && Routing.plan(start, goals) !== null);
@@ -280,7 +280,7 @@ const Parking = {
   // residents doesn't want any, and nobody travels to it.)
   warning(carPark) {
     if (carPark.forResidents) return null;
-    if (!World.rooms.some((room) => isStorefront(room))) {
+    if (!World.rooms.some((room) => drawsVisitors(room))) {
       return "Drivers come to shops, cafés, restaurants and Snack Bars: build one for them to visit.";
     }
     if (!this.reachesAnything(carPark)) {

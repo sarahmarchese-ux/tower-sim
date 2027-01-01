@@ -446,6 +446,7 @@ const Incidents = {
       if (p.movingOut) return false;
       if (p.state === "inRoom") return p.room === room;
       if (p.state === "atClinic") return p.clinic === room;
+      if (p.state === "playing") return p.arcadeRoom === room;
       if (p.state !== "eating") return false;
       return (p.role === "maker" ? p.lunchCafe : p.target === "snack" ? p.snackRoom : p.dinnerRoom) === room;
     });

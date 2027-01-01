@@ -40,6 +40,12 @@
 // none of those. Its visitors are shoppers in a piece of lobby (`atMarket`,
 // with `doorX`, the way they come in or go out).
 //
+// Someone with an evening at an Arcade (arcade.js) has `arcadeDay` and, as it
+// goes along, `arcadeAt`, `arcadeRoom` (saved as an id), `arcadeX`,
+// `arcadeDoneAt` and `lateDinner`. The arcade itself has its `till`,
+// `takenYesterday` and the day's count of who `played`. All are left out until
+// there's something to say.
+//
 // Incidents (milestone 16) work the same way. `incidents` holds when they
 // begin, today's roll of the dice and the one happening now, if any, with
 // its rooms (or, for a stuck elevator, its shaft) and guard as ids; it's left out until the notice that starts the
@@ -76,7 +82,7 @@ const TAB_ID_KEY = "tower-sim-tab";
 // What a saved person or elevator car can be doing (see people.js and
 // elevators.js), and the most game time a save can hold (about 190
 // years), so a damaged clock can't make the game tally a million midnights.
-const PERSON_STATES = ["offsite", "inRoom", "eating", "cleaning", "atIncident", "atClinic", "onCall", "walking", "onStairs", "waitingForElevator", "riding"];
+const PERSON_STATES = ["offsite", "inRoom", "eating", "playing", "cleaning", "atIncident", "atClinic", "onCall", "walking", "onStairs", "waitingForElevator", "riding"];
 const TRAVELLING_STATES = ["walking", "onStairs", "waitingForElevator", "riding"];
 const CAR_STATES = ["idle", "moving", "doors"];
 const MAX_SAVED_MINUTES = 1e8;
@@ -190,6 +196,8 @@ const SaveGame = {
           // saves back exactly as it was.
           snackRoom: undefined,
           snackRoomId: p.snackRoom ? p.snackRoom.id : undefined,
+          arcadeRoom: undefined,
+          arcadeRoomId: p.arcadeRoom ? p.arcadeRoom.id : undefined,
           job: undefined,
           jobId: p.job ? p.job.id : null,
           cleaningAt: undefined, // the job, while they're at it (see load)
@@ -358,6 +366,9 @@ const SaveGame = {
         const today = room.today;
         check(today === undefined || (type === ROOM_TYPES.clinic && today && isInt(today.day) && [today.seen, today.calls, today.visits, today.nextVisitAt].every(Number.isFinite) &&
           (today.callAt === null || Number.isFinite(today.callAt))), "a clinic's notes for the day are damaged");
+        const { played } = room;
+        check(played === undefined || (type === ROOM_TYPES.arcade && played && isInt(played.day) && [played.maker, played.resident, played.guest, played.visitor].every((n) => isInt(n) && n >= 0)), "who has played at an arcade is damaged");
+        check(type !== ROOM_TYPES.arcade || [room.till ?? 0, room.takenYesterday ?? 0].every((n) => Number.isFinite(n) && n >= 0), "an arcade's takings are damaged");
         check(room.upkeepDue === undefined || (room.upkeepDue === true && !!type.openSky), "a roof garden's upkeep note is damaged");
         check(room.closed === undefined || (room.closed && Number.isFinite(room.closed.until) && known(CLOSED_FOR, room.closed.why)), "when a room opens again is damaged");
         check(room.cleanersAt === undefined || (Number.isFinite(room.cleanersAt) && room.needsCleaning === true && type.tenants > 0), "when cleaners come to a wet room is damaged");
@@ -376,7 +387,7 @@ const SaveGame = {
       const personIds = new Set();
       const patients = new Map(); // nurse -> their patient's id
       const people = data.people.list.map((saved) => {
-        const { roomId, lunchCafeId, dinnerRoomId, snackRoomId, jobId, parkingId, clinicId, patientId, ...person } = saved;
+        const { roomId, lunchCafeId, dinnerRoomId, snackRoomId, arcadeRoomId, jobId, parkingId, clinicId, patientId, ...person } = saved;
         person.room = roomsById.get(roomId);
         if (!person.room) throw new Error("a person's room is missing");
         check(isInt(person.id) && person.id > 0 && !personIds.has(person.id), "a person has a missing or repeated id");
@@ -395,6 +406,14 @@ const SaveGame = {
         }
         check(person.role === "medic" || (patientId === undefined && person.state !== "onCall" && person.target !== "call"), "someone who isn't a nurse is on a house call");
         if (patientId !== undefined) patients.set(person, patientId);
+        // An arcade they're playing at or on their way to.
+        check([person.arcadeDay, person.arcadeAt, person.arcadeDoneAt].every((n) => n === undefined || Number.isFinite(n)), "someone's plan for an arcade is damaged");
+        check(person.lateDinner === undefined || (person.lateDinner && isInt(person.lateDinner.day) && Number.isFinite(person.lateDinner.at)), "someone's late dinner is damaged");
+        if (arcadeRoomId !== undefined) {
+          person.arcadeRoom = roomsById.get(arcadeRoomId);
+          check(person.arcadeRoom && person.arcadeRoom.type === "arcade" && Number.isFinite(person.arcadeX) && ["maker", "resident", "guest"].includes(person.role), "the arcade someone is playing at is missing");
+        }
+        check(arcadeRoomId !== undefined || !(person.target === "arcade" && person.route), "someone is on their way to an arcade that's missing");
         // Someone on their way somewhere needs a route, along shafts and
         // stairs that exist. (Any they've already been on may have been
         // demolished since.)

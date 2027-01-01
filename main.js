@@ -26,6 +26,7 @@ function advanceSimulation(minutes) {
     Decorations.seat(); // before People counts who waited sitting down
     People.update(step);
     Shops.update();
+    Arcades.update(); // after Shops has sent visitors: turns back anyone not there by closing
     Decorations.update(); // the murals' visitors
     Market.update(); // after People, so the last to finish have paid by closing
     Hotels.update();
