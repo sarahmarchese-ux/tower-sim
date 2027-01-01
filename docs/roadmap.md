@@ -110,6 +110,7 @@ Somewhere to have fun, decided on 2026-12-31:
   and go home less stressed, and makers can stop in after work on their way
   down to the lobby; visitors from outside pay to play. It may be
   noisy, as a woodshop is.
+  Drafted in [arcade-plan.md](arcade-plan.md).
 - **A cinema**, after the arcade, as a 4★ perk (decided on 2027-01-01). It's big, perhaps two
   floors tall, with a couple of showings a night, so its crowd arrives
   and leaves all at once.
