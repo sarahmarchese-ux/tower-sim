@@ -16,7 +16,7 @@
 // weekly rent to what it owes (so a studio that moved in on Thursday pays
 // for Thursday to Sunday), each shop's takings for the day are banked (see
 // shops.js; cafés, restaurants and Snack Bars too), each hotel room with guests in it earns its night (see
-// hotels.js), and each elevator's upkeep and each staffed service room's
+// hotels.js), and each elevator's and amenity's upkeep and each staffed service room's
 // wages (Housekeeping, Security and the Clinic; rooms.js `wagesPerDay`, and security.js
 // for when an office pays only half) are paid. Once a week,
 // at midnight at the end of Sunday, is payday: everything owed comes in at
@@ -209,6 +209,14 @@ const Economy = {
       if (!upkeepPerDay) continue;
       World.money -= upkeepPerDay;
       this.popup(t.tileStart + TRANSIT_TYPES[t.kind].width / 2, t.floorBottom, `-${World.formatMoney(upkeepPerDay)}`, "#ff9d9d");
+    }
+
+    // Amenities (amenities.js) have no staff to wait for.
+    for (const room of World.rooms) {
+      const { upkeepPerDay } = ROOM_TYPES[room.type];
+      if (!upkeepPerDay) continue;
+      World.money -= upkeepPerDay;
+      this.popupOverRoom(room, `Upkeep -${World.formatMoney(upkeepPerDay)}`, "#ff9d9d");
     }
 
     // Service rooms pay their staff every day, once they've been hired.

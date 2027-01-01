@@ -52,6 +52,10 @@ const UI = {
       if (warning) this.addWarning(tip, warning);
       const wanted = Parking.residentsNote(room);
       if (wanted) this.addLine(tip, wanted);
+    } else if (room && ROOM_TYPES[room.type].helps && !Pointer.dragging) {
+      tip.textContent = Amenities.describe(room);
+      const warning = Amenities.warning(room);
+      if (warning) this.addWarning(tip, warning);
     } else if (tenanted && !Pointer.dragging) {
       tip.textContent = this.describeRoom(room);
       if (!Routing.isReachable(room)) this.addWarning(tip, "! " + this.unreachableAdvice(room));
@@ -284,6 +288,8 @@ const UI = {
     if (reach) parts.push(reach);
     const space = room.type === "condo" && Parking.describeCondo(room);
     if (space) parts.push(space);
+    const amenity = Amenities.describeRoom(room);
+    if (amenity) parts.push(amenity);
     if (type.role === "resident" || type.role === "guest") {
       // Studios are only noisy while their makers work, and restaurants
       // while they serve dinner, so show those too.

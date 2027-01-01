@@ -421,7 +421,7 @@ try {
     await dragAcross([0, -1], [39, -1]);
     check(!(await page.evaluate(() => World.floors.has(-1) && World.floors.get(-1).size > 0)), "a basement was dug before 3★");
     check((await page.evaluate(() => World.money)) === before, "a refused basement cost money");
-    for (const tool of ["parking", "snackbar", "clinic"]) {
+    for (const tool of ["parking", "snackbar", "clinic", "commonRoom"]) {
       check(await page.evaluate((t) => document.querySelector(`#toolbar button[data-tool="${t}"]`).classList.contains("locked"), tool), `${tool} isn't locked before 3★`);
     }
 
@@ -441,7 +441,7 @@ try {
     });
     check(stars.without === 2, `3★ was given without a staffed Security office (${stars.without}★)`);
     check(stars.with === 3, `300 people with both service rooms staffed didn't make 3★ (${stars.with}★)`);
-    check(/3-star!.*Basements, Parking, the Snack Bar and the Clinic unlock/.test(stars.banner), `no 3★ banner: "${stars.banner}"`);
+    check(/3-star!.*Basements, Parking, the Snack Bar, the Clinic and the Makers' Common Room unlock/.test(stars.banner), `no 3★ banner: "${stars.banner}"`);
     check(/In a week, each sold condo will expect a parking space/.test(stars.banner), "the 3★ banner didn't give notice of resident parking");
 
     // The checklist moves on to 4★: people, and how high the tower stands.
@@ -1164,6 +1164,95 @@ try {
       Object.assign(Ratings, { stars: kept.stars });
       World.money = kept.money;
       Camera.y = kept.y;
+    }, before);
+    await page.mouse.move(5, 5);
+    await settle();
+  });
+
+  await step("a Makers' Common Room at 3★ and a Residents' Lounge at 4★", async () => {
+    // They go on a 6F of their own, built for this step and taken down after
+    // it. That's in reach of the studios and the condo on 3F, but not 2F's.
+    const before = await page.evaluate(() => {
+      const kept = { stars: Ratings.stars, money: World.money, y: Camera.y, speed: Clock.speed };
+      World.money += 400000;
+      World.buildFloorRun(5, 0, 39);
+      Camera.y -= 3 * Grid.FLOOR_HEIGHT;
+      return kept;
+    });
+    const expected = await page.evaluate(() => {
+      const near = World.rooms.filter((r) => r.floor >= 2 && r.floor <= 8);
+      return { condos: near.filter((r) => r.type === "condo").length, studios: near.filter((r) => ROOM_TYPES[r.type].role === "maker").length };
+    });
+    check(expected.condos === 1 && expected.studios === 1, `6F has ${expected.condos} condos and ${expected.studios} studios in reach, not one of each`);
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const at = await spot(tile, floor);
+      await page.mouse.move(at.x, at.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      return page.textContent("#tooltip");
+    };
+    // The colour of a spot on the canvas that has nothing but sky behind it.
+    const sky = (floor) => page.evaluate((floor) => {
+      draw();
+      const y = Camera.worldToScreenY(Grid.floorToY(floor)) - Grid.FLOOR_HEIGHT / 2;
+      return [...ctx.getImageData(canvas.width - 30, y, 1, 1).data].join();
+    }, floor);
+    const builtOn6F = () => page.evaluate(() => World.rooms.filter((r) => r.floor === 5).map((r) => `${r.type}:${r.tileStart}`).sort().join(" "));
+    const locked = (tool) => page.evaluate((t) => document.querySelector(`#toolbar button[data-tool="${t}"]`).classList.contains("locked"), tool);
+
+    // The common room is open at 3★. Aiming it says who it would reach, and
+    // shades those floors; on the ground floor it's refused.
+    await page.evaluate(() => UI.setSpeed(0)); // so the sky doesn't change colour
+    check(!(await locked("commonRoom")) && (await locked("lounge")), "at 3★ the Common Room should be open and the Lounge locked");
+    await page.mouse.move(5, 5);
+    await settle();
+    const plain = await sky(5);
+    await pickTool("commonRoom");
+    let tip = await tipAt(12, 0); // over the lobby, which has no tooltip of its own
+    check(/^The ground floor is for the lobby.*build Makers' Common Rooms on 2F or higher$/.test(tip), `aiming a common room at 1F says "${tip}"`);
+    tip = await tipAt(2, 5);
+    check(/^Makers' Common Room: \$40,000 · reaches 3F–6F: 1 studio/.test(tip), `aiming a common room at 6F says "${tip}"`);
+    check((await sky(5)) !== plain, "aiming a common room doesn't shade the floors it would reach");
+    let money = await page.evaluate(() => World.money);
+    await clickAt(2, 5);
+    check(money - (await page.evaluate(() => World.money)) === 40000, "a common room didn't cost $40,000");
+
+    // The lounge says how to unlock it, and then goes up beside it.
+    await pickTool("lounge");
+    tip = await tipAt(18, 5);
+    check(tip === "Residents' Lounges unlock at 4★: grow the tower to 600 people, 15 floors high", `aiming a lounge at 3★ says "${tip}"`);
+    await clickAt(18, 5);
+    check((await builtOn6F()) === "commonRoom:2", `6F has ${await builtOn6F()} after a locked lounge was clicked`);
+    await page.evaluate(() => (Ratings.stars = 4));
+    await settle();
+    check(!(await locked("lounge")), "the Lounge is still locked at 4★");
+    money = await page.evaluate(() => World.money);
+    await clickAt(18, 5);
+    await page.keyboard.press("Escape");
+    check(money - (await page.evaluate(() => World.money)) === 250000, "a lounge didn't cost $250,000");
+    check((await builtOn6F()) === "commonRoom:2 lounge:18", `6F has ${await builtOn6F()}`);
+
+    // What each says, and what the rooms they reach (and don't) say.
+    tip = await tipAt(20, 5);
+    check(/^Residents' Lounge · reaches 3F–6F: 1 condo.* rest 1\.5× as fast · \$5,000 a day to run/.test(tip), `the lounge's tooltip reads "${tip}"`);
+    check((await sky(5)) !== plain, "hovering a lounge doesn't shade the floors it reaches");
+    tip = await tipAt(4, 5);
+    check(/^Makers' Common Room · reaches 3F–6F: 1 studio.* rest 2× as fast · \$500 a day to run/.test(tip), `the common room's tooltip reads "${tip}"`);
+    tip = await tipAt(12, 2);
+    check(/Residents' Lounge in reach: rests 1\.5× as fast/.test(tip), `the condo's tooltip reads "${tip}"`);
+    tip = await tipAt(5, 2);
+    check(/Makers' Common Room in reach: rests 2× as fast/.test(tip), `the jewellery studio's tooltip reads "${tip}"`);
+    tip = await tipAt(6, 1);
+    check(/no Makers' Common Room within 3 floors/.test(tip), `the sewing studio on 2F says "${tip}"`);
+
+    // Put the tower back as it was for the steps after.
+    await page.evaluate((kept) => {
+      for (let tile = 0; tile < 40; tile++) while (World.demolishAt(5, tile).ok);
+      Ratings.stars = kept.stars;
+      World.money = kept.money;
+      Camera.y = kept.y;
+      UI.setSpeed(kept.speed);
     }, before);
     await page.mouse.move(5, 5);
     await settle();

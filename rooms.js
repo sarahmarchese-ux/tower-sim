@@ -56,10 +56,17 @@
 // (`shifts`), who look after people hurt in an incident and a few of the most
 // stressed. Its `reach` and `reachTiles` are how far its house calls go.
 //
+// Amenities (amenities.js) help people rest: the Residents' Lounge (4★) those
+// in condos, and the Makers' Common Room (3★) those in studios (`helps`), on
+// its own floor and `reach` floors above and below. `restBonus` is how much
+// faster they rest. They have no tenants or staff, and cost `upkeepPerDay`
+// from the first midnight. Anything that unlocks at 4★ or higher costs more,
+// to build and to run, so the lounge is much the dearer of the two.
+//
 // Basements (milestone 13) can be dug from BASEMENTS_AT_STARS, down to
 // BASEMENT_FLOORS below ground, and digging costs DIG_COST_PER_TILE, twice
 // the cost of floor above ground. Studios, condos and hotel rooms need daylight
-// (`underground: false`), and the Clinic stays above ground too; Parking (parking.js) goes nowhere else
+// (`underground: false`), and the Clinic and amenities stay above ground too; Parking (parking.js) goes nowhere else
 // (`basementOnly`). A car park has `spaces` for drivers' cars, and brings
 // them in on top of the walk-in visitors, or is kept for condo owners'.
 //
@@ -73,7 +80,7 @@
 //
 // The ground floor is the tower's front door, kept for the lobby and for
 // storefronts: studios, condos, hotel rooms, Housekeeping and Security
-// offices and the Clinic (`ground: false`) go on any floor above it. Only building is
+// offices, the Clinic and amenities (`ground: false`) go on any floor above it. Only building is
 // refused: one that an older save has down there stays, and works as ever.
 //
 // Decorations (milestone 14b) are just for looks: planters, benches, murals
@@ -168,6 +175,17 @@ const ROOM_TYPES = {
     wagesPerDay: 2000,
     reach: 5, // floors above and below it a nurse makes house calls to...
     reachTiles: 60, // ...and tiles either side
+  },
+  // Starting numbers, still to be tuned in playtests.
+  lounge: {
+    name: "Residents' Lounge", width: 12, cost: 250000, color: "#e3c7a8", underground: false, ground: false, tenants: 0, noise: 0, unlocksAt: 4,
+    helps: "resident", reach: 3, restBonus: 0.5, // at home in peace, half as fast again
+    upkeepPerDay: 5000,
+  },
+  commonRoom: {
+    name: "Makers' Common Room", width: 12, cost: 40000, color: "#c8cf9e", underground: false, ground: false, tenants: 0, noise: 0, unlocksAt: 3,
+    helps: "maker", reach: 3, restBonus: 1, // at work, twice as fast
+    upkeepPerDay: 500,
   },
   parking: {
     name: "Parking", plural: "Car parks", width: 16, cost: 20000, color: "#9a9a92", tenants: 0, noise: 0, unlocksAt: 3, basementOnly: true,

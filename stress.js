@@ -43,7 +43,9 @@
 //     night (parking.js), once a tower has been 3★ for a week.
 // What takes it away: resting, i.e. being at home in peace, or out of the
 // building; a little every night, a parking space for the condo; and, for a
-// few people a day, a visit to the clinic.
+// few people a day, a visit to the clinic. Residents at home rest faster with
+// a Residents' Lounge in reach, and makers at work with a Makers' Common Room
+// (amenities.js).
 //
 // Each person also keeps a running total of the stress they've gained by
 // cause over the last CAUSE_DAYS days (`stressCauses`: one entry per game
@@ -178,8 +180,16 @@ const Stress = {
           continue;
         }
       }
-      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating") this.add(person, -REST_PER_HOUR * hours);
+      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating") this.add(person, -REST_PER_HOUR * this.restSpeed(person) * hours);
     }
+  },
+
+  // How fast someone resting does it: 1, or more in their own room with an
+  // amenity in reach (amenities.js). Not while there's a fire, a leak or an
+  // accident in it, which is no time to put your feet up.
+  restSpeed(person) {
+    if (person.state !== "inRoom" || Incidents.isHappeningIn(person.room)) return 1;
+    return 1 + Amenities.restBonus(person.room);
   },
 
   // How long a trip feels: stairs and queueing count twice, and having

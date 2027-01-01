@@ -21,16 +21,16 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "grid", "clock", "rooms", "world", "routing", "elevators", "people", "economy", "stress",
-  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
+  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "amenities", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
 ];
 const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf8")).join("\n;\n");
 // The game's objects are top-level `const`s, which a sandbox doesn't expose
 // as properties, so the script hands them over itself.
 const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
-  SnackBars, Hotels, Housekeeping, Security, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
+  SnackBars, Hotels, Housekeeping, Security, Amenities, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
   RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, howToReach, parkingSpaces, roomWidth, roomCost,
-  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, PACES };`;
+  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES };`;
 
 // A new game, with `seed` for its dice.
 function newGame(seed = 1) {
@@ -1630,6 +1630,247 @@ test("an older 3★ save gets the notice and the week's grace once it's played",
   for (const r of G.World.rooms.filter((r) => r.type === "parking").slice(0, 2)) G.Parking.setForResidents(r, true);
   G.run(30); // drivers parked overnight, if any, are gone
   check(G.Parking.shortage().short === 0, "two car parks of 20 aren't enough for 29 condos");
+});
+
+// --- The Residents' Lounge and the Makers' Common Room (docs/amenities-plan.md) ---
+
+// A 12-floor tower with a condo and a studio on each floor from 2F up, far
+// enough apart that no studio can be heard from a condo. Everyone's in, with
+// 50 stress, put there by hand so nothing depends on who happens to be home.
+// A resident or a maker is found by their floor.
+function amenityTower() {
+  const G = newGame();
+  G.money(1e9);
+  G.Ratings.stars = 4;
+  for (let f = 0; f <= 11; f++) G.World.buildFloorRun(f, 0, 99);
+  build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
+  build(G, G.World.placeTransit("elevator", 4, 0, 11), "an elevator");
+  const people = { condo: new Map(), pottery: new Map() };
+  for (let f = 1; f <= 11; f++) {
+    for (const [type, role, tile] of [["condo", "resident", 10], ["pottery", "maker", 80]]) {
+      build(G, G.World.placeRoom(type, f, tile), `a ${type} on ${f + 1}F`);
+      const home = G.World.roomAt(f, tile);
+      G.World.setRoomStatus(home, "occupied");
+      const person = { id: G.People.nextId++, role, room: home, slot: 0, state: "inRoom", stress: 50, floor: f, x: tile + 2, movingIn: false, movingOut: false };
+      G.People.list.push(person);
+      people[type].set(f, person);
+    }
+  }
+  // How much an hour where they are takes off this person's stress.
+  const hour = (person, change = {}) => {
+    Object.assign(person, { stress: 50, state: "inRoom", ...change });
+    const before = person.stress;
+    G.Stress.update(60);
+    return before - person.stress;
+  };
+  const resident = (f) => people.condo.get(f);
+  const maker = (f) => people.pottery.get(f);
+  // The floors whose people rest at this speed (1 is the usual).
+  const floorsAt = (who, speed) => [...who.entries()].filter(([, p]) => Math.abs(hour(p) - G.REST_PER_HOUR * speed) < 1e-9).map(([f]) => f).join();
+  return { G, hour, resident, maker, condosAt: (speed) => floorsAt(people.condo, speed), studiosAt: (speed) => floorsAt(people.pottery, speed) };
+}
+
+test("the Lounge and the Common Room: their stars, price, size, floors and upkeep", () => {
+  const { G } = amenityTower();
+  const reason = (type, floor, tile = 30) => G.World.canPlaceRoom(type, floor, tile).reason;
+  G.Ratings.stars = 2;
+  check(reason("commonRoom", 1) === "Makers' Common Rooms unlock at 3★: grow the tower to 300 people, with Housekeeping and a Security office", `at 2★ a common room says "${reason("commonRoom", 1)}"`);
+  G.Ratings.stars = 3;
+  check(G.World.canPlaceRoom("commonRoom", 1, 30).ok, "a common room can't be built at 3★");
+  check(reason("lounge", 1) === "Residents' Lounges unlock at 4★: grow the tower to 600 people, 15 floors high", `at 3★ a lounge says "${reason("lounge", 1)}"`);
+  G.Ratings.stars = 4;
+  build(G, G.World.buildFloorRun(-1, 0, 99), "a basement");
+  for (const [type, name, cost, upkeep] of [["lounge", "Residents' Lounges", 250000, 5000], ["commonRoom", "Makers' Common Rooms", 40000, 500]]) {
+    check(reason(type, 0) === `The ground floor is for the lobby, shops, cafés, restaurants and Snack Bars: build ${name} on 2F or higher`, `on the ground floor: "${reason(type, 0)}"`);
+    check(reason(type, -1) === `${name} go above ground: build one on 2F or higher`, `in a basement: "${reason(type, -1)}"`);
+    let before = G.World.money;
+    build(G, G.World.placeRoom(type, 1, 30), name);
+    check(before - G.World.money === cost, `${name} cost ${before - G.World.money}`);
+    check(G.World.roomAt(1, 41)?.type === type && !G.World.roomAt(1, 42), `${name} aren't 12 tiles wide`);
+    check(!G.World.canPlaceTransit("elevator", 35, 0, 3).ok, `an elevator can go through ${name}`);
+
+    // Run from the first midnight, with nobody to hire.
+    const midnight = () => {
+      const money = G.World.money;
+      G.Economy.lastTallyDay = 1;
+      G.Economy.tally();
+      return money - G.World.money;
+    };
+    const withIt = midnight();
+    before = G.World.money;
+    build(G, G.World.demolishAt(1, 30), `demolishing ${name}`);
+    check(G.World.money - before === cost / 2, `demolishing ${name} refunded ${G.World.money - before}`);
+    const without = midnight();
+    check(withIt - without === upkeep, `${name} cost ${withIt - without} a day to run`);
+  }
+});
+
+test("residents rest 1.5x as fast with a Lounge in reach and makers 2x with a Common Room, 3 floors either way", () => {
+  const { G, condosAt, studiosAt } = amenityTower();
+  const all = "1,2,3,4,5,6,7,8,9,10,11";
+  check(condosAt(1) === all && studiosAt(1) === all, "someone rests faster with nothing built");
+
+  build(G, G.World.placeRoom("lounge", 5, 50), "a lounge on 6F");
+  check(condosAt(1.5) === "2,3,4,5,6,7,8" && condosAt(1) === "1,9,10,11", `a lounge on 6F helps condos on floors ${condosAt(1.5)}`);
+  check(studiosAt(1) === all, "a lounge helps makers");
+  build(G, G.World.placeRoom("commonRoom", 6, 50), "a common room on 7F");
+  check(studiosAt(2) === "3,4,5,6,7,8,9" && studiosAt(1) === "1,2,10,11", `a common room on 7F helps studios on floors ${studiosAt(2)}`);
+  check(condosAt(1.5) === "2,3,4,5,6,7,8", "a common room changed what the lounge does");
+
+  // Two that overlap count once; each still does its own floors.
+  build(G, G.World.placeRoom("lounge", 7, 50), "a second lounge, on 8F");
+  check(condosAt(1.5) === "2,3,4,5,6,7,8,9,10" && condosAt(1) === "1,11", `lounges on 6F and 8F help ${condosAt(1.5)}`);
+  build(G, G.World.placeRoom("commonRoom", 6, 64), "a second common room on 7F");
+  check(studiosAt(2) === "3,4,5,6,7,8,9", "two common rooms on a floor don't count once");
+
+  // Demolishing one leaves the other's.
+  build(G, G.World.demolishAt(5, 50), "demolishing the 6F lounge");
+  check(condosAt(1.5) === "4,5,6,7,8,9,10", `with the 6F one gone, the 8F lounge helps ${condosAt(1.5)}`);
+  build(G, G.World.demolishAt(7, 50), "demolishing the 8F lounge");
+  check(condosAt(1) === all, "a demolished lounge still helps");
+
+  // Whatever's in reach, rest is never more than twice as fast.
+  G.ROOM_TYPES.commonRoom.restBonus = 5;
+  check(studiosAt(1 + G.MAX_REST_BONUS) === "3,4,5,6,7,8,9" && G.MAX_REST_BONUS === 1, "a bigger bonus isn't held to the most there can be");
+});
+
+test("a Lounge does nothing for people who aren't resting in peace at home", () => {
+  const { G, hour, resident, maker } = amenityTower();
+  build(G, G.World.placeRoom("lounge", 5, 50), "a lounge on 6F");
+  build(G, G.World.placeRoom("commonRoom", 5, 64), "a common room on 6F");
+  const rest = G.REST_PER_HOUR;
+  const is = (amount, expected, what) => check(Math.abs(amount - expected) < 1e-9, `${what}: ${amount} stress off in an hour, expected ${expected}`);
+  const someone = resident(5);
+
+  // Out of the building, or at a restaurant: the usual rest. On the move: none.
+  is(hour(someone, { state: "offsite" }), rest, "a resident who's out");
+  is(hour(someone, { state: "eating" }), rest, "a resident at dinner");
+  is(hour(someone, { state: "walking" }), 0, "a resident on their way home");
+  is(hour(maker(5), { state: "offsite" }), rest, "a maker who's gone home");
+
+  // Noise next door: no rest at all, just the same as without a lounge.
+  build(G, G.World.placeRoom("woodwork", 5, 26), "a woodwork studio next door");
+  const woodworker = { id: 9999, role: "maker", room: G.World.roomAt(5, 26), slot: 0, state: "inRoom", stress: 0, floor: 5, x: 30, movingIn: false, movingOut: false };
+  G.World.setRoomStatus(woodworker.room, "occupied");
+  G.People.list.push(woodworker);
+  const noisy = hour(someone);
+  check(noisy < 0, `a resident beside a woodwork studio lost ${noisy} stress`);
+  build(G, G.World.demolishAt(5, 50), "demolishing the lounge");
+  is(hour(someone), noisy, "the same noise without a lounge");
+  build(G, G.World.placeRoom("lounge", 5, 50), "the lounge again");
+  woodworker.state = "offsite";
+  is(hour(someone), rest * 1.5, "once the noise stops");
+
+  // Hurt: down to 25 faster, but no lower until they're better.
+  someone.hurtUntil = G.Clock.totalMinutes + 3 * G.MINUTES_PER_DAY;
+  is(hour(someone), rest * 1.5, "someone hurt");
+  is(hour(someone, { stress: G.HURT_STRESS + 0.1 }), 0.1, "someone hurt, nearly down to 25");
+  is(hour(someone, { stress: 10 }), 0, "someone hurt and calm");
+  delete someone.hurtUntil;
+
+  // A burst pipe or an accident in their own room is no rest cure; one in
+  // another room is no matter, nor is one right above or beside the lounge.
+  G.Incidents.current = { kind: "burstPipe", room: someone.room, late: false, guard: null };
+  is(hour(someone), rest, "a resident with a burst pipe");
+  is(hour(resident(7)), rest * 1.5, "a resident two floors up from it");
+  G.Incidents.current = { kind: "workshopAccident", room: maker(5).room, late: false, guard: null, story: 0 };
+  is(hour(maker(5)), rest, "a maker with an accident in the studio");
+  is(hour(maker(6)), rest * 2, "a maker a floor up from it");
+  G.Incidents.current = null;
+
+  // A room closed after an incident, or one that's stood empty, is helped
+  // again as soon as there's someone in it.
+  someone.room.closed = { until: G.Clock.totalMinutes + 60, why: "burstPipe" };
+  is(hour(someone, { state: "offsite" }), rest, "a resident staying elsewhere");
+  delete someone.room.closed;
+  is(hour(someone), rest * 1.5, "the same resident back at home");
+});
+
+test("water, smoke and guards pass a Lounge by", () => {
+  const { G, condosAt } = amenityTower();
+  build(G, G.World.placeRoom("lounge", 5, 26), "a lounge beside a condo on 6F");
+  const lounge = room(G, "lounge");
+  build(G, G.World.placeRoom("condo", 6, 26), "a condo above it");
+  build(G, G.World.placeRoom("restaurant", 5, 38), "a restaurant beside it");
+  check(!G.BurstPipes.roomsBelow(G.World.roomAt(6, 26)).includes(lounge), "a burst pipe above closes the lounge");
+  check(!G.KitchenFires.roomsNextDoor(G.World.roomAt(5, 38)).includes(lounge), "smoke spreads to the lounge");
+  // Walking past it, like any room: from the elevator to the far side.
+  const route = G.Routing.plan([{ floor: 5, x: 6 }], [{ floor: 5, x: 60 }], { staff: true });
+  check(route && route.legs.length === 1 && route.legs[0].type === "walk", "a guard can't walk past the lounge");
+  check(condosAt(1.5) === "2,3,4,5,6,7,8", "the lounge isn't helping");
+});
+
+test("nobody makes a trip to a Lounge or a Common Room, and every other trip is the same", () => {
+  const trips = (amenities) => {
+    const G = newGame(5);
+    G.money(1e9);
+    G.Ratings.stars = 4;
+    for (let f = 0; f <= 5; f++) G.World.buildFloorRun(f, 0, 99);
+    build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
+    build(G, G.World.placeTransit("elevator", 4, 0, 5), "an elevator");
+    for (let f = 1; f <= 5; f++) {
+      build(G, G.World.placeRoom("condo", f, 10), "a condo");
+      build(G, G.World.placeRoom("sewing", f, 60), "a studio");
+    }
+    build(G, G.World.placeRoom("cafe", 1, 30), "a café");
+    if (amenities) for (const type of ["lounge", "commonRoom"]) build(G, G.World.placeRoom(type, 3, type === "lounge" ? 28 : 42), type);
+    const log = [];
+    const finished = G.Stress.onTripFinished.bind(G.Stress);
+    G.Stress.onTripFinished = (p, ...times) => {
+      log.push(`${p.role} ${p.target} ${times.join(" ")}`);
+      return finished(p, ...times);
+    };
+    G.run(3 * G.MINUTES_PER_DAY);
+    return { log, strays: G.People.list.filter((p) => ["lounge", "commonRoom"].includes(p.room.type)).length };
+  };
+  const without = trips(false);
+  const withThem = trips(true);
+  check(without.log.length > 50, `only ${without.log.length} trips were made`);
+  check(withThem.strays === 0, "someone belongs to a lounge or a common room");
+  check(withThem.log.join("\n") === without.log.join("\n"), "the trips people make changed");
+});
+
+test("what a Lounge, a Common Room, a condo and a studio say about it, and a save", () => {
+  const { G, condosAt } = amenityTower();
+  const condo = G.World.roomAt(1, 10);
+  const studio = G.World.roomAt(1, 80);
+  check(G.Amenities.describeRoom(condo) === "no Residents' Lounge within 3 floors", `a condo without one says "${G.Amenities.describeRoom(condo)}"`);
+  check(G.Amenities.describeRoom(studio) === "no Makers' Common Room within 3 floors", `a studio without one says "${G.Amenities.describeRoom(studio)}"`);
+  G.Ratings.stars = 3;
+  check(G.Amenities.describeRoom(condo) === null, "a condo asks for a lounge before they unlock");
+  G.Ratings.stars = 4;
+
+  build(G, G.World.placeRoom("lounge", 4, 50), "a lounge on 5F");
+  build(G, G.World.placeRoom("commonRoom", 10, 50), "a common room on 11F");
+  const lounge = room(G, "lounge");
+  check(G.Amenities.describeRoom(condo) === "Residents' Lounge in reach: rests 1.5× as fast at home in peace", `a condo with one says "${G.Amenities.describeRoom(condo)}"`);
+  check(G.Amenities.describeRoom(G.World.roomAt(9, 80)) === "Makers' Common Room in reach: rests 2× as fast at work", "a studio doesn't say it has one");
+  check(G.Amenities.describeRoom(lounge) === null && G.Amenities.describeRoom(room(G, "lobby")) === null, "a lobby or a lounge says whether it has one");
+  check(G.Amenities.describe(lounge) === "Residents' Lounge · reaches 2F–8F: 7 condos · residents at home there rest 1.5× as fast · $5,000 a day to run · nobody has to visit it", `the lounge says "${G.Amenities.describe(lounge)}"`);
+  check(/reaches 8F–12F: 5 studios · makers at work there rest 2×.*\$500 a day/.test(G.Amenities.describe(room(G, "commonRoom"))), `the common room says "${G.Amenities.describe(room(G, "commonRoom"))}"`);
+  check(G.Amenities.warning(lounge) === null, `the lounge warns "${G.Amenities.warning(lounge)}"`);
+
+  // An empty condo still counts, and says so. A second that reaches nobody
+  // new says that too.
+  G.World.setRoomStatus(condo, "vacant");
+  check(/: 7 condos \(1 empty\) /.test(G.Amenities.describe(lounge)), `with an empty condo it says "${G.Amenities.describe(lounge)}"`);
+  build(G, G.World.placeRoom("lounge", 4, 64), "a second lounge on 5F");
+  check(/^Another Residents' Lounge reaches all of these condos already/.test(G.Amenities.warning(lounge)), `two side by side warn "${G.Amenities.warning(lounge)}"`);
+  const planned = G.Amenities.roomsReached({ type: "lounge", floor: 7 });
+  check(planned.rooms.length === 7 && planned.shared === 4, `one planned on 8F would reach ${planned.rooms.length} condos, ${planned.shared} of them already reached`);
+
+  const strip = (text) => JSON.stringify({ ...JSON.parse(text), savedAt: 0 });
+  const before = condosAt(1.5);
+  for (const home of G.World.rooms.filter((r) => r.type === "condo")) G.World.demolishAt(home.floor, home.tileStart);
+  check(/^No condos within 3 floors, so it helps nobody/.test(G.Amenities.warning(lounge)), `with no condos it warns "${G.Amenities.warning(lounge)}"`);
+  check(before === "1,2,3,4,5,6,7", `the lounges on 5F help ${before}`);
+  G.People.list = []; // (they were put there by hand; the day-85 tower below saves with real ones)
+  const saved = G.SaveGame.exportText();
+  const H = newGame();
+  check(H.SaveGame.load(saved), "a save with a lounge and a common room didn't load");
+  check(strip(H.SaveGame.exportText()) === strip(saved), "a save with a lounge and a common room saves differently once loaded");
+  const studios = H.World.rooms.filter((r) => r.type === "pottery" && H.Amenities.isInReach(r)).map((r) => r.floor).join();
+  check(studios === "7,8,9,10,11", `once loaded, the common room reaches studios on ${studios}`);
 });
 
 // --- Incidents: kitchen fires, and guards who respond (milestone 16) --------
@@ -4327,7 +4568,7 @@ test("4★ needs both 600 people and 15 floors, and is never lost", () => {
   build(G, G.World.buildFloorRun(14, 0, 9), "15F");
   G.Ratings.update();
   check(G.Ratings.stars === 4, `600 people in 15 floors made ${G.Ratings.stars}★, not 4★`);
-  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators and sky lobbies unlock\./.test(banners[0]),
+  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators, sky lobbies and the Residents' Lounge unlock\./.test(banners[0]),
     `the 4★ banner: ${JSON.stringify(banners)}`);
   check(G.Ratings.nextTarget() === null, "there's a target after 4★");
 
@@ -4737,6 +4978,12 @@ test("the day-85 tower with a staff lift, decorations and rent levels plays on",
   build(G, G.World.placeTransit("staffLift", 72, 0, 8), "a staff lift");
   build(G, G.World.placeRoom("planterStrip", 8, 74, 2), "a planter strip beside the staff lift");
   build(G, G.World.placeRoom("parking", -1, -68, 8), "2 bays of parking");
+  // A common room, and (with a star lent for it) a lounge, on a floor of their own at the end of 10F.
+  build(G, G.World.buildFloorRun(9, 80, 103), "floor for the amenities");
+  build(G, G.World.placeRoom("commonRoom", 9, 80), "a common room");
+  G.Ratings.stars = 4;
+  build(G, G.World.placeRoom("lounge", 9, 92), "a lounge");
+  G.Ratings.stars = 3;
   for (const r of G.World.rooms.filter((r) => r.floor === 9 && G.ROOM_TYPES[r.type].role === "maker")) G.Economy.setRentLevel(r, "low");
   for (const r of G.World.rooms.filter((r) => r.floor === 6 && (r.type === "single" || r.type === "twin"))) G.Economy.setRentLevel(r, "high");
   const day = G.Clock.day;
