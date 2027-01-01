@@ -177,6 +177,19 @@ So waits don't move, and neither room pays for itself: two of each cost
 $77,000 a week to run, and the tower is $63,000–86,000 a week worse off on
 average. They buy calmer people, not money.
 
+**The day-103 tower** (4★, 14 floors, about 390 tiles wide, 70 condos and 178
+studios), with lounges on 4F and 11F and common rooms on 5F and 12F. Together
+they reach everybody, for $580,000 and $11,000 a day. Averages of mornings 3
+to 7 of a week, three runs each. The last row only marks who would be in
+reach (two runs), with two of each in their best places and a limit of 60
+tiles either side: 50 of 70 condos and 95 of 178 studios.
+
+| | Makers' stress | Makers in the red | Residents' stress | Residents in the red | Elevator wait |
+| --- | --- | --- | --- | --- | --- |
+| None | 29–30 | 20–24% | 26–28 | 15–18% | 9.1 minutes |
+| Two of each, as built | 24–25 | 17–19% | 20–21 | 11–12% | 9.1 minutes |
+| Two of each, with a 60-tile limit | 26–27 | 18–20% | 21 | 10–11% | 9.1 minutes |
+
 **They don't make up for bad elevators.** The same two towers with their three
 tallest elevators that could be spared knocked down, two runs each:
 
