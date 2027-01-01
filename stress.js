@@ -45,7 +45,8 @@
 // building; a little every night, a parking space for the condo; and, for a
 // few people a day, a visit to the clinic. Residents at home rest faster with
 // a Residents' Lounge in reach, and makers at work with a Makers' Common Room
-// (amenities.js).
+// (amenities.js). Decorations help a little too (decorations.js): a bench
+// eases a wait, a planter speeds a rest and a fountain calms people coming in.
 //
 // Each person also keeps a running total of the stress they've gained by
 // cause over the last CAUSE_DAYS days (`stressCauses`: one entry per game
@@ -166,6 +167,7 @@ const Stress = {
   update(minutes) {
     const hours = minutes / 60;
     this.refreshWorking();
+    Decorations.rest(); // who has a planter's tile (after the noise is known)
     for (const person of People.list) {
       if (person.hurtUntil !== undefined && !this.isHurt(person)) delete person.hurtUntil; // recovered
       if (person.movingIn || person.movingOut) continue;
@@ -185,11 +187,11 @@ const Stress = {
   },
 
   // How fast someone resting does it: 1, or more in their own room with an
-  // amenity in reach (amenities.js). Not while there's a fire, a leak or an
+  // amenity in reach or a planter's tile (amenities.js). Not while there's a fire, a leak or an
   // accident in it, which is no time to put your feet up.
   restSpeed(person) {
     if (person.state !== "inRoom" || Incidents.isHappeningIn(person.room)) return 1;
-    return 1 + Amenities.restBonus(person.room);
+    return 1 + Amenities.restBonus(person.room, person);
   },
 
   // How long a trip feels: stairs and queueing count twice, and having
@@ -200,12 +202,16 @@ const Stress = {
   },
 
   // Returns how long the trip felt, which is what a shopper's mood (and
-  // so their spending) hangs on; see shops.js.
-  onTripFinished(person, tripMinutes, stairsMinutes, waitMinutes) {
+  // so their spending) hangs on; see shops.js. `seatedMinutes` of the wait
+  // were spent on a bench (decorations.js), which takes a little off the
+  // stress it adds, and nothing off what's returned.
+  onTripFinished(person, tripMinutes, stairsMinutes, waitMinutes, seatedMinutes = 0) {
     const felt = this.feltMinutes(person, tripMinutes, stairsMinutes, waitMinutes);
+    const seatEase = 2 * seatedMinutes * BENCH_EASE; // waiting counts twice
+    const stressful = felt - seatEase;
     const amount = person.role === "guest"
-      ? Math.max(0, felt - GUEST_COMFORTABLE_TRIP_MINUTES) * GUEST_TRIP_STRESS_PER_MINUTE
-      : Math.max(0, felt - COMFORTABLE_TRIP_MINUTES);
+      ? Math.max(0, stressful - GUEST_COMFORTABLE_TRIP_MINUTES) * GUEST_TRIP_STRESS_PER_MINUTE
+      : Math.max(0, stressful - COMFORTABLE_TRIP_MINUTES);
     if (amount > 0) {
       // Stairs and queueing count twice towards how long it felt; the rest
       // is time on the move. The comfortable allowance goes on time on the
@@ -216,7 +222,7 @@ const Stress = {
       const comfortable = (person.role === "guest" ? GUEST_COMFORTABLE_TRIP_MINUTES : COMFORTABLE_TRIP_MINUTES) +
         (person.rodeExpress ? EXPRESS_EASE_MINUTES : 0);
       const moving = Math.max(0, tripMinutes - stairsMinutes - waitMinutes);
-      const shares = { trips: Math.max(0, moving - comfortable), stairs: 2 * stairsMinutes, waits: 2 * waitMinutes };
+      const shares = { trips: Math.max(0, moving - comfortable), stairs: 2 * stairsMinutes, waits: 2 * waitMinutes - seatEase };
       const total = shares.trips + shares.stairs + shares.waits;
       for (const cause in shares) {
         if (shares[cause] > 0) this.add(person, (amount * shares[cause]) / total, cause);

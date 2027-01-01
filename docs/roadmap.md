@@ -144,12 +144,12 @@ would cause more stress than it cures.
 To decide when it's scoped: sizes, hours and ticket prices, how much
 stress a visit takes off, and which milestone it belongs to.
 
-## Decorations with a small job (intended, not yet placed)
+## Decorations with a small job (built, to be playtested)
 
-Decorations are for looks. Today they also stop noise, as any gap does, and
-let stairs and elevators through, and in Milestone 16 they stop a fire
-spreading. The idea is to give each a small job as well. Looks come first:
-a tower with none should still do fine.
+Decorations are for looks first, and a tower with none does fine. Each now
+also does a small job. What was built, what was chosen along the way and the
+measurements are in [decorations-plan.md](decorations-plan.md). The rest of
+this section is what was decided beforehand, and the trials behind it.
 
 Decided on 2026-12-31:
 
@@ -166,12 +166,17 @@ Decided on 2026-12-31:
 - **Fountain:** in a lobby, up to 8 people at a time come in through it a
   little calmer (1 stress off).
 
-Suggested, not yet decided:
+Decided on 2027-01-01:
 
 - **Bench:** the seats go to whoever has waited longest, and two benches at
   one elevator count once.
+
+To add later (decided on 2027-01-01), after the jobs above:
+
 - **"Beautifully balanced":** a badge, only for show, for a floor whose
-  decorations match on the left and right.
+  decorations match on the left and right. To decide when it's scoped: how
+  close a match has to be, whether a floor needs a smallest number of
+  decorations, and where the badge shows.
 
 A trial of benches in the day-72 tower, with one 4-seat bench right beside
 each of its 10 public elevators (8 days, two runs each):

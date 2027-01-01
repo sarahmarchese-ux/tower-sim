@@ -95,6 +95,8 @@
 // on arrival all three go to stress.js. `rodeExpress` is there (and true)
 // once they've ridden an express elevator on this trip, which makes the trip
 // feel shorter; it's left out otherwise, so older saves save back the same.
+// So is `tripSeatedMinutes`, the part of the wait spent on a bench
+// (decorations.js).
 
 const WALK_TILES_PER_MINUTE = 3;
 const STAIRS_MINUTES_PER_FLOOR = 2;
@@ -564,10 +566,12 @@ const People = {
     // seat whose café or restaurant has just shut (`freshTrip`).
     if (!from || freshTrip) {
       delete person.rodeExpress;
+      delete person.tripSeatedMinutes;
       person.tripStartedAt = Clock.totalMinutes;
       person.tripWaitMinutes = 0;
       person.tripStairsMinutes = 0;
     }
+    if (!from && person.state === "offsite" && !person.parking) Decorations.onComeIn(person, route.start); // past a fountain, perhaps
     person.route = route;
     person.target = target;
     person.legIndex = 0;
@@ -622,7 +626,10 @@ const People = {
         // Elevator: press the button once, then wait. elevators.js moves us
         // from here, and calls onBoard / onElevatorArrive at the right times.
         if (person.state === "waitingForElevator" || person.state === "riding") {
-          if (person.state === "waitingForElevator") person.tripWaitMinutes += remaining;
+          if (person.state === "waitingForElevator") {
+            person.tripWaitMinutes += remaining;
+            if (Decorations.isSeated(person)) person.tripSeatedMinutes = (person.tripSeatedMinutes || 0) + remaining;
+          }
           return;
         }
         person.state = "waitingForElevator";
@@ -641,11 +648,12 @@ const People = {
     let felt = 0;
     if (!person.movingIn && !person.movingOut) {
       const tripMinutes = Clock.totalMinutes - person.tripStartedAt;
-      felt = Stress.onTripFinished(person, tripMinutes, person.tripStairsMinutes, person.tripWaitMinutes);
+      felt = Stress.onTripFinished(person, tripMinutes, person.tripStairsMinutes, person.tripWaitMinutes, person.tripSeatedMinutes);
     }
     person.tripWaitMinutes = 0;
     person.tripStairsMinutes = 0;
     delete person.rodeExpress;
+    delete person.tripSeatedMinutes;
     if ((person.movingOut || person.role === "shopper") && person.target === "offsite") {
       this.remove(person);
       return;
