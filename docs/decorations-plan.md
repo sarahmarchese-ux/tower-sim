@@ -124,7 +124,8 @@ For both:
 - Nothing is saved. It's worked out when the building changes.
 
 Neither the day-61 tower (13 decorated floors) nor day-85 (none) has a floor
-that earns either ribbon as saved.
+that earns either ribbon as saved. In the day-103 tower, 7F
+earns the ordinary one, for a fountain with a planter strip on each side.
 
 ## Measurements
 
