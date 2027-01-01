@@ -45,6 +45,10 @@ The day-103 tower already has bare floor on 16F, above a sky lobby on 15F, so
 its top floor is 16F and a garden there would reach 11F to 15F, not the 10F to
 14F of the trial.
 
+Built, and tried there on 16F over mornings 3 to 7, three runs each way, the
+average stress of residents on 11F to 14F went from 29–32 to 24–26, and those
+in the red from 16–21% to 14–15%. All residents went from 27–28 to 24–26.
+
 ### As built
 
 - **Top floor** means the highest built floor, bare floor included. It reaches
