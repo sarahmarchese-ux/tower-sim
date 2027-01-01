@@ -49,7 +49,7 @@ express elevators and the Residents' Lounge, and nothing comes after it. Decided
     the floors below, and nobody has to travel to it. Built, to be
     playtested.
   - **A Makers' Market**, a weekend event in the lobby that brings a crowd
-    of shoppers.
+    of shoppers. Built, to be playtested.
   - The garden and the market are planned in [rewards-plan.md](rewards-plan.md),
     agreed on 2027-01-01.
 - 4★ brings more goals to work towards, leading to a 5★.

@@ -32,7 +32,9 @@
 //     milestone 13 some come by car: they start and finish at their car,
 //     in a car park in the basement (`parking`, `space`; parking.js).
 //     From milestone 14 some stop at a Snack Bar on their way out of a
-//     shop, becoming its visitor (`afterShop`; snackbars.js).
+//     shop, becoming its visitor (`afterShop`; snackbars.js). Those who come
+//     for a Makers' Market (market.js) are shoppers whose room is a piece of
+//     lobby (`atMarket`), and a few go on to a shop upstairs (`fromMarket`).
 //   - Hotel guests (milestone 9) are visitors too. hotels.js checks a
 //     party in at a lobby; they stay in their room for a night or a few,
 //     apart from the odd daytime outing (and dinner at a restaurant, if
@@ -291,6 +293,7 @@ const People = {
   },
 
   removeForRoom(room) {
+    if (room.type === "lobby") Market.onLobbyChanged(); // its visitors move to another piece of lobby
     for (const person of this.list.filter((p) => p.room === room)) Elevators.forget(person);
     this.list = this.list.filter((p) => p.room !== room);
     Incidents.onPeopleGone();
@@ -307,6 +310,7 @@ const People = {
   // of the building (not a driver, who leaves by car) may have been heading
   // for where it was, so they work out the way to a lobby as it is now.
   onLobbyRemoved() {
+    Market.onLobbyChanged();
     for (const person of this.list) {
       if (person.route && person.target === "offsite" && !person.parking) this.reroute(person);
     }
@@ -394,6 +398,7 @@ const People = {
     if (place === "call") return person.patient ? [Clinic.bedside(person.patient)] : [];
     if (place === "incident") return Incidents.isResponder(person) ? Incidents.scenes() : [];
     if (person.parking) return [Parking.carPoint(person)]; // a driver comes and goes by car
+    if (person.atMarket) return Market.doorPoints(person); // a walk along the lobby from their stall
     return Routing.lobbyPoints();
   },
 
@@ -482,7 +487,9 @@ const People = {
         // Done browsing: pay (or not) on the way out, and maybe stop for a
         // snack on the way.
         if (person.role === "shopper" && person.state === "inRoom" && person.bought === null && !person.movingOut) {
-          Shops.checkout(person);
+          if (person.atMarket) {
+            if (Market.checkout(person)) continue; // on to a shop upstairs
+          } else Shops.checkout(person);
           if (SnackBars.stopAfterShop(person)) continue;
         }
         // A housekeeper at work finishes the room they're cleaning, and
@@ -500,7 +507,7 @@ const People = {
       } else {
         // A shopper whose trip in has dragged on past the point of buying
         // anything turns back (but not mid-ride or mid-climb).
-        const turnBack = person.role === "shopper" && person.target === "room" && !person.movingOut &&
+        const turnBack = person.role === "shopper" && !person.atMarket && person.target === "room" && !person.movingOut &&
           (person.state === "walking" || person.state === "waitingForElevator") && Shops.shouldGiveUp(person);
         if (turnBack) {
           Shops.giveUp(person);
@@ -529,7 +536,9 @@ const People = {
   startTrip(person, target, from, freshTrip = false) {
     const starts = from ? [from] : this.pointsFor(person, this.whereIs(person));
     const goals = this.pointsFor(person, target);
-    const route = starts.length && goals.length ? Routing.plan(starts, goals, this.planFor(person, target)) : null;
+    const route = !starts.length || !goals.length ? null
+      : person.atMarket ? Market.walk(starts[0], goals[0])
+        : Routing.plan(starts, goals, this.planFor(person, target));
 
     if (!route) {
       // No way through (no lobby, a missing elevator, a gap in the floor...).

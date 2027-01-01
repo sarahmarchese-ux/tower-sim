@@ -15,7 +15,7 @@
 // pipes, the rooms they drip on and the puddles they leave, and workshop
 // accidents, each craft's in its own way, and stuck elevators (milestone 16),
 // and the Residents' Lounge, the Makers' Common Room, the Rooftop Garden and
-// the floors they reach.
+// the floors they reach, and the stalls of a Makers' Market in the lobby.
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -43,6 +43,7 @@ function draw() {
   drawGroundHighlight(w, h);
   drawBuiltFloors(w, h);
   drawRooms(w, h);
+  drawMarket(w, h); // behind the shafts and the people
   drawTransit(w, h);
   drawPeople(w, h);
   drawStuckElevator(w, h);
@@ -289,8 +290,10 @@ function drawRooms(w, h) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     // (A residents' car park says so here: its cars take up the rest.)
-    const label = room.forResidents ? `${type.name}: residents`
-      : type.openSky && !RooftopGarden.hasOpenSky(room) ? `${type.name}: no open sky` : type.name;
+    // (A lobby with a market in it has the market's banner here instead.)
+    const label = Market.isOpen() && room.type === "lobby" && room.tileStart < Market.running.to && room.tileStart + roomWidth(room) > Market.running.from ? ""
+      : room.forResidents ? `${type.name}: residents`
+        : type.openSky && !RooftopGarden.hasOpenSky(room) ? `${type.name}: no open sky` : type.name;
     ctx.fillText(label, box.left + box.width / 2, box.top + 9, box.width - 6);
     if (Incidents.isClosed(room)) {
       if (!Incidents.isHappeningIn(room)) drawClosedRoom(room, box); // let or not
@@ -1107,6 +1110,202 @@ function drawDecoration(room, box) {
   }
   ctx.restore();
 }
+
+// A Makers' Market while it's on: bunting along the lobby, a banner over each
+// piece of it, and stalls wherever there's open lobby between the shafts
+// (Market.stallsAlong), each with a striped awning and one craft's goods. The
+// crafts take turns along the row. People stand in front, so the goods sit
+// high on the counter and some hang from the awning.
+const BUNTING_COLORS = ["#d9534f", "#f2c230", "#3f8fb0", "#7fb069", "#b06fc0"];
+const STALL_COLORS = { sewing: "#8f5bb5", pottery: "#c2683a", woodwork: "#4f7f46", jewellery: "#2f7f9e" };
+const STALL_CREAM = "#fff6e0";
+
+function drawMarket(w, h) {
+  if (!Market.isOpen()) return;
+  const { from, to, crafts } = Market.running;
+  const top = Camera.worldToScreenY(Grid.floorToY(1));
+  const bottom = Camera.worldToScreenY(Grid.floorToY(0));
+  if (bottom < 0 || top > h) return;
+  const toX = (tile) => Camera.worldToScreenX(Grid.tileToX(tile));
+
+  for (let tile = from; tile < to; tile++) {
+    const x = toX(tile);
+    if (x + Grid.TILE_SIZE < 0 || x > w || !Market.isLobby(tile)) continue;
+    drawBunting(x, top + 1, tile);
+  }
+  if (crafts.length) Market.stallsAlong(Market.running).forEach((tile, i) => {
+    const x = toX(tile);
+    const width = STALL_TILES * Grid.TILE_SIZE;
+    if (x + width < 0 || x > w) return;
+    drawStall(x, top, bottom, width, crafts[i % crafts.length]);
+  });
+  for (const room of World.rooms) {
+    if (room.type !== "lobby" || room.tileStart >= to || room.tileStart + roomWidth(room) <= from) continue;
+    const box = roomScreenBox(room);
+    if (box.right < 0 || box.left > w || box.width < 90) continue;
+    const x = box.left + box.width / 2;
+    ctx.fillStyle = "#7a2e3a";
+    ctx.fillRect(x - 42, top + 1, 84, 11);
+    ctx.fillStyle = STALL_CREAM;
+    ctx.font = "bold 9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Makers' Market", x, top + 7);
+  }
+}
+
+// One tile's worth of bunting: a sagging string with three little flags.
+function drawBunting(x, y, tile) {
+  const sag = (t) => y + 4 * t * (1 - t) * 3;
+  ctx.strokeStyle = "#6b5b4a";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + Grid.TILE_SIZE / 2, y + 6, x + Grid.TILE_SIZE, y);
+  ctx.stroke();
+  for (let i = 0; i < 3; i++) {
+    const t = (i + 0.5) / 3;
+    const middle = x + t * Grid.TILE_SIZE;
+    ctx.fillStyle = BUNTING_COLORS[(((tile * 3 + i) % 5) + 5) % 5];
+    ctx.beginPath();
+    ctx.moveTo(middle - 3, sag(t));
+    ctx.lineTo(middle + 3, sag(t));
+    ctx.lineTo(middle, sag(t) + 6);
+    ctx.fill();
+  }
+}
+
+// A stall: two posts, a counter with a cloth over it, goods on top, and an
+// awning in stripes with a scalloped edge.
+function drawStall(x, top, bottom, width, craft) {
+  const color = STALL_COLORS[craft];
+  const counter = bottom - 8;
+  const awning = top + 10;
+  ctx.fillStyle = "rgba(60, 40, 20, 0.16)"; // the shade under the awning
+  ctx.fillRect(x + 3, awning, width - 6, counter - awning);
+  ctx.fillStyle = "#7d5a3a";
+  ctx.fillRect(x + 2, awning, 2, bottom - awning);
+  ctx.fillRect(x + width - 4, awning, 2, bottom - awning);
+  ctx.fillStyle = STALL_CREAM;
+  ctx.fillRect(x + 1, counter, width - 2, bottom - counter);
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 1, counter + 3, width - 2, 2);
+  ctx.fillStyle = "#a67c52";
+  ctx.fillRect(x, counter - 1, width, 2);
+  STALL_GOODS[craft](x, counter - 1, width);
+  const stripes = 9;
+  const stripe = width / stripes;
+  for (let i = 0; i < stripes; i++) {
+    ctx.fillStyle = i % 2 ? STALL_CREAM : color;
+    ctx.beginPath();
+    ctx.rect(x + i * stripe, awning - 1, stripe + 0.3, 4);
+    ctx.arc(x + (i + 0.5) * stripe, awning + 3, stripe / 2, 0, Math.PI);
+    ctx.fill();
+  }
+}
+
+// What's on each craft's counter (whose top is at `y`).
+const STALL_GOODS = {
+  // Folded cloth in a pile, a row of thread and a quilt hung up at the back.
+  sewing(x, y, width) {
+    for (const [i, color] of ["#e58fb1", "#f4d35e", "#7ec4cf"].entries()) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x + 8, y - 3 * (i + 1), 14, 3);
+    }
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = ["#c0392b", "#fff6e0", "#2e7d6b", "#fff6e0", "#c0392b", "#fff6e0"][i];
+      ctx.fillRect(x + 29 + (i % 3) * 5, y - 10 + Math.floor(i / 3) * 5, 5, 5);
+    }
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = BUNTING_COLORS[i];
+      ctx.fillRect(x + width - 22 + i * 4, y - 5, 3, 5);
+    }
+  },
+  // A tall vase, a round pot, bowls and a mug.
+  pottery(x, y, width) {
+    const pot = (at, halfWidth, height, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(at, y - height / 2, halfWidth, height / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(at - halfWidth * 0.5, y - height - 1, halfWidth, 2);
+      ctx.fillRect(at - halfWidth * 0.6, y - 1, halfWidth * 1.2, 1);
+    };
+    pot(x + 12, 4, 10, "#b5542f");
+    pot(x + 23, 5, 7, "#3f8fb0");
+    pot(x + width - 12, 5, 8, "#8a5a3c");
+    for (const [at, color] of [[x + 37, "#e0a458"], [x + 49, "#6a9f86"]]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(at, y - 5, 5, 0, Math.PI);
+      ctx.fill();
+    }
+  },
+  // A bird house, a toy boat, a stool and spoons in a jar.
+  woodwork(x, y, width) {
+    ctx.fillStyle = "#c48a52";
+    ctx.fillRect(x + 9, y - 6, 9, 6);
+    ctx.fillStyle = "#8b3f2b";
+    ctx.beginPath();
+    ctx.moveTo(x + 7, y - 6);
+    ctx.lineTo(x + 13.5, y - 11);
+    ctx.lineTo(x + 20, y - 6);
+    ctx.fill();
+    ctx.fillStyle = "#3a2415";
+    ctx.fillRect(x + 12, y - 4, 3, 3);
+    ctx.fillStyle = "#8b5e34";
+    ctx.beginPath(); // the boat's hull
+    ctx.moveTo(x + 26, y - 4);
+    ctx.lineTo(x + 40, y - 4);
+    ctx.lineTo(x + 37, y);
+    ctx.lineTo(x + 29, y);
+    ctx.fill();
+    ctx.fillStyle = "#fffdf5";
+    ctx.beginPath();
+    ctx.moveTo(x + 33, y - 11);
+    ctx.lineTo(x + 39, y - 5);
+    ctx.lineTo(x + 33, y - 5);
+    ctx.fill();
+    ctx.fillStyle = "#a86f3d";
+    ctx.fillRect(x + 45, y - 7, 9, 2);
+    ctx.fillRect(x + 46, y - 5, 2, 5);
+    ctx.fillRect(x + 51, y - 5, 2, 5);
+    for (let i = 0; i < 3; i++) ctx.fillRect(x + width - 12 + i * 2.5, y - 10 + (i % 2), 1.5, 8);
+    ctx.fillStyle = "#d8c9a3";
+    ctx.fillRect(x + width - 13, y - 5, 8, 5);
+  },
+  // Necklaces on stands, and a tray of rings with bright stones.
+  jewellery(x, y, width) {
+    for (const [at, gem] of [[x + 13, "#e0567a"], [x + width - 14, "#39b58a"]]) {
+      ctx.fillStyle = "#3b2f4a";
+      ctx.beginPath(); // the stand
+      ctx.moveTo(at - 5, y);
+      ctx.lineTo(at - 2, y - 11);
+      ctx.lineTo(at + 2, y - 11);
+      ctx.lineTo(at + 5, y);
+      ctx.fill();
+      ctx.strokeStyle = "#ffd54a";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(at, y - 9, 3.5, 0, Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = gem;
+      ctx.fillRect(at - 1.5, y - 6, 3, 3);
+    }
+    ctx.fillStyle = "#3b2f4a";
+    ctx.fillRect(x + 23, y - 3, 26, 3);
+    for (let i = 0; i < 4; i++) {
+      const at = x + 27 + i * 6;
+      ctx.fillStyle = ["#7ec4ff", "#ff6f61", "#c9a0ff", "#7dffa0"][i];
+      ctx.beginPath();
+      ctx.moveTo(at, y - 9);
+      ctx.lineTo(at + 2.5, y - 6);
+      ctx.lineTo(at, y - 3);
+      ctx.lineTo(at - 2.5, y - 6);
+      ctx.fill();
+    }
+  },
+};
 
 // Screen rectangle covering tiles [tileStart, tileEnd] on every floor from
 // floorBottom to floorTop. Shared by transit, previews and anything else

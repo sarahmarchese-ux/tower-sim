@@ -21,15 +21,15 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "grid", "clock", "rooms", "world", "routing", "elevators", "people", "economy", "stress",
-  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "amenities", "decorations", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
+  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "amenities", "decorations", "market", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
 ];
 const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf8")).join("\n;\n");
 // The game's objects are top-level `const`s, which a sandbox doesn't expose
 // as properties, so the script hands them over itself.
 const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
-  SnackBars, Hotels, Housekeeping, Security, Amenities, RooftopGarden, Decorations, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
-  RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, howToReach, parkingSpaces, roomWidth, roomCost,
+  SnackBars, Hotels, Housekeeping, Security, Amenities, RooftopGarden, Decorations, Market, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
+  RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, MARKET_COST, MARKET_SPEND, MARKET_MIN_TILES, howToReach, parkingSpaces, roomWidth, roomCost,
   STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES };`;
 
 // A new game, with `seed` for its dice.
@@ -80,6 +80,7 @@ function newGame(seed = 1) {
       G.People.update(step);
       G.Shops.update();
       G.Decorations.update();
+      G.Market.update();
       G.Hotels.update();
       G.Security.update();
       G.Stress.update(step);
@@ -4811,7 +4812,7 @@ test("4★ needs both 600 people and 15 floors, and is never lost", () => {
   build(G, G.World.buildFloorRun(14, 0, 9), "15F");
   G.Ratings.update();
   check(G.Ratings.stars === 4, `600 people in 15 floors made ${G.Ratings.stars}★, not 4★`);
-  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators, sky lobbies, the Residents' Lounge and the Rooftop Garden unlock\./.test(banners[0]),
+  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators, sky lobbies, the Residents' Lounge and the Rooftop Garden unlock\. Click the Lobby with nothing picked to hold a Makers' Market\./.test(banners[0]),
     `the 4★ banner: ${JSON.stringify(banners)}`);
   check(G.Ratings.nextTarget() === null, "there's a target after 4★");
 
@@ -5672,6 +5673,416 @@ test("being balanced changes nothing about how the tower runs", () => {
     return JSON.stringify({ ...G.SaveGame.snapshot(), savedAt: 0 });
   };
   check(play(false) === play(true), "a balanced floor played differently");
+});
+
+// --- The Makers' Market -----------------------------------------------------
+
+// A 4★ tower with a lobby on tiles 0–39, an elevator through it at 20–23 and
+// `studios` let studios upstairs (nobody in them, which keeps it quick), all
+// jewellery but, unless `crafts` is 1, one of each other craft. `shops` go on
+// 2F by the elevator, with a real keeper each.
+function marketTower({ studios = 40, crafts = 4, shops = 0, seed = 1 } = {}) {
+  const G = newGame(seed);
+  G.money(1e7);
+  G.Ratings.stars = 4;
+  for (let f = 0; f <= 12; f++) G.World.buildFloorRun(f, 0, 119);
+  build(G, G.World.placeRoom("lobby", 0, 0, 40), "a lobby");
+  build(G, G.World.placeTransit("elevator", 20, 0, 12), "an elevator");
+  for (let i = 0; i < shops; i++) build(G, G.World.placeRoom("shop", 1, 24 + i * 10), "a shop");
+  const kinds = ["sewing", "pottery", "woodwork"].slice(0, crafts - 1);
+  let floor = 2;
+  let tile = 24;
+  for (let i = 0; i < studios; i++) {
+    const type = kinds[i] || "jewellery";
+    if (tile + G.ROOM_TYPES[type].width > 120) {
+      floor++;
+      tile = 24;
+    }
+    build(G, G.World.placeRoom(type, floor, tile), type);
+    tile += G.ROOM_TYPES[type].width;
+    G.World.setRoomStatus(G.World.rooms.at(-1), "occupied");
+  }
+  G.notices = [];
+  G.ctx.UI.announce = (text) => /Makers' Market/.test(text) && G.notices.push(text); // only the market's news
+  // Hold one in the stretch this tile is in.
+  G.book = (at = 5, every = false) => G.Market.book(G.Market.stretchAt(at), every);
+  G.visitors = () => G.People.list.filter((p) => p.atMarket);
+  return G;
+}
+const sameSave = (text) => JSON.stringify({ ...JSON.parse(text), savedAt: 0 });
+
+test("a Makers' Market needs 4★ and 24 tiles of lobby, counted across pieces that adjoin", () => {
+  const G = marketTower();
+  const panel = (at) => G.Market.panel(G.World.roomAt(0, at));
+  G.Ratings.stars = 3;
+  const locked = G.book();
+  check(!locked.ok && locked.reason === "Makers' Markets unlock at 4★: grow the tower to 600 people, 15 floors high.", `at 3★ it says "${locked.reason}"`);
+  check(panel(5).choices.length === 0 && panel(5).text === locked.reason, "the panel at 3★ offers a market");
+  G.Ratings.stars = 4;
+  check(panel(5).choices.length === 2 && G.book().ok, "a 40-tile lobby can't hold one");
+  G.Market.cancel();
+
+  // Pieces of 10, 10 and 4, with the elevator's bare shaft and then a planter
+  // between them, and a 24-tile one beyond a gap.
+  for (let tile = 0; tile < 40; tile++) while (G.World.roomAt(0, tile)) G.World.demolishAt(0, tile);
+  build(G, G.World.placeTransit("elevator", 20, 0, 12), "the elevator again");
+  build(G, G.World.placeRoom("lobby", 0, 10, 10), "a piece");
+  build(G, G.World.placeRoom("lobby", 0, 24, 9), "a piece past the elevator");
+  build(G, G.World.placeRoom("planter", 0, 33), "a planter");
+  build(G, G.World.placeRoom("lobby", 0, 35, 4), "a piece past the planter");
+  build(G, G.World.placeRoom("lobby", 0, 50, 24), "another lobby");
+  const stretch = G.Market.stretchAt(36);
+  check(stretch.from === 10 && stretch.to === 39 && stretch.lobbyTiles === 23, `the stretch is ${JSON.stringify(stretch)}`);
+  const narrow = G.book(12);
+  check(!narrow.ok && /needs 24 tiles of lobby in one stretch, and this one has 23: draw 1 more next to it/.test(narrow.reason), `a narrow one says "${narrow.reason}"`);
+  check(panel(12).choices.length === 0 && /this one has 23/.test(panel(12).text), "the panel offers a market in a narrow lobby");
+  build(G, G.World.placeRoom("lobby", 0, 39, 1), "one more tile");
+  check(G.book(12).ok, "24 tiles in three pieces can't hold one");
+  // One booking for the tower: booking elsewhere moves it.
+  const other = panel(55);
+  check(/Booked for another stretch/.test(other.text) && !other.choices.some((c) => c.active), `the other lobby says "${other.text}"`);
+  other.choices.find((c) => c.key === "every").pick();
+  check(G.Market.booking.from === 50 && G.Market.booking.every, "booking the other lobby didn't move it");
+  panel(55).choices.find((c) => c.key === "cancel").pick();
+  check(G.Market.booking === null, "it couldn't be cancelled");
+  // Stalls keep off the shafts and planters, whatever the width.
+  for (let tile = 50; tile < 74; tile++) {
+    const [from, to] = [tile, 74];
+    const stalls = G.Market.stallsAlong({ from, to });
+    check(stalls.every((s, i) => s >= from && s + 3 <= to && (!i || s >= stalls[i - 1] + 4)) && stalls.length === Math.floor((to - from + 1) / 4), `${to - from} tiles of lobby have stalls at ${stalls.join()}`);
+  }
+  const clear = G.Market.stallsAlong({ from: 10, to: 40 });
+  check(clear.length === 2 + 2 + 1 && clear.every((s) => s + 3 <= 20 || (s >= 24 && s + 3 <= 33) || s >= 35), `stalls at ${clear.join()} are in the way`);
+});
+
+test("the crowd is one for each rented studio, up to 200, and half as many again with all four crafts", () => {
+  const crowd = (options) => marketTower(options).Market.expected();
+  check(crowd({ studios: 40 }).crowd === 60, "40 studios of all four crafts don't bring 60");
+  check(crowd({ studios: 40, crafts: 3 }).crowd === 40, "three crafts bring more than one each");
+  const G = marketTower({ studios: 10 });
+  check(/brings one more visitor a day, up to 200 \(you have 10\)\.$/.test(G.Market.advice()), `its advice is "${G.Market.advice()}"`);
+  G.World.setRoomStatus(room(G, "pottery"), "vacant");
+  check(G.Market.expected().crowd === 9, "a studio that isn't rented counted");
+  check(/all four crafts bring half as many again \(you need pottery\)/.test(G.Market.advice()), `with no pottery its advice is "${G.Market.advice()}"`);
+  const text = G.Market.panel(room(G, "lobby")).text;
+  check(/about 9 visitors a day, spending \$1,080 over the weekend\. It costs \$20,000, so it would lose about \$18,920\./.test(text), `the panel says "${text}"`);
+  // 200 and 205 studios, as the count sees them.
+  for (const n of [200, 205]) {
+    while (G.World.rooms.filter((r) => r.type !== "lobby").length < n) G.World.rooms.push({ ...room(G, "jewellery"), id: G.World.nextId++, floor: 11 });
+    G.World.setRoomStatus(room(G, "pottery"), "occupied");
+    check(G.Market.expected().crowd === 300, `${n} studios bring ${G.Market.expected().crowd}, not 300`);
+  }
+  check(/would make about \$16,000/.test(G.Market.panel(room(G, "lobby")).text) && G.Market.advice() === "This is the biggest crowd there is.", "the biggest market isn't described right");
+});
+
+test("a market runs Saturday and Sunday, 10am–4pm: paid as it opens, everyone spends $60 and goes, by the lobby", () => {
+  const G = marketTower({ studios: 40 }); // no shops, so everyone goes home
+  G.runTo(2, 12);
+  check(G.book().ok && G.Market.booking.day === 5, "a market booked on Wednesday isn't for this Saturday");
+  G.runTo(5, 9.9);
+  check(G.Market.running === null && !G.Market.isOpen() && G.visitors().length === 0, "the market opened early");
+  const before = G.World.money;
+  G.runTo(5, 10.1);
+  check(before - G.World.money === 20000 && G.Market.isOpen(), `it cost ${before - G.World.money} as it opened`);
+  check(G.Market.booking === null, "a market for one weekend is still booked after it opens");
+  let most = 0;
+  let strays = 0;
+  for (let i = 0; i < 6 * 12; i++) {
+    G.run(5);
+    const here = G.visitors();
+    most = Math.max(most, here.length);
+    strays += here.filter((p) => p.floor !== 0 || p.stress > 0 || !["offsite", "walking", "inRoom"].includes(p.state) || p.x < 0 || p.x > 40).length;
+    strays += [...G.Elevators.cars.values()].reduce((n, car) => n + car.waiting.length + car.riders.length, 0);
+  }
+  check(strays === 0, "someone at the market left the lobby or used the elevator");
+  check(most > 5, `there were never more than ${most} at the stalls`);
+  check(G.Clock.hour > 16 && !G.Market.isOpen() && G.Market.running.visitors === 60, `${G.Market.running.visitors} came on Saturday, not 60`);
+  check(G.Market.till === 3600, `Saturday's till holds ${G.Market.till}`);
+  const held = G.World.money;
+  G.runTo(6, 0.1);
+  check(G.Market.till === 0 && G.World.money === held + 3600 - 1000, "Saturday's takings weren't banked at midnight"); // less the elevator's upkeep
+  check(G.visitors().length === 0, "someone stayed the night");
+  G.runTo(6, 9.9);
+  check(!G.Market.isOpen(), "it opened early on Sunday");
+  G.runTo(6, 16.1);
+  check(G.Market.running === null && G.Market.last.visitors === 120 && G.Market.last.takings === 7200, `the weekend came to ${JSON.stringify(G.Market.last)}`);
+  const news = G.notices;
+  check(news.length === 1 && /^The Makers' Market is over\. 120 visitors spent \$7,200 at the stalls\. It cost \$20,000, so it lost \$12,800\. For a bigger crowd/.test(news[0]), `the notices were ${JSON.stringify(news)}`);
+  G.runTo(7, 1);
+  check(G.Market.till === 0 && G.visitors().length === 0, "something was left over after the weekend");
+  const labels = G.Economy.popups.filter((p) => /at the stalls/.test(p.text));
+  check(labels.length >= 10 && labels.length <= 14, `there were ${labels.length} labels over the stalls for 120 visitors`);
+  check(labels.reduce((sum, p) => sum + Number(p.text.match(/\$([\d,]+)/)[1].replace(",", "")), 0) === 7200, "the labels don't add up to the takings");
+  G.runTo(12, 12);
+  check(G.Market.running === null && G.notices.length === 1, "it was held again the next weekend");
+});
+
+test("about 1 in 5 of a market's visitors go on to a shop upstairs, by the same rules as any visitor", () => {
+  let went = 0;
+  let crowd = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    const G = marketTower({ studios: 80, shops: 6, seed });
+    const up = new Set();
+    G.runTo(4, 12);
+    check(G.World.rooms.filter((r) => r.type === "shop" && r.status === "occupied").length === 6, "the shops have no keepers");
+    G.book();
+    G.runTo(5, 10);
+    while (G.Clock.day < 7) {
+      G.run(5);
+      for (const p of G.People.list.filter((q) => q.fromMarket)) {
+        up.add(p.id);
+        if (p.atMarket || p.room.type !== "shop" || p.room.floor < 1) check(false, "someone went on to something that isn't a shop upstairs");
+      }
+    }
+    went += up.size;
+    crowd += G.Market.last.visitors;
+    check(G.Market.last.takings === G.Market.last.visitors * 60, "going upstairs changed what they spent at the stalls");
+    check(G.People.list.every((p) => p.role !== "shopper"), "someone never went home");
+  }
+  check(went / crowd > 0.15 && went / crowd < 0.25, `${went} of ${crowd} went upstairs`);
+
+  // With nowhere that will do, nobody goes up.
+  const none = (change, what) => {
+    const G = marketTower({ studios: 80, shops: 2 });
+    G.runTo(4, 12);
+    G.book();
+    change(G);
+    let up = 0;
+    G.runTo(5, 10);
+    while (G.Clock.day < 6) {
+      G.run(5);
+      up += G.People.list.filter((p) => p.fromMarket).length;
+    }
+    check(up === 0 && G.Market.running.visitors === 120, `${what}: ${up} sightings upstairs, ${G.Market.running.visitors} at the stalls`);
+  };
+  none((G) => (G.Shops.isOpen = () => false), "with the shops shut");
+  none((G) => (G.Shops.isFull = () => true), "with the shops full");
+  none((G) => G.World.demolishAt(0, 20), "with no elevator");
+  none((G) => {
+    const plan = G.Routing.plan.bind(G.Routing);
+    G.Routing.plan = (...args) => {
+      const route = plan(...args);
+      return route && { ...route, cost: route.cost + 100 };
+    };
+  }, "with everywhere too far");
+});
+
+test("a market that can't be paid for is called off, without going into debt", () => {
+  const G = marketTower();
+  G.runTo(4, 12);
+  G.book(5, true);
+  G.money(15000);
+  check(/You have \$15,000: if you can't pay by then, there's no market/.test(G.Market.panel(room(G, "lobby")).text), "the panel doesn't warn that there isn't enough money");
+  G.runTo(5, 12);
+  check(G.World.money === 14000 && G.Market.running === null && G.visitors().length === 0, "it was held, or charged for, without the money");
+  check(G.notices.length === 1 && /^There's no Makers' Market this weekend: it costs \$20,000 as it opens, and you have \$14,000\. It's still booked for next weekend\.$/.test(G.notices[0]), `the notice was "${G.notices[0]}"`);
+  G.money(1e6);
+  G.runTo(12, 12);
+  check(G.Market.isOpen() && G.Market.running.saturday === 12, "the next weekend's wasn't held once there was money");
+  // Booked for one weekend only, it isn't put off to another.
+  const H = marketTower();
+  H.book();
+  H.money(1000);
+  H.runTo(5, 12);
+  check(H.Market.booking === null && /Click the lobby to book another/.test(H.notices.at(-1)), "a market for one weekend was put off");
+});
+
+test("a market booked once the weekend is under way is for the next one, and cancelling is free until it opens", () => {
+  const G = marketTower();
+  G.runTo(5, 9.5);
+  check(/Hold a market this weekend/.test(G.Market.panel(room(G, "lobby")).choices[0].text), "at 9:30 on Saturday it isn't for this weekend");
+  G.book();
+  const before = G.World.money;
+  G.Market.cancel();
+  G.runTo(5, 11);
+  check(G.World.money === before && !G.Market.running, "a cancelled market was held or charged for");
+  check(/Hold a market next weekend/.test(G.Market.panel(room(G, "lobby")).choices[0].text), "at 11 on Saturday it isn't for next weekend");
+  G.book();
+  check(G.Market.booking.day === 12, `it was booked for day ${G.Market.booking.day}`);
+  G.runTo(6, 12);
+  check(!G.Market.running, "it opened on the Sunday");
+  // While one is on, cancelling only stops the ones after it.
+  G.book(5, true);
+  G.runTo(12, 12);
+  check(G.Market.isOpen() && G.Market.booking.day === 19, "every weekend isn't booked for the next");
+  check(/is on now/.test(G.Market.panel(room(G, "lobby")).text), "the panel doesn't say it's on");
+  G.Market.cancel();
+  G.runTo(13, 17);
+  check(G.Market.last.visitors === 120 && !G.Market.running, "cancelling the next one spoilt this one");
+  G.runTo(19, 12);
+  check(!G.Market.running, "it was held after being cancelled");
+});
+
+test("a lobby made too narrow before the market calls it off for free, with a warning while there's time", () => {
+  const G = marketTower();
+  G.runTo(3, 12);
+  G.book(5, true);
+  for (let tile = 23; tile < 40; tile++) G.World.demolishAt(0, tile); // the elevator, at 23, goes first
+  check(G.Market.stretchFor(G.Market.booking).lobbyTiles === 24, "the lobby isn't 24 tiles now");
+  G.run(1);
+  check(G.notices.length === 0, "24 tiles is enough, but it warned");
+  G.World.demolishAt(0, 23);
+  G.run(1);
+  G.World.demolishAt(0, 22);
+  G.run(1);
+  check(G.notices.length === 1 && /booked for Saturday needs 24 tiles of lobby in one stretch, and there are 23 now\. Draw it wider by 10am/.test(G.notices[0]), `it warned ${JSON.stringify(G.notices)}`);
+  // Put right in time, it's held, along the lobby as it is now.
+  build(G, G.World.placeRoom("lobby", 0, 22, 30), "more lobby");
+  G.runTo(5, 11);
+  check(G.Market.isOpen() && G.Market.running.to === 52, "it wasn't held once the lobby was wide enough again");
+  // Too narrow at 10am on Saturday, the booking goes, and costs nothing.
+  const H = marketTower();
+  H.book(5, true);
+  for (let tile = 10; tile < 40; tile++) while (H.World.roomAt(0, tile)) H.World.demolishAt(0, tile);
+  H.runTo(5, 9.9);
+  const before = H.World.money;
+  H.runTo(5, 11);
+  check(H.World.money === before && !H.Market.running && !H.Market.booking, "it was held, charged for or kept in 10 tiles of lobby");
+  check(H.notices.length === 2 && /is called off: its lobby has 10 tiles in one stretch now, and it needs 24\. You haven't paid anything\./.test(H.notices[1]), `the notices were ${JSON.stringify(H.notices)}`);
+});
+
+test("a lobby cut, joined or demolished during a market keeps it going on what's left, and nobody is left behind", () => {
+  const G = marketTower({ studios: 80 });
+  G.book();
+  G.runTo(5, 12);
+  check(G.visitors().length > 5, "nobody's at the stalls to test with");
+  G.World.demolishAt(0, 20); // the elevator
+  G.World.demolishAt(0, 30); // cuts the lobby in two...
+  G.run(1);
+  check(G.visitors().every((p) => G.World.rooms.includes(p.room)), "someone belongs to lobby that's gone");
+  build(G, G.World.placeRoom("lobby", 0, 30, 1), "the tile back"); // ...and joins it up, which folds a piece in
+  const there = G.visitors().length;
+  G.run(1);
+  check(G.visitors().length >= there - 2 && G.visitors().every((p) => G.World.rooms.includes(p.room)), `joining the lobby lost ${there - G.visitors().length} people`);
+  for (let tile = 12; tile < 40; tile++) G.World.demolishAt(0, tile);
+  G.run(45);
+  check(G.Market.isOpen() && G.visitors().length > 0 && G.visitors().every((p) => p.x < 12), "the market didn't carry on along 12 tiles");
+  G.World.demolishAt(0, 5);
+  for (let i = 0; i < 2; i++) G.World.demolishAt(0, 5); // and the floor under it, between two bits of lobby
+  G.run(45);
+  check(G.visitors().length > 0, "a gap in the floor emptied the market");
+  const money = G.World.money;
+  for (let tile = 0; tile < 12; tile++) while (G.World.roomAt(0, tile)) G.World.demolishAt(0, tile);
+  G.run(1);
+  check(!G.Market.running && G.World.money === money, "with no lobby at all it carried on, or was refunded");
+  check(/^The Makers' Market closed early: there's no lobby left where its stalls were\./.test(G.notices.at(-1)), `it ended with "${G.notices.at(-1)}"`);
+  check(G.visitors().length === 0, "people were left in a lobby that's gone");
+  const till = G.Market.till;
+  G.runTo(6, 1);
+  check(till > 0 && G.Market.till === 0 && G.World.money === money + till, "what it had taken wasn't banked");
+  // With the next one booked, the one notice says that too.
+  const H = marketTower();
+  H.book(5, true);
+  H.runTo(5, 12);
+  for (let tile = 0; tile < 40; tile++) while (H.World.roomAt(0, tile)) H.World.demolishAt(0, tile);
+  H.run(1);
+  check(H.notices.length === 1 && /closed early.* Next Saturday's is still booked: draw 24 tiles of lobby there/.test(H.notices[0]), `with the next one booked it said ${JSON.stringify(H.notices)}`);
+});
+
+test("a market every weekend makes one announcement, not one a week", () => {
+  const G = marketTower({ studios: 40 });
+  G.book(5, true);
+  G.runTo(21, 1);
+  check(G.notices.length === 1 && G.Market.last.visitors === 120, `three weekends made ${G.notices.length} announcements`);
+  check(G.Economy.popups.filter((p) => p.text === "Market over: 120 visitors, lost $12,800").length === 2, "the other two had no label");
+  check(G.Market.booking.day === 26, "it isn't booked for the fourth");
+  // It says so when it starts to pay.
+  G.Market.last.takings = 30000;
+  G.runTo(28, 1);
+  check(G.notices.length === 2, "going from a profit to a loss wasn't announced");
+});
+
+test("people still come and go through the lobby, past the stalls", () => {
+  const trips = (market) => {
+    const G = marketTower({ studios: 40, shops: 3 });
+    build(G, G.World.placeRoom("condo", 1, 90), "a condo");
+    G.runTo(4, 12);
+    if (market) G.book();
+    const doors = JSON.stringify(G.Routing.lobbyPoints());
+    let seen = 0;
+    G.runTo(5, 10);
+    while (G.Clock.hour < 16) {
+      G.run(5);
+      seen += G.People.list.filter((p) => p.role === "shopper" && !p.atMarket && !p.fromMarket).length;
+      check(JSON.stringify(G.Routing.lobbyPoints()) === doors, "the market changed the ways in");
+    }
+    return seen;
+  };
+  const [without, during] = [trips(false), trips(true)];
+  check(without > 0 && during > without * 0.6, `${during} sightings of other visitors with a market, ${without} without`);
+});
+
+test("a booking, and a market under way with its crowd, save and reload to play on the same", () => {
+  const G = marketTower({ studios: 80, shops: 3 });
+  const plain = JSON.parse(G.SaveGame.exportText());
+  check(!("market" in plain), "a tower with no market saves one");
+  const reload = (what) => {
+    const text = G.SaveGame.exportText();
+    const H = newGame();
+    check(H.SaveGame.load(text), `a save ${what} didn't load`);
+    check(sameSave(H.SaveGame.exportText()) === sameSave(text), `a save ${what} saves differently once loaded`);
+    G.reseed(42);
+    H.reseed(42);
+    G.run(150);
+    H.run(150);
+    check(sameSave(H.SaveGame.exportText()) === sameSave(G.SaveGame.exportText()), `a game saved ${what} drifted`);
+    return text;
+  };
+  G.runTo(4, 12);
+  G.book(5, true);
+  reload("with a market booked");
+  G.runTo(5, 9);
+  reload("an hour before it opens");
+  G.runTo(5, 12.5);
+  check(G.visitors().length > 5, "nobody's at the stalls to save");
+  const good = JSON.parse(reload("in the middle of a market"));
+  check(good.version === plain.version, "the save's version changed");
+  G.runTo(5, 20);
+  reload("on the Saturday night");
+  G.runTo(6, 18);
+  reload("with Sunday's takings still to bank");
+  const damaged = {
+    "a market in no stretch": (d) => (d.market.running.to = d.market.running.from),
+    "a market on a Tuesday": (d) => (d.market.running.saturday = 1),
+    "a crowd of a word": (d) => (d.market.running.crowd = "lots"),
+    "an unknown craft": (d) => (d.market.running.crafts = ["toString"]),
+    "a booking in the past": (d) => (d.market.booking.day = 5 - 7),
+    "takings that aren't a number": (d) => (d.market.till = null),
+    "a market visitor with no way out": (d) => delete d.people.list.find((p) => p.atMarket).doorX,
+    "a shopper in a lobby for no reason": (d) => delete d.people.list.find((p) => p.atMarket).atMarket,
+  };
+  for (const [what, damage] of Object.entries(damaged)) {
+    const d = structuredClone(good);
+    damage(d);
+    check(!newGame().SaveGame.parse(JSON.stringify(d), true), `a save with ${what} loaded`);
+  }
+});
+
+test("the day-61 and day-85 towers, given 4★, hold a market and play on", () => {
+  for (const name of ["day-61", "day-85"]) {
+    const text = fs.readFileSync(path.join(ROOT, "tests", "saves", `${name}.json`), "utf8");
+    const G = newGame();
+    check(G.SaveGame.load(text) && sameSave(G.SaveGame.exportText()) === sameSave(text), `the ${name} save doesn't save back the same`);
+    check(!G.Market.booking && !G.Market.running, `the ${name} tower starts with a market`);
+    G.Ratings.stars = 4;
+    G.money(1e7);
+    if (name === "day-85") {
+      // Its lobbies are 20 tiles each, so one is drawn out over the stairs beside it.
+      check(G.Market.stretchAt(-90).lobbyTiles === 20 && !G.Market.book(G.Market.stretchAt(-90), false).ok, "a 20-tile lobby can hold one");
+      build(G, G.World.placeRoom("lobby", 0, -100, 4), "4 more tiles of lobby");
+    }
+    const at = name === "day-61" ? 0 : -90;
+    check(G.Market.book(G.Market.stretchAt(at), false).ok, `the ${name} tower can't hold a market`);
+    const saturday = G.Market.booking.day;
+    G.runTo(saturday, 10.5);
+    const { crowd } = G.Market.running;
+    check(crowd > 100 && crowd <= 300, `the ${name} tower's crowd is ${crowd}`);
+    G.runTo(saturday, 16.25);
+    check(G.Market.running.visitors === crowd, `${G.Market.running.visitors} of ${crowd} came in the ${name} tower`);
+    G.runTo(saturday + 1, 0.5);
+    check(!G.People.list.some((p) => p.atMarket), `someone spent the night in the ${name} tower's lobby`);
+    check(G.People.population() > 250, `the ${name} tower dropped to ${G.People.population()} people`);
+  }
 });
 
 // --- Run --------------------------------------------------------------------
