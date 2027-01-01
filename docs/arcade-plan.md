@@ -19,8 +19,8 @@ afterwards, with a plan of its own.
 ## Who goes
 
 **Makers, after work.** About 1 in 3 stop in on a weekday evening as they
-leave, if it's a short detour on their way out (as shoppers do for a Snack
-Bar). They're going down anyway, so it adds hardly any elevator rides. This
+leave, if it's a short detour on their way out (twice as far as shoppers go
+for a Snack Bar). They're going down anyway, so it adds hardly any elevator rides. This
 only works near the ground lobby, so an arcade on 16F gets no makers.
 
 **Residents and hotel guests, in the evening.** At home between 6:30pm and
@@ -80,10 +80,10 @@ What was chosen along the way, in slice 1:
   refusal names them. If the lobby that allowed it is demolished later, the arcade
   stays and keeps working.
 - **A maker's detour** is measured against the trip out they'd make anyway, and
-  the limit is the one shoppers have for a Snack Bar. It's tight: an arcade a few
-  steps off the way is already too far. With stairs from the lobby coming up
-  inside it, beside an elevator, 91 of the day-85 tower's makers pass it. Without
-  those stairs, the best spot in that tower gets 24, and most spots get none. The
+  the limit is 48, twice what shoppers have for a Snack Bar. At 24, where it
+  started, an arcade a few steps off the way was too far. With stairs from the lobby coming up
+  inside it, beside an elevator, 91 of the day-85 tower's makers passed it. Without
+  those stairs, the best spot in that tower got 24, and most spots got none. The
   tooltips say how many, before and after it's built.
 - **Two evenings out in one:** someone off to dinner goes to dinner first, and may
   play after if they're home by 8:30pm. Someone who's playing when their dinner
@@ -147,24 +147,27 @@ tower without one had the same rooms cleared and the same stairs. Stress is at
 2.7 and 3.1. Each new spot aimed at with the tool in hand takes about 6 milliseconds to work
 out.
 
-**In the day-103 tower** (342 makers, 210 residents; two runs each, a week from a
-Friday evening, averages at 7am):
+**The detour, doubled on 2027-01-01.** It was first a Snack Bar's 24, and the
+measurements above were made with that. In the day-103 tower (342 makers, 210
+residents) that all but ruled makers out, so the owner agreed to 48. A week from
+a Friday evening, averages at 7am:
 
-| | Makers who play, a weekday | Residents, a day | Makers' stress | Makers in the red |
-| --- | --- | --- | --- | --- |
-| No arcade | | | 26–27 | 19% |
-| 2F, in the free gap at the far right | 0 | 26–27 | 26–27 | 19–20% |
-| 16F, left | 0 | 16–18 | 27–28 | 20–21% |
-| 2F, middle, in place of two sewing studios | about 1 | 16–17 | 26–27 | 20% |
-| The same, with a detour of 48 rather than 24 | 22–24 | 15 | 25–26 | 17% |
+| | Runs | Makers who play, a weekday | Residents, a day | Makers' stress | Makers in the red |
+| --- | --- | --- | --- | --- | --- |
+| No arcade | 4 | | | 25.6–26.7 | 17–19% |
+| 2F, far right, detour 24 | 2 | 0 | 26–27 | 26.3–26.6 | 19–20% |
+| 16F, left, detour 24 | 2 | 0 | 16–18 | 27.0–27.9 | 20–21% |
+| 2F, middle, detour 24 | 2 | about 1 | 16–17 | 26.0–27.1 | 20% |
+| 2F, middle, detour 48 | 4 | 21–24 | 15 | 25.1–25.9 | 17–19% |
 
-So the detour of 24 all but rules makers out there: even the best spot that
-clears only studios has 16 of the 342 passing. At 48, 54 to 139 pass the good spots
-tried. Residents' stress didn't clearly change in any of them. Visitors paid
-$2,900–4,000 a day. **Suggested: a detour of 48. Not yet decided.**
+The middle one took the place of two sewing studios. With the longer detour
+makers averaged about 1 point calmer than with no arcade, and the share in the
+red and residents' stress didn't clearly change. Evening elevator waits were
+8.5–8.6 minutes, against 8.4–8.6 without. Visitors paid about $3,900–4,000 a day.
 
-To decide in the playtest: whether the makers' detour should be a little longer,
-and whether $8,000 a day is right for what it gives back.
+Makers will now also stop at an arcade in the basement right beside their elevator.
+
+To decide in the playtest: whether $8,000 a day is right for what it gives back.
 
 ## The games
 

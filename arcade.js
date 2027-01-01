@@ -11,9 +11,8 @@
 // who lives, works or stays in the tower plays free. Who comes:
 //
 //   - Makers, on a weekday evening. About 1 in ARCADE_MAKER_ODDS stops in on
-//     the way out, if it's a short detour: no more than SNACK_DETOUR_COST on
-//     top of the trip out they'd make anyway (as far as shoppers go for a
-//     snack). They play, then go home by the nearest way out.
+//     the way out, if it's a short detour: no more than ARCADE_DETOUR_COST on
+//     top of the trip out they'd make anyway. They play, then go home by the nearest way out.
 //   - Residents and hotel guests, at home in the evening. About 1 in
 //     ARCADE_EVENING_ODDS goes to the nearest arcade at some moment in
 //     ARCADE_EVENING_HOURS, if it's no further than they'd go for dinner
@@ -63,6 +62,9 @@ const ARCADE_HOURS = [11, 23]; // every day
 const ARCADE_MACHINES = 30; // everyone playing or on their way, at once
 const ARCADE_VISITORS = 12; // ...and no more of them than this from outside
 const ARCADE_MAKER_ODDS = 3; // about one maker in this many stops in on the way out
+// What a maker will add to their trip out: twice what a shopper will for a snack.
+// At a snack's 24 hardly anyone passed even a good spot in a wide real tower.
+const ARCADE_DETOUR_COST = 48;
 const ARCADE_EVENING_ODDS = 3; // about one resident or guest in this many goes, each evening
 const ARCADE_EVENING_HOURS = [18.5, 20.5]; // when residents and guests set off
 const ARCADE_PLAY_MINUTES = [30, 60];
@@ -143,7 +145,7 @@ const Arcades = {
     if (!free.length) return null;
     const usual = Routing.plan([from], lobbies);
     if (!usual) return null;
-    const best = Routing.cheapestOf(from, free, usual.cost + SNACK_DETOUR_COST);
+    const best = Routing.cheapestOf(from, free, usual.cost + ARCADE_DETOUR_COST);
     return best < 0 ? null : free[best].arcade;
   },
 
@@ -319,7 +321,7 @@ const Arcades = {
         const spot = Shops.middle(room);
         const usual = fromLobby(spot); // Infinity, if they've no way out at all
         answers.set(room, ROOM_TYPES[room.type].role === "maker"
-          ? usual < Infinity && fromHere(spot) + out <= usual + SNACK_DETOUR_COST
+          ? usual < Infinity && fromHere(spot) + out <= usual + ARCADE_DETOUR_COST
           : fromHere(spot) <= MAX_DINNER_TRIP_COST);
       }
       return answers.get(room);
@@ -381,7 +383,7 @@ const Arcades = {
     const lines = [];
     if (!Routing.isReachable(arcade)) return [`! ${UI.unreachableAdvice(arcade)}`];
     const { maker, resident, guest } = this.whoCould(arcade);
-    if (!maker && !resident && !guest) lines.push("Nobody who lives, works or stays here is near enough to play. Makers stop in if it's hardly out of their way to a lobby, and residents and guests if it's a short trip.");
+    if (!maker && !resident && !guest) lines.push("Nobody who lives, works or stays here is near enough to play. Makers stop in if it's a short detour on their way out, and residents and guests if it's a short trip.");
     const away = Shops.stayedAwayToday(arcade);
     if (away) lines.push(`${countOf(away, "visitor")} stayed away today: it's too far from the lobby or car park they'd have come by.`);
     const homes = this.homesBeside(arcade).length;

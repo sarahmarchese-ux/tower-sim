@@ -30,7 +30,7 @@ const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
   SnackBars, Arcades, Hotels, Housekeeping, Security, Amenities, RooftopGarden, Decorations, Market, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
   RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, MARKET_COST, MARKET_SPEND, MARKET_MIN_TILES, howToReach, parkingSpaces, roomWidth, roomCost,
-  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES, SNACK_DETOUR_COST, MAX_DINNER_TRIP_COST };`;
+  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES, SNACK_DETOUR_COST, ARCADE_DETOUR_COST, MAX_DINNER_TRIP_COST };`;
 
 // A new game, with `seed` for its dice.
 function newGame(seed = 1) {
@@ -6254,7 +6254,7 @@ test("about 1 maker in 3 stops in at an arcade on a weekday evening, then goes h
 });
 
 test("a maker only stops in if it's a short detour on the way out, counted from the trip they'd make anyway", () => {
-  for (const [at, yes, what] of [[[1, 4], true, "beside the elevator and the stairs"], [[1, 60], false, "40 tiles along"], [[-1, 4], false, "in the basement with only the elevator back"]]) {
+  for (const [at, yes, what] of [[[1, 4], true, "beside the elevator and the stairs"], [[1, 60], false, "40 tiles along"], [[-1, 4], true, "in the basement beside the elevator, a floor past the lobby"]]) {
     const G = arcadeTower({ at, hour: 16 });
     G.noVisitors();
     G.keen();
@@ -6264,7 +6264,7 @@ test("a maker only stops in if it's a short detour on the way out, counted from 
     const lobbies = G.Routing.lobbyPoints();
     const usual = G.Routing.plan([from], lobbies).cost;
     const there = G.Routing.plan([from], [G.Shops.middle(G.arcade)]).cost + G.Routing.plan([G.Shops.middle(G.arcade)], lobbies).cost;
-    check((there - usual <= G.SNACK_DETOUR_COST) === yes, `the detour to one ${what} is ${there - usual}`);
+    check((there - usual <= G.ARCADE_DETOUR_COST) === yes, `the detour to one ${what} is ${there - usual}`);
     G.run(6 * 60);
     check((G.played().maker === 2) === yes, `${G.played().maker} of 2 makers stopped at one ${what}`);
   }

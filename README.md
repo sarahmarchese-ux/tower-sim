@@ -273,8 +273,8 @@ come later.
   or the two above a sky lobby, anywhere along them. Aiming it elsewhere says
   where it can go.
 - **Makers stop in on their way home.** On weekday evenings about 1 in 3 do, if it's
-  hardly out of their way. That's a tight limit: it's best beside an elevator,
-  with stairs from there down to the lobby.
+  a short detour: up to 48 tiles' worth of walking. It's best beside a busy
+  elevator, with stairs from there down to the lobby.
 - **Residents and hotel guests** at home between 6:30pm and 8:30pm: about 1 in 3
   go, if it's no further than they'd go for dinner. They play for 30 to 60 minutes and go home,
   and if dinner time has gone by, they have dinner then.
@@ -288,7 +288,11 @@ come later.
   and hotel rooms.
 - **Hover it** to see who's playing, who came today, what it took, and who could
   come. Aiming it says who could come before you pay.
-- In eight test weeks with the day-85 tower given 4★, a well-placed arcade drew 26–30
+- In a real tower on day 103, over four test weeks with an arcade in the middle of
+  2F and four without, 21–24 makers stopped in each weekday. Makers' average stress
+  was 25–26 with it and 26–27 without, so it's a treat rather than a cure.
+- In eight earlier test weeks with the day-85 tower given 4★, when makers would only
+  go half as far out of their way, a well-placed arcade drew 26–30
   makers a weekday and 23–26 residents a day. Makers' average stress went from
   25 to 23, and residents' from 21 to 19. Visitors paid about $3,300 on a weekday and
   $4,200 on a weekend day, so it costs more than it earns. Badly placed, it drew no makers and
