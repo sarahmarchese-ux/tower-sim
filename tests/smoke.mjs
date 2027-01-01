@@ -1431,6 +1431,71 @@ try {
     await settle();
   });
 
+  await step("an Arcade on 2F or 3F at 4★, refused higher up", async () => {
+    // On a stretch of 3F and 6F of its own, past the rest of the tower. Taken
+    // down after.
+    const before = await page.evaluate(() => {
+      const kept = { stars: Ratings.stars, money: World.money, y: Camera.y, speed: Clock.speed, right: Math.max(...World.floors.get(2)) + 1 };
+      UI.setSpeed(0);
+      Ratings.stars = 3;
+      World.money += 1000000;
+      World.buildFloorRun(2, kept.right, kept.right + 17);
+      World.buildFloorRun(5, kept.right, kept.right + 17);
+      Camera.y -= 3 * Grid.FLOOR_HEIGHT;
+      return kept;
+    });
+    const at = before.right + 1;
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const p = await spot(tile, floor);
+      await page.mouse.move(p.x, p.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      return page.textContent("#tooltip");
+    };
+    await settle();
+    check(await page.evaluate(() => document.querySelector('[data-tool="arcade"]').classList.contains("locked")), "the Arcade isn't locked at 3★");
+    await page.evaluate(() => (Ratings.stars = 4));
+    await settle();
+    check(!(await page.evaluate(() => document.querySelector('[data-tool="arcade"]').classList.contains("locked"))), "the Arcade is still locked at 4★");
+    await pickTool("arcade");
+    const arcades = () => page.evaluate(() => World.rooms.filter((r) => r.type === "arcade").length);
+    let tip = await tipAt(at, 5);
+    check(tip === "Arcades go in a basement or on the first 2 floors above a lobby: here, that's 2F and 3F", `aiming an arcade at 6F says "${tip}"`);
+    await clickAt(at, 5);
+    check((await arcades()) === 0, "an arcade was built on 6F");
+    check(/2F and 3F/.test(await page.textContent("#hint")), "clicking on 6F didn't say where an arcade goes");
+    tip = await tipAt(at, 2);
+    check(/^Arcade: \$400,000 · \d+ makers? would pass it on their way out · \d+ residents? and \d+ guests? could come/.test(tip), `aiming an arcade at 3F says "${tip}"`);
+    const money = await page.evaluate(() => World.money);
+    await clickAt(at, 2);
+    await page.keyboard.press("Escape");
+    check((await arcades()) === 1 && money - (await page.evaluate(() => World.money)) === 400000, "an arcade wasn't built on 3F for $400,000");
+    // Open, with visitors in it and their money in the top bar; then shut.
+    await page.evaluate(() => {
+      const arcade = World.rooms.find((r) => r.type === "arcade");
+      while (Clock.hour < 11 || Clock.hour >= 22) advanceSimulation(1);
+      for (let i = 0; i < 600 && !(arcade.till > 0 && Arcades.isOpen()); i++) advanceSimulation(1);
+    });
+    tip = await tipAt(at + 4, 2);
+    check(/^Arcade · open until 11pm · \d+ of 30 machines in use.* · played today: .* and \d+ visitors? · visitors paid \$\d+ today.*, towards \$8,000 a day to run · .*noise 3 while it's open/.test(tip) && !/NaN|undefined/.test(tip), `the arcade's tooltip reads "${tip}"`);
+    check(/arcade today \+\$\d/.test(await page.textContent("#ledger")), `the top bar reads "${await page.textContent("#ledger")}"`);
+    await page.evaluate(() => {
+      while (Clock.hour < 23.2) advanceSimulation(1);
+    });
+    tip = await tipAt(at + 4, 2);
+    check(/^Arcade · closed \(open 11am–11pm\)/.test(tip), `the shut arcade's tooltip reads "${tip}"`);
+    await page.evaluate((kept) => {
+      for (const floor of [5, 2]) for (let tile = kept.right; tile <= kept.right + 17; tile++) while (World.demolishAt(floor, tile).ok);
+      Ratings.stars = kept.stars;
+      World.money = kept.money;
+      Camera.y = kept.y;
+      UI.setSpeed(kept.speed);
+    }, before);
+    await page.mouse.move(5, 5);
+    await settle();
+  });
+
   await step("hover every room with people in it, and the elevator shaft", async () => {
     const rooms = await page.evaluate(() =>
       World.rooms.filter((r) => ROOM_TYPES[r.type].tenants > 0).map((r) => ({ type: r.type, floor: r.floor, tile: r.tileStart })),

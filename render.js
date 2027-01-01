@@ -15,7 +15,7 @@
 // pipes, the rooms they drip on and the puddles they leave, and workshop
 // accidents, each craft's in its own way, and stuck elevators (milestone 16),
 // and the Residents' Lounge, the Makers' Common Room, the Rooftop Garden and
-// the floors they reach, and the stalls of a Makers' Market in the lobby.
+// the floors they reach, the Arcade and its cabinets, and the stalls of a Makers' Market in the lobby.
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -285,7 +285,7 @@ function drawRooms(w, h) {
     ctx.setLineDash([]);
 
     // Label near the top, leaving the lower half of the room for its people.
-    ctx.fillStyle = "#2b2b2b";
+    ctx.fillStyle = type.labelColor || "#2b2b2b";
     ctx.font = "10px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -321,6 +321,8 @@ function drawRooms(w, h) {
       drawCommonRoom(box);
     } else if (room.type === "roofGarden") {
       drawRoofGarden(box, RooftopGarden.hasOpenSky(room));
+    } else if (room.type === "arcade") {
+      drawArcade(room, box);
     } else if (room.type === "parking") {
       drawParkedCars(room, box);
     }
@@ -345,7 +347,7 @@ function drawRooms(w, h) {
     if (level !== "normal") drawRentTag(box, RENT_LEVELS[level].factor);
 
     // A red "!" on rooms nobody can get to from a lobby.
-    if (type.tenants > 0 && !Routing.isReachable(room)) {
+    if ((type.tenants > 0 || room.type === "arcade") && !Routing.isReachable(room)) {
       ctx.fillStyle = "#c94444";
       ctx.beginPath();
       ctx.arc(box.right - 9, box.top + 9, 6, 0, Math.PI * 2);
@@ -925,6 +927,193 @@ function drawRoofGarden(box, open) {
       ctx.fill();
     }
   }
+}
+
+// Inside an Arcade: a row of cabinets of our own invention along the back wall,
+// a claw machine full of plush toys, and coloured lights strung under the
+// ceiling. Open, the screens play and the lights chase; closed, it's all dark
+// but for an exit light. There's a bare patch of wall between the cabinets and
+// the claw machine, with a picture rail over it, for the best quilt from the
+// quilt game to hang on (docs/arcade-plan.md, slice 2).
+const ARCADE_LIGHTS = ["#ff5d8f", "#ffd447", "#4fe0c4", "#7aa8ff", "#c58bff"];
+const ARCADE_CABINETS = [ // left to right: the cabinet's colour, and what's on its screen
+  { body: "#d9486f", show: "ripples" }, { body: "#2f9e8f", show: "fish" }, { body: "#e08a2e", show: "hills" },
+  { body: "#5a7be0", show: "kite" }, { body: "#8d55c9", show: "petals" }, { body: "#c9a227", show: "ripples" },
+];
+const ARCADE_QUILT_PATCH = { from: 0.63, to: 0.75 }; // the bare wall, as shares of the room's width
+
+function drawArcade(room, box) {
+  const open = Arcades.isOpen();
+  const t = performance.now() / 1000;
+  const floorY = box.bottom - 1;
+  const wallTop = box.top + 15;
+  ctx.fillStyle = open ? "#6f5cab" : "#2b2344";
+  ctx.fillRect(box.left + 1, wallTop, box.width - 2, box.height - 16);
+  // A carpet with a fleck in it.
+  ctx.fillStyle = open ? "#8a3f78" : "#2e2340";
+  ctx.fillRect(box.left + 1, floorY - 2, box.width - 2, 2);
+
+  // The lights, chasing along under the ceiling.
+  for (let i = 0, x = box.left + 6; x < box.right - 3; i++, x += 9) {
+    const lit = open && Math.floor(t * 4 + i) % 3 !== 0;
+    const color = ARCADE_LIGHTS[i % ARCADE_LIGHTS.length];
+    if (lit) {
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, wallTop + 1.5, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = lit ? color : open ? "#51437f" : "#1d1730";
+    ctx.fillRect(x - 1, wallTop + 0.5, 2, 2);
+  }
+
+  const pitch = (box.width * ARCADE_QUILT_PATCH.from - 8) / ARCADE_CABINETS.length;
+  ARCADE_CABINETS.forEach((cabinet, i) => drawCabinet(box.left + 7 + i * pitch, floorY, cabinet, open, t + i * 1.7));
+
+  // The bare patch of wall, lighter than the rest, with its rail.
+  const patch = box.left + box.width * ARCADE_QUILT_PATCH.from;
+  const patchWidth = box.width * (ARCADE_QUILT_PATCH.to - ARCADE_QUILT_PATCH.from);
+  ctx.fillStyle = open ? "#8a78c4" : "#3a3058";
+  ctx.fillRect(patch + 2, wallTop + 4, patchWidth - 4, floorY - wallTop - 7);
+  ctx.fillStyle = open ? "#a98a5a" : "#4d4437";
+  ctx.fillRect(patch + 1, wallTop + 4, patchWidth - 2, 1);
+
+  drawClawMachine(box.left + box.width * ARCADE_QUILT_PATCH.to + 3, floorY, box.width * 0.17, open, t);
+
+  // The way out, lit day and night.
+  ctx.fillStyle = "#3fbf7a";
+  ctx.fillRect(box.right - 9, wallTop + 5, 6, 3);
+}
+
+// One cabinet, its left edge at `x`: a body with a lit sign on top, a screen,
+// and a shelf of buttons sticking out below it.
+function drawCabinet(x, floorY, { body, show }, open, t) {
+  const width = 12;
+  const top = floorY - 15;
+  ctx.fillStyle = body;
+  ctx.fillRect(x, top, width, 15);
+  ctx.fillRect(x - 1, floorY - 6, width + 2, 2); // the shelf
+  if (!open) {
+    ctx.fillStyle = "rgba(15, 10, 30, 0.6)";
+    ctx.fillRect(x - 1, top, width + 2, 15);
+  }
+  ctx.fillStyle = open ? "#fff3b8" : "#4a4458";
+  ctx.fillRect(x + 1, top + 1, width - 2, 1.5); // its sign
+  const screen = { x: x + 1.5, y: top + 3.5, width: width - 3, height: 5 };
+  ctx.fillStyle = open ? "#10233f" : "#16131f";
+  ctx.fillRect(screen.x, screen.y, screen.width, screen.height);
+  if (!open) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(screen.x, screen.y, screen.width, screen.height);
+  ctx.clip();
+  ARCADE_SHOWS[show](screen, t);
+  ctx.restore();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x + 2, floorY - 6, 1.5, 1);
+  ctx.fillStyle = ARCADE_LIGHTS[Math.floor(t * 2) % ARCADE_LIGHTS.length];
+  ctx.fillRect(x + 7, floorY - 6, 1.5, 1);
+}
+
+// What's on the screens: little moving pictures, rather than any game.
+const ARCADE_SHOWS = {
+  // Rings spreading across a pond.
+  ripples({ x, y, width, height }, t) {
+    ctx.strokeStyle = "#6fe3ff";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 2; i++) {
+      ctx.beginPath();
+      ctx.arc(x + width / 2, y + height / 2, ((t * 2.5 + i * 3) % 6) + 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  },
+  // A fish crossing, with a tail.
+  fish({ x, y, width }, t) {
+    const at = x + ((t * 3) % (width + 6)) - 3;
+    ctx.fillStyle = "#ffb04f";
+    ctx.beginPath();
+    ctx.ellipse(at, y + 2.5, 2, 1.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(at - 3.2, y + 1.5, 1.4, 2);
+  },
+  // Green hills rolling by under a sun.
+  hills({ x, y, width, height }, t) {
+    ctx.fillStyle = "#ff9ec2";
+    ctx.fillRect(x, y, width, height);
+    ctx.fillStyle = "#fff0a0";
+    ctx.fillRect(x + width - 3, y + 0.5, 1.5, 1.5);
+    ctx.fillStyle = "#3f9d5c";
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(x + ((i * 5 - t * 2) % 20 + 20) % 20 - 4, y + height + 1, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  // A kite on a string, swaying.
+  kite({ x, y, width, height }, t) {
+    ctx.fillStyle = "#a9dcff";
+    ctx.fillRect(x, y, width, height);
+    const at = x + width / 2 + 2 * Math.sin(t * 1.6);
+    ctx.fillStyle = "#e0446a";
+    ctx.beginPath();
+    ctx.moveTo(at, y + 0.3);
+    ctx.lineTo(at + 1.8, y + 1.8);
+    ctx.lineTo(at, y + 3.6);
+    ctx.lineTo(at - 1.8, y + 1.8);
+    ctx.fill();
+    ctx.strokeStyle = "#5a4a6a";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(at, y + 3.6);
+    ctx.lineTo(x + width / 2, y + height);
+    ctx.stroke();
+  },
+  // A flower turning.
+  petals({ x, y, width, height }, t) {
+    for (let i = 0; i < 5; i++) {
+      const angle = t + (i * Math.PI * 2) / 5;
+      ctx.fillStyle = ARCADE_LIGHTS[i];
+      ctx.beginPath();
+      ctx.arc(x + width / 2 + 1.7 * Math.cos(angle), y + height / 2 + 1.7 * Math.sin(angle), 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+};
+
+// A glass case of plush toys on a pink base, with a claw that runs back and
+// forth and dips.
+function drawClawMachine(x, floorY, width, open, t) {
+  const top = floorY - 16;
+  ctx.fillStyle = open ? "#e86fa0" : "#543349";
+  ctx.fillRect(x, top, width, 2);
+  ctx.fillRect(x, floorY - 5, width, 5);
+  ctx.fillStyle = open ? "rgba(190, 235, 255, 0.4)" : "rgba(90, 100, 130, 0.35)";
+  ctx.fillRect(x, top + 2, width, 9);
+  const toys = open ? ["#ffd447", "#7ec98f", "#ff8f6b", "#9db8ff", "#f4a6c0"] : ["#5c5340", "#3d5044", "#5a433b", "#434a5e", "#574350"];
+  for (let i = 0; 3 + i * 4.5 < width - 1; i++) {
+    const at = x + 3 + i * 4.5;
+    ctx.fillStyle = toys[i % toys.length];
+    ctx.beginPath();
+    ctx.arc(at, floorY - 6.5, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(at - 2, floorY - 9.5, 1.3, 1.5); // ears
+    ctx.fillRect(at + 0.7, floorY - 9.5, 1.3, 1.5);
+  }
+  const at = x + width / 2 + (open ? (width / 2 - 5) * Math.sin(t * 0.7) : 0);
+  const drop = open ? 2 + 2 * Math.max(0, Math.sin(t * 2.1)) : 1;
+  ctx.strokeStyle = open ? "#eef3f8" : "#6d6a78";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(at, top + 2);
+  ctx.lineTo(at, top + 2 + drop);
+  ctx.moveTo(at - 2, top + 4.5 + drop);
+  ctx.lineTo(at, top + 2 + drop);
+  ctx.lineTo(at + 2, top + 4.5 + drop);
+  ctx.stroke();
+  ctx.fillStyle = open ? "#fff3b8" : "#4a4458";
+  ctx.fillRect(x + 2, floorY - 3.5, 3, 2); // where the prizes come out
 }
 
 // Inside a Makers' Common Room: a pinboard on the wall with notes all over
@@ -1721,6 +1910,8 @@ function drawHoverPreview(w, h) {
   if (type.openSky && check.ok) {
     Pointer.buildNote = `${type.name}: ${World.formatMoney(type.cost)} · ${RooftopGarden.describeReach({ floor: Pointer.floor })}`;
   }
+  // An Arcade says who could come.
+  if (Tool.current === "arcade" && check.ok) Pointer.buildNote = Arcades.describePlan({ floor: Pointer.floor, tileStart: Pointer.tile });
   // A bench says whether anyone would sit on it there.
   if (Tool.current === "bench" && check.ok) {
     Pointer.buildNote = `Bench: ${World.formatMoney(type.cost)} · ${Decorations.benchNote(Pointer.floor, Pointer.tile)}`;

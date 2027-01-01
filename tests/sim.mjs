@@ -21,16 +21,16 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "grid", "clock", "rooms", "world", "routing", "elevators", "people", "economy", "stress",
-  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "amenities", "decorations", "market", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
+  "shops", "cafes", "restaurants", "snackbars", "arcade", "hotels", "housekeeping", "security", "amenities", "decorations", "market", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
 ];
 const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf8")).join("\n;\n");
 // The game's objects are top-level `const`s, which a sandbox doesn't expose
 // as properties, so the script hands them over itself.
 const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
-  SnackBars, Hotels, Housekeeping, Security, Amenities, RooftopGarden, Decorations, Market, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
+  SnackBars, Arcades, Hotels, Housekeeping, Security, Amenities, RooftopGarden, Decorations, Market, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
   RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, MARKET_COST, MARKET_SPEND, MARKET_MIN_TILES, howToReach, parkingSpaces, roomWidth, roomCost,
-  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES };`;
+  STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES, SNACK_DETOUR_COST, ARCADE_DETOUR_COST, MAX_DINNER_TRIP_COST };`;
 
 // A new game, with `seed` for its dice.
 function newGame(seed = 1) {
@@ -79,6 +79,7 @@ function newGame(seed = 1) {
       G.Decorations.seat();
       G.People.update(step);
       G.Shops.update();
+      G.Arcades.update();
       G.Decorations.update();
       G.Market.update();
       G.Hotels.update();
@@ -4812,7 +4813,7 @@ test("4★ needs both 600 people and 15 floors, and is never lost", () => {
   build(G, G.World.buildFloorRun(14, 0, 9), "15F");
   G.Ratings.update();
   check(G.Ratings.stars === 4, `600 people in 15 floors made ${G.Ratings.stars}★, not 4★`);
-  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators, sky lobbies, the Residents' Lounge and the Rooftop Garden unlock\. Click the Lobby with nothing picked to hold a Makers' Market\./.test(banners[0]),
+  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators, sky lobbies, the Arcade, the Residents' Lounge and the Rooftop Garden unlock\. Click the Lobby with nothing picked to hold a Makers' Market\./.test(banners[0]),
     `the 4★ banner: ${JSON.stringify(banners)}`);
   check(G.Ratings.nextTarget() === null, "there's a target after 4★");
 
@@ -6086,6 +6087,573 @@ test("the day-61 and day-85 towers, given 4★, hold a market and play on", () =
     check(!G.People.list.some((p) => p.atMarket), `someone spent the night in the ${name} tower's lobby`);
     check(G.People.population() > 250, `the ${name} tower dropped to ${G.People.population()} people`);
   }
+});
+
+// --- The Arcade (docs/arcade-plan.md) ------------------------------------------
+
+// Thirteen floors, 120 tiles wide, at 4★: a lobby at the left, one elevator and
+// stairs up to 2F. Each test puts its own people in. The arcade (`at`, or none)
+// is on 2F, right beside the elevator, and the stairs come up inside it. `hour` is on a Tuesday unless `day` says otherwise.
+function arcadeTower({ seed = 1, arcade = true, at = [1, 4], day = 1, hour = 12 } = {}) {
+  const G = newGame(seed);
+  G.money(1e7);
+  G.Ratings.stars = 4;
+  for (let f = -1; f <= 12; f++) G.World.buildFloorRun(f, 0, 119);
+  build(G, G.World.placeRoom("lobby", 0, 0, 50), "a lobby");
+  build(G, G.World.placeTransit("elevator", 20, -1, 12), "an elevator");
+  build(G, G.World.placeTransit("stairs", 10, 0, 1), "stairs");
+  G.Clock.totalMinutes = (day * 24 + hour) * 60;
+  G.Economy.lastTallyDay = day;
+  // A room with its people at home (or at work), settled, and as stressed as `stress`.
+  G.settle = (type, floor, tile, stress = 50) => {
+    build(G, G.World.placeRoom(type, floor, tile), `a ${type} on ${floor + 1}F`);
+    const home = G.World.roomAt(floor, tile);
+    G.World.setRoomStatus(home, "occupied");
+    home.rentOwed = 0;
+    home.occupiedAt = 0;
+    const before = G.People.list.length;
+    if (G.ROOM_TYPES[type].role === "guest") {
+      Object.assign(home, { party: "buyer", nights: 3, checkInDay: day, checkoutAt: (day + 3) * 1440 + 600 });
+      G.People.addGuest(home, 0, G.Clock.totalMinutes, {});
+    } else G.People.moveIn(home);
+    const people = G.People.list.slice(before);
+    for (const p of people) Object.assign(p, { state: "inRoom", movingIn: false, arrived: true, stress, idleUntil: 0, floor, x: G.People.homeX(p) });
+    return people;
+  };
+  // Everybody who can decides to go: some time in the evening, or (`atOnce`) as
+  // soon as they can.
+  G.keen = (atOnce = false) => {
+    const random = G.ctx.Math.random;
+    for (const plan of ["planAfterWork", "planEvening"]) {
+      const original = G.Arcades[plan].bind(G.Arcades);
+      G.Arcades[plan] = (...args) => {
+        let asked = 0;
+        G.ctx.Math.random = () => (asked++ === 0 || (asked === 2 && atOnce) ? 0 : random());
+        original(...args);
+        G.ctx.Math.random = random;
+      };
+    }
+  };
+  // Nobody from outside comes.
+  G.noVisitors = () => (G.Arcades.isFullForVisitors = () => true);
+  if (arcade) {
+    build(G, G.World.placeRoom("arcade", ...at), "an arcade");
+    G.arcade = room(G, "arcade");
+  }
+  G.played = () => G.Arcades.playedToday(G.arcade);
+  return G;
+}
+const arcadeFields = (p) => ["arcadeRoom", "arcadeX", "arcadeDoneAt"].filter((key) => key in p);
+
+test("the Arcade: 4★, $400,000, 16 tiles, and only in a basement or on the two floors above a lobby", () => {
+  const G = arcadeTower({ arcade: false });
+  const reason = (floor, tile = 52) => G.World.canPlaceRoom("arcade", floor, tile).reason;
+  G.Ratings.stars = 3;
+  check(reason(1) === "Arcades unlock at 4★: grow the tower to 600 people, 15 floors high", `at 3★: "${reason(1)}"`);
+  G.Ratings.stars = 4;
+  const where = "Arcades go in a basement or on the first 2 floors above a lobby: here, that's 2F and 3F";
+  for (const floor of [0, 3, 12]) check(reason(floor) === where, `on ${floor + 1}F: "${reason(floor)}"`);
+  for (const floor of [-1, 1, 2]) check(G.World.canPlaceRoom("arcade", floor, 100).ok, `refused on floor ${floor}, away from the lobby: "${reason(floor, 100)}"`);
+
+  // A sky lobby opens up the two floors above it, and only those.
+  G.ROOM_TYPES.skyLobby.everyFloors = 8;
+  build(G, G.World.placeRoom("skyLobby", 7, 60, 20), "a sky lobby on 8F");
+  check(reason(7).endsWith("that's 2F, 3F, 9F and 10F"), `on the sky lobby's own floor: "${reason(7)}"`);
+  check(G.World.canPlaceRoom("arcade", 8, 100).ok && G.World.canPlaceRoom("arcade", 9, 0).ok, "refused above a sky lobby");
+  check(!G.World.canPlaceRoom("arcade", 10, 100).ok && !G.World.canPlaceRoom("arcade", 6, 100).ok, "allowed 3 floors above a sky lobby, or below it");
+
+  const money = G.World.money;
+  build(G, G.World.placeRoom("arcade", 8, 100), "an arcade on 9F");
+  check(money - G.World.money === 400000, `it cost ${money - G.World.money}`);
+  check(G.World.roomAt(8, 115)?.type === "arcade" && !G.World.roomAt(8, 116), "it isn't 16 tiles wide");
+  check(!G.World.canPlaceTransit("elevator", 104, 7, 10).ok, "an elevator can go through it");
+
+  // The lobby that allowed it goes: it stays, and only building is refused.
+  for (let tile = 60; tile < 80; tile++) G.World.demolishAt(7, tile);
+  check(room(G, "arcade") && G.Arcades.isOpen() && !G.World.canPlaceRoom("arcade", 8, 60).ok, "an arcade went, or shut, with its sky lobby");
+
+  const H = newGame();
+  H.money(1e9);
+  H.Ratings.stars = 4;
+  for (let f = -1; f <= 2; f++) H.World.buildFloorRun(f, 0, 40);
+  const none = H.World.canPlaceRoom("arcade", 1, 0).reason;
+  check(none === "Arcades go in a basement or on the first 2 floors above a lobby: build a Lobby first", `with no lobby: "${none}"`);
+  check(H.World.canPlaceRoom("arcade", -1, 0).ok, "refused in a basement with no lobby");
+});
+
+test("an arcade costs $8,000 at midnight, less what its visitors paid, and isn't a shop", () => {
+  const G = arcadeTower();
+  const midnight = () => {
+    const money = G.World.money;
+    G.Economy.tally();
+    return G.World.money - money;
+  };
+  const lifts = -1000;
+  check(midnight() === lifts - 8000, `an empty arcade's midnight came to ${midnight()}`);
+  G.arcade.till = 1234;
+  check(G.Arcades.takingsToday() === 1234 && G.Shops.takingsToday() === 0, "its takings aren't kept apart from the shops'");
+  check(midnight() === lifts - 8000 + 1234 && G.arcade.till === 0 && G.arcade.takenYesterday === 1234, "its takings weren't banked");
+  check(G.Economy.lastSales === 0, "its takings were counted as the shops'");
+  check(midnight() === lifts - 8000, "its takings were banked twice");
+  // The weekly review, the market, murals and break-ins leave it alone.
+  G.Economy.lastTallyDay = 7;
+  G.Economy.tally();
+  check(room(G, "arcade") === G.arcade && G.arcade.status === null && G.arcade.weekDays === undefined, "it was reviewed like a shop");
+  build(G, G.World.placeRoom("mural", 1, 50), "a mural beside it");
+  G.runTo(8, 20);
+  check(!G.People.list.some((p) => p.forMural || p.fromMarket), "a mural sent someone to an arcade");
+  check(!G.Security.isValuable(G.arcade) && !G.Incidents.kindFor(G.arcade), "break-ins or incidents can happen in it");
+});
+
+test("about 1 maker in 3 stops in at an arcade on a weekday evening, then goes home 20 less stressed", () => {
+  const G = arcadeTower({ hour: 16 });
+  G.noVisitors();
+  const makers = [];
+  for (let f = 3; f <= 12; f++) for (const tile of [24, 32, 40, 48]) makers.push(...G.settle("sewing", f, tile));
+  const went = new Set();
+  const stress = new Map();
+  let elsewhere = 0;
+  for (let i = 0; i < 7.9 * 60; i++) {
+    G.run(1);
+    for (const p of makers) {
+      if (p.state === "playing" && !went.has(p)) {
+        went.add(p);
+        stress.set(p, p.stress);
+        const minutes = p.arcadeDoneAt - G.Clock.totalMinutes;
+        if (!(minutes > 28 && minutes <= 60)) elsewhere++;
+      }
+    }
+  }
+  check(went.size >= 15 && went.size <= 38, `${went.size} of 80 makers stopped in, expected about 27`);
+  check(elsewhere === 0, `${elsewhere} didn't play for 30–60 minutes`);
+  check(G.played().maker === went.size, `it counted ${G.played().maker} makers, not ${went.size}`);
+  check(makers.every((p) => p.state === "offsite" && !arcadeFields(p).length), "a maker didn't get home");
+
+  // To the number: one maker, seen from just before they finish to just after.
+  const H = arcadeTower({ hour: 16 });
+  H.noVisitors();
+  H.keen();
+  const [one, two] = H.settle("sewing", 5, 24);
+  two.stress = 5;
+  until(H, 300, () => one.state === "playing");
+  let before = one.stress;
+  while (one.state === "playing") {
+    before = one.stress;
+    H.run(0.25);
+  }
+  check(Math.abs(before - one.stress - 20) < 0.1, `a visit took ${before - one.stress} off`);
+  until(H, 300, () => one.state === "offsite" && two.state === "offsite");
+  check(two.stress === 0, `someone at 5 went to ${two.stress}`);
+
+  // Nobody at a weekend, nor with their day not over.
+  const W = arcadeTower({ day: 5, hour: 15 });
+  W.keen();
+  const weekend = W.settle("sewing", 5, 24);
+  W.run(8 * 60);
+  check(!weekend.some((p) => p.arcadeDay !== undefined) && W.played().maker === 0, "a maker went on a Saturday");
+});
+
+test("a maker only stops in if it's a short detour on the way out, counted from the trip they'd make anyway", () => {
+  for (const [at, yes, what] of [[[1, 4], true, "beside the elevator and the stairs"], [[1, 60], false, "40 tiles along"], [[-1, 4], true, "in the basement beside the elevator, a floor past the lobby"]]) {
+    const G = arcadeTower({ at, hour: 16 });
+    G.noVisitors();
+    G.keen();
+    const makers = G.settle("sewing", 9, 24);
+    check((G.Arcades.whoCould(G.arcade).maker === 2) === yes, `the tooltip says ${G.Arcades.whoCould(G.arcade).maker} of 2 makers pass one ${what}`);
+    const from = { floor: 9, x: G.People.homeX(makers[0]) };
+    const lobbies = G.Routing.lobbyPoints();
+    const usual = G.Routing.plan([from], lobbies).cost;
+    const there = G.Routing.plan([from], [G.Shops.middle(G.arcade)]).cost + G.Routing.plan([G.Shops.middle(G.arcade)], lobbies).cost;
+    check((there - usual <= G.ARCADE_DETOUR_COST) === yes, `the detour to one ${what} is ${there - usual}`);
+    G.run(6 * 60);
+    check((G.played().maker === 2) === yes, `${G.played().maker} of 2 makers stopped at one ${what}`);
+  }
+});
+
+test("about 1 resident or guest in 3 goes to an arcade of an evening, if it's near enough, and goes home again", () => {
+  const G = arcadeTower({ hour: 17 });
+  G.noVisitors();
+  const people = [];
+  for (let f = 3; f <= 9; f++) for (const tile of [24, 40, 56]) people.push(...G.settle("condo", f, tile));
+  for (let f = 3; f <= 9; f++) for (const tile of [72, 78, 84]) people.push(...G.settle("single", f, tile, 0)); // (calm, or the trip would send them home early)
+  for (const p of people) if (p.role === "resident") p.returnAt = 17 * 60; // all home
+  const went = new Map();
+  let wrong = 0;
+  for (let i = 0; i < 6 * 60; i++) {
+    const at = people.map((p) => p.state);
+    G.run(1);
+    people.forEach((p, j) => {
+      if (at[j] !== "inRoom" || p.target !== "arcade" || !p.route || went.has(p)) return;
+      went.set(p, G.Clock.hour);
+      if (G.Clock.hour < 18.5 || G.Clock.hour > 20.55) wrong++;
+    });
+  }
+  const residents = [...went.keys()].filter((p) => p.role === "resident").length;
+  const guests = went.size - residents;
+  check(residents >= 12 && residents <= 30, `${residents} of 63 residents went, expected about 21`);
+  check(guests >= 2 && guests <= 13, `${guests} of 21 guests went, expected about 7`);
+  check(wrong === 0, `${wrong} set off outside 6:30–8:30pm`);
+  check(G.played().resident === residents && G.played().guest === guests, `it counted ${JSON.stringify(G.played())}`);
+  const out = people.filter((p) => G.People.list.includes(p) && (p.state !== "inRoom" || arcadeFields(p).length));
+  check(!out.length, `${out.length} didn't go home: ${out.map((p) => `${p.role} ${p.state} ${p.target} ${Math.round(p.stress)}`)}`);
+
+  // Too far: the far end of 3F, past the limit for dinner.
+  const F = arcadeTower({ at: [2, 104], hour: 18 });
+  F.noVisitors();
+  F.keen();
+  const far = F.settle("condo", 9, 0);
+  far.forEach((p) => (p.returnAt = 17 * 60));
+  const cost = F.Routing.plan([{ floor: 9, x: 8 }], [F.Shops.middle(F.arcade)]).cost;
+  check(cost > F.MAX_DINNER_TRIP_COST && F.Arcades.whoCould(F.arcade).resident === 0, `the far arcade costs ${cost}, and ${F.Arcades.whoCould(F.arcade).resident} could come`);
+  F.run(5 * 60);
+  check(F.played().resident === 0 && far.every((p) => p.state === "inRoom"), "residents went to an arcade too far away");
+});
+
+test("an evening at the arcade sits beside dinner: never both at once, and nobody loses a dinner", () => {
+  for (const dinnerAt of [19 * 60, 19.5 * 60, 20 * 60, 21 * 60]) {
+    const G = arcadeTower({ hour: 18 });
+    G.noVisitors();
+    G.keen(true);
+    build(G, G.World.placeRoom("restaurant", 1, 60), "a restaurant");
+    const place = room(G, "restaurant");
+    G.Shops.isOpen = (r) => r === place || r.type === "arcade";
+    G.Shops.refreshOpen = () => {};
+    const condo = G.settle("condo", 5, 24);
+    condo.forEach((p, i) => Object.assign(p, { returnAt: 17 * 60, dinnerAt: dinnerAt + i * 5, dinnerMinutes: 70 }));
+    const pick = G.Restaurants.planDinner.bind(G.Restaurants);
+    G.Restaurants.planDinner = (...args) => {
+      const random = G.ctx.Math.random;
+      G.ctx.Math.random = () => 0; // they all fancy a meal out
+      pick(...args);
+      G.ctx.Math.random = random;
+    };
+    const ate = new Map();
+    const played = new Map();
+    for (let i = 0; i < 6 * 240; i++) {
+      G.run(0.25);
+      for (const p of condo) {
+        if (p.state === "eating") ate.set(p, (ate.get(p) || 0) + 0.25);
+        if (p.state === "playing") played.set(p, (played.get(p) || 0) + 0.25);
+        if (p.arcadeRoom && p.dinnerRoom && p.dinnerDay === G.Clock.day && G.Restaurants.isDinnerTime(p, G.Clock.totalMinutes)) check(false, "someone is down for both at once");
+      }
+    }
+    check(played.size === 3, `${played.size} of 3 played with dinner at ${dinnerAt / 60}`);
+    check(ate.size === 3 && [...ate.values()].every((m) => m >= 30), `dinner at ${dinnerAt / 60} lasted ${[...ate.values()]} minutes`);
+    check(condo.every((p) => p.state === "inRoom" && p.dinnerAt < 21.5 * 60), "someone isn't home by midnight, or their usual dinner time has moved");
+  }
+  // Someone with a table booked for right now goes to dinner first.
+  const G = arcadeTower({ hour: 19.1 });
+  G.keen();
+  build(G, G.World.placeRoom("restaurant", 1, 60), "a restaurant");
+  const [p] = G.settle("condo", 5, 24);
+  Object.assign(p, { dinnerAt: 19 * 60, dinnerMinutes: 70, dinnerDay: 1, dinnerRoom: room(G, "restaurant"), seatX: 66 });
+  G.Arcades.planEvening(p, G.Clock.totalMinutes);
+  check(!p.arcadeRoom && p.arcadeAt !== undefined, "someone off to dinner went to play instead");
+});
+
+test("an arcade holds 30, counting those on their way, 12 of them at most from outside", () => {
+  const G = arcadeTower({ hour: 18 });
+  G.keen();
+  const people = [];
+  for (let f = 3; f <= 12; f++) for (const tile of [24, 40]) people.push(...G.settle("condo", f, tile));
+  for (const p of people) p.returnAt = 17 * 60;
+  let most = 0;
+  let mostVisitors = 0;
+  for (let i = 0; i < 4 * 60; i++) {
+    G.run(1);
+    const own = people.filter((p) => p.arcadeRoom === G.arcade).length;
+    const visitors = G.People.list.filter((p) => p.role === "shopper" && p.room === G.arcade && p.bought === null).length;
+    most = Math.max(most, own + visitors);
+    mostVisitors = Math.max(mostVisitors, visitors);
+    check(own + visitors === G.Arcades.taken(G.arcade), "a machine is miscounted");
+  }
+  check(most === 30, `${most} at once, with 60 residents all keen to play`);
+  check(mostVisitors <= 12, `${mostVisitors} visitors at once`);
+  check(G.played().resident < 60, "everyone got a machine");
+
+  // Drivers count towards the same 12.
+  const D = arcadeTower({ hour: 11, day: 5 });
+  build(D, D.World.placeRoom("parking", -1, 24, 32), "a car park");
+  D.ROOM_TYPES.arcade.visitors.gapMinutes = 2;
+  let both = 0;
+  let drivers = 0;
+  for (let i = 0; i < 180; i++) {
+    D.run(1);
+    both = Math.max(both, D.Arcades.visitorsAt(D.arcade).length);
+    drivers = Math.max(drivers, D.Arcades.visitorsAt(D.arcade).filter((p) => p.parking).length);
+  }
+  check(both === 12 && drivers > 0 && drivers < 12, `${both} visitors at once, ${drivers} of them drivers`);
+
+  // With several, the nearest with a machine free.
+  build(G, G.World.placeRoom("arcade", 2, 60), "a second arcade");
+  const second = G.World.rooms.at(-1);
+  G.Clock.totalMinutes = (2 * 24 + 19) * 60;
+  const home = { floor: 5, x: 32 };
+  const [{ room: studio }] = G.settle("sewing", 8, 80);
+  G.People.list = [];
+  check(G.Arcades.nearest(home) === G.arcade, "the nearer arcade wasn't picked");
+  const full = G.Arcades.taken.bind(G.Arcades);
+  G.Arcades.taken = (a) => (a === G.arcade ? 30 : full(a));
+  check(G.Arcades.nearest(home) === second, "a full arcade was picked over one with room");
+  G.Arcades.taken = () => 30;
+  check(G.Arcades.nearest(home) === null && G.Arcades.onTheWayOut(studio, home) === null, "someone would set off with no machine free anywhere");
+});
+
+test("visitors from outside come 11am to 11pm, more in the evenings and at weekends, and pay $20–40", () => {
+  const day = (weekday) => {
+    const G = arcadeTower({ day: weekday, hour: 9 });
+    const spent = [];
+    const checkout = G.Shops.checkout.bind(G.Shops);
+    G.Shops.checkout = (p) => {
+      checkout(p);
+      spent.push(p.bought);
+    };
+    G.runTo(weekday, 11);
+    check(!G.People.list.length, "someone came before it opened");
+    G.runTo(weekday, 17);
+    const daytime = spent.length;
+    G.runTo(weekday, 23.25);
+    check(spent.every((s) => s >= 20 && s <= 40), `visitors paid ${Math.min(...spent)}–${Math.max(...spent)}`);
+    const sum = spent.reduce((a, b) => a + b, 0);
+    check(G.arcade.till === sum && G.played().visitor === spent.length, `it took ${G.arcade.till} from ${G.played().visitor}, not ${sum} from ${spent.length}`);
+    G.runTo(weekday, 23.9);
+    check(!G.People.list.length, "a visitor was left in the tower after closing");
+    return { daytime, evening: spent.length - daytime, all: spent.length };
+  };
+  const tuesday = day(1);
+  const saturday = day(5);
+  check(tuesday.daytime > 15 && tuesday.evening > tuesday.daytime * 0.9, `on a Tuesday ${tuesday.daytime} came by 5pm and ${tuesday.evening} after`);
+  check(saturday.daytime > tuesday.daytime * 1.15, `${saturday.daytime} came by 5pm on a Saturday and ${tuesday.daytime} on a Tuesday`);
+
+  // Too far from a lobby, they stay away, as from a shop.
+  const G = arcadeTower({ at: [1, 104], hour: 11 });
+  for (let tile = 32; tile < 50; tile++) while (G.World.roomAt(0, tile) && G.World.demolishAt(0, tile).ok);
+  G.runTo(1, 15);
+  check(G.Shops.stayedAwayToday(G.arcade) + G.played().visitor + G.Arcades.visitorsAt(G.arcade).length > 5, "nobody thought of coming to the far arcade");
+  check((G.Routing.plan(G.Routing.lobbyPoints(), [G.Shops.middle(G.arcade)]).cost > 100) === (G.Shops.stayedAwayToday(G.arcade) > 0), "the far arcade isn't judged as a shop is");
+});
+
+test("an arcade is as noisy as a woodwork studio while it's open, and quiet when it's shut", () => {
+  const G = arcadeTower({ day: 5, hour: 10 });
+  const [resident] = G.settle("condo", 2, 4);
+  const noise = () => {
+    G.Stress.refreshWorking();
+    return G.Stress.noiseAt(resident.room);
+  };
+  check(noise() === 0, `noise ${noise()} before it opens`);
+  for (const hour of [11.1, 15, 20, 22.9]) {
+    G.Clock.totalMinutes = (5 * 24 + hour) * 60;
+    check(noise() === G.ROOM_TYPES.woodwork.noise, `noise ${noise()} at ${hour}`);
+  }
+  G.Clock.totalMinutes = (5 * 24 + 23.1) * 60;
+  check(noise() === 0, `noise ${noise()} after closing`);
+  check(G.Stress.noiseAt(resident.room, "working") === 3 && G.Stress.noiseAt(resident.room, "evening") === 3, "the condo's tooltip doesn't count it");
+  check(G.Arcades.noiseBeside(resident.room) === 3 && G.Arcades.homesBeside(G.arcade).length === 1, "the condo it bothers isn't noticed");
+});
+
+test("closing time, a demolished arcade and a cut-off way send people home, and nobody is left behind", () => {
+  // Six people of the tower and some visitors, playing and on their way.
+  const busy = (at = [1, 4]) => {
+    const G = arcadeTower({ hour: 18, at });
+    G.keen();
+    const people = [...G.settle("condo", 5, 24), ...G.settle("condo", 6, 24), ...G.settle("single", 7, 24)];
+    for (const p of people) if (p.role === "resident") p.returnAt = 17 * 60;
+    until(G, 200, () => people.some((p) => p.state === "playing") && people.some((p) => p.route && p.target === "arcade"));
+    check(people.some((p) => p.state === "playing") && people.some((p) => p.route && p.target === "arcade"), "the test needs people both there and on the way");
+    return { G, people };
+  };
+  const allHome = (G, people, what) => {
+    until(G, 300, () => G.Clock.hour > 20.5 && people.every((p) => p.state === "inRoom")); // (no more will set off)
+    check(people.every((p) => p.state === "inRoom" && !arcadeFields(p).length), `${what}: ${people.filter((p) => p.state !== "inRoom").length} didn't get home`);
+  };
+  {
+    const { G, people } = busy();
+    const before = people.map((p) => p.stress);
+    build(G, G.World.demolishAt(1, 4), "demolishing the arcade");
+    check(!people.some((p) => p.arcadeRoom || p.state === "playing"), "someone is still at an arcade that's gone");
+    check(!G.People.list.some((p) => p.role === "shopper"), "a demolished arcade left its visitors");
+    allHome(G, people, "demolished");
+    check(people.every((p, i) => p.stress > before[i] - 2), "a game cut short still took 20 stress off");
+  }
+  {
+    // 11pm comes early: those playing are done, and those on their way turn back.
+    const { G, people } = busy();
+    G.Arcades.isOpen = () => false;
+    G.run(0.5);
+    check(!people.some((p) => p.route && p.target === "arcade"), "someone carried on to an arcade that's shut");
+    G.run(60);
+    allHome(G, people, "closed");
+    check(!G.People.list.some((p) => p.role === "shopper"), "a visitor stayed after closing");
+  }
+  {
+    // No elevator: those on their way, and those who've finished, have no way
+    // home. They leave, as anyone with no way does, and come back once there is one.
+    const { G, people } = busy();
+    build(G, G.World.demolishAt(3, 20), "demolishing the elevator");
+    G.run(90);
+    check(!people.some((p) => p.state === "playing" || p.arcadeRoom), "someone is stuck at the arcade");
+    build(G, G.World.placeTransit("elevator", 20, -1, 12), "the elevator again");
+    allHome(G, people, "cut off and joined up again");
+  }
+  {
+    // A gap in the floor cuts the arcade off while they're on their way: they turn
+    // back, with no stress for that alone.
+    const { G, people } = busy([1, 40]);
+    const late = people.filter((p) => p.route && p.target === "arcade");
+    const causes = (p) => (p.stressCauses || []).reduce((sum, day) => sum + (day.noRoute || 0), 0);
+    build(G, G.World.demolishAt(1, 30), "a gap in the floor");
+    check(!late.some((p) => p.arcadeRoom) && !late.some(causes), "someone cut off from a game didn't just turn back");
+    build(G, G.World.buildFloorRun(1, 30, 30), "the gap");
+    allHome(G, people, "cut off on the way");
+  }
+  {
+    // A stuck elevator, with someone in it on their way to play.
+    const { G, people } = busy();
+    const p = people[0];
+    const at = G.Arcades.onSentAway.length; // (the function exists)
+    check(at === 1, "arcade.js lost onSentAway");
+    until(G, 200, () => people.some((q) => q.state === "riding"));
+    G.Incidents.startsAt = 0;
+    G.Incidents.rolledDay = 1;
+    G.Incidents.kindsFrom = Object.fromEntries(Object.keys(G.Incidents.kinds).map((k) => [k, 0]));
+    G.Incidents.start("stuckElevator", G.World.transit.find((t) => t.kind === "elevator"));
+    G.Clock.totalMinutes = Math.max(G.Clock.totalMinutes, (1 * 24 + 21) * 60);
+    G.Incidents.current.startedAt = G.Clock.totalMinutes;
+    G.runTo(2, 1);
+    check(people.every((q) => q.state === "inRoom" && !arcadeFields(q).length), "a stuck elevator left someone stranded");
+    check(p.arcadeRoom === undefined, "an evening out went on past midnight");
+  }
+});
+
+test("a guest checking out, and makers or owners leaving, don't get stuck at an arcade", () => {
+  for (const when of ["playing", "on the way"]) {
+    for (const [type, floor] of [["single", 7], ["condo", 5], ["sewing", 6]]) {
+      const G = arcadeTower({ hour: type === "sewing" ? 16 : 18 });
+      G.noVisitors();
+      G.keen();
+      const people = G.settle(type, floor, 24, 30);
+      for (const p of people) if (p.role === "resident") p.returnAt = 17 * 60;
+      until(G, 300, () => people.some((p) => (when === "playing" ? p.state === "playing" : p.route && p.target === "arcade" && p.state !== "riding")));
+      const home = people[0].room;
+      if (type === "single") G.Hotels.endStay(home, people, "Checked out early");
+      else G.Economy.moveOut(home);
+      check(!G.People.list.some((p) => p.arcadeRoom), `a machine is kept for someone moving out of a ${type}`);
+      G.run(90);
+      check(!G.People.list.some((p) => people.includes(p)), `someone who left a ${type} while ${when} is still in the tower`);
+      check(G.played().maker + G.played().resident + G.played().guest === 0, "someone moving out was counted as having played");
+    }
+  }
+  // Someone hurt doesn't go out to play.
+  const G = arcadeTower({ hour: 18 });
+  G.keen();
+  const condo = G.settle("condo", 5, 24);
+  for (const p of condo) Object.assign(p, { returnAt: 17 * 60, hurtUntil: 3 * 1440 });
+  G.run(4 * 60);
+  check(G.played().resident === 0 && condo.every((p) => p.state === "inRoom"), "someone hurt went out to play");
+});
+
+test("everyone at or on the way to an arcade, and its takings, save and reload to play on the same", () => {
+  const plain = arcadeTower({ arcade: false, hour: 18 });
+  plain.settle("condo", 5, 24);
+  plain.run(4 * 60);
+  check(!/arcade|lateDinner|played/.test(plain.SaveGame.exportText()), "a tower with no arcade saves something about one");
+
+  const G = arcadeTower({ hour: 16 });
+  G.keen();
+  const people = [...G.settle("sewing", 4, 24), ...G.settle("condo", 5, 24), ...G.settle("condo", 6, 24), ...G.settle("single", 7, 24)];
+  for (const p of people) if (p.role === "resident") Object.assign(p, { returnAt: 17 * 60, dinnerAt: 19 * 60 });
+  build(G, G.World.placeRoom("parking", -1, 24, 8), "a car park");
+  const version = JSON.parse(plain.SaveGame.exportText()).version;
+  const reload = (what) => {
+    const text = G.SaveGame.exportText();
+    const H = newGame();
+    H.keen = G.keen;
+    check(H.SaveGame.load(text), `a save ${what} didn't load`);
+    check(sameSave(H.SaveGame.exportText()) === sameSave(text), `a save ${what} saves differently once loaded`);
+    // The two play on with the same dice, and nobody made keener than usual.
+    const A = newGame();
+    A.SaveGame.load(text);
+    A.reseed(42);
+    H.reseed(42);
+    A.run(40);
+    const again = newGame();
+    again.SaveGame.load(A.SaveGame.exportText());
+    again.reseed(7);
+    A.reseed(7);
+    again.run(60);
+    A.run(60);
+    check(sameSave(again.SaveGame.exportText()) === sameSave(A.SaveGame.exportText()), `a game saved ${what} drifted`);
+    return text;
+  };
+  const has = (fn, what) => {
+    until(G, 400, () => G.People.list.some(fn));
+    check(G.People.list.some(fn), `nobody is ${what} to save`);
+    return reload(`with someone ${what}`);
+  };
+  has((p) => p.role === "maker" && p.route && p.target === "arcade", "on the way from work");
+  has((p) => p.role === "maker" && p.state === "playing", "playing after work");
+  has((p) => p.arcadeAt !== undefined, "planning an evening out");
+  has((p) => p.role === "resident" && p.route && p.target === "arcade", "on the way from home");
+  const good = JSON.parse(has((p) => p.role === "resident" && p.state === "playing", "playing of an evening"));
+  has((p) => p.lateDinner, "having a late dinner");
+  check(good.version === version, "the save's version changed");
+  const arcade = (d) => d.world.rooms.find((r) => r.type === "arcade");
+  check(arcade(good).till > 0 && arcade(good).played.visitor > 0, "the day's takings and players aren't in the save");
+  const player = (d) => d.people.list.find((p) => p.arcadeRoomId !== undefined);
+  for (const [what, damage] of Object.entries({
+    "a player at a condo": (d) => (player(d).arcadeRoomId = d.world.rooms.find((r) => r.type === "condo").id),
+    "a player at no arcade at all": (d) => (player(d).arcadeRoomId = 99999),
+    "a player nowhere in it": (d) => delete player(d).arcadeX,
+    "a finishing time that's a word": (d) => (player(d).arcadeDoneAt = "soon"),
+    "takings that aren't a number": (d) => (arcade(d).till = "lots"),
+    "a damaged count": (d) => (arcade(d).played.maker = -1),
+  })) {
+    const d = structuredClone(good);
+    damage(d);
+    check(!newGame().SaveGame.parse(JSON.stringify(d), true), `a save with ${what} loaded`);
+  }
+});
+
+test("the day-61 and day-85 towers save back the same, and with an arcade play on with nobody stuck", () => {
+  for (const [name, spot, stairs] of [["day-61", [1, -7], -3], ["day-85", [1, -36], -32]]) {
+    const text = fs.readFileSync(path.join(ROOT, "tests", "saves", `${name}.json`), "utf8");
+    const G = newGame();
+    check(G.SaveGame.load(text) && sameSave(G.SaveGame.exportText()) === sameSave(text), `the ${name} save doesn't save back the same`);
+    check(!G.World.canPlaceRoom("arcade", ...spot).ok, `the ${name} tower can have an arcade at 3★`);
+    G.Ratings.stars = 4;
+    G.money(1e7);
+    for (let tile = spot[1]; tile < spot[1] + 16; tile++) if (G.World.roomAt(1, tile)) G.World.demolishAt(1, tile);
+    build(G, G.World.placeRoom("arcade", ...spot), `an arcade in ${name}`);
+    build(G, G.World.placeTransit("stairs", stairs, 0, 1), "stairs up to it");
+    const arcade = room(G, "arcade");
+    let day = G.Clock.day + 1;
+    while (day % 7 >= 5) day++; // a weekday, for the makers
+    G.runTo(day, 23.75);
+    const played = G.Arcades.playedToday(arcade);
+    check(played.maker >= 8 && played.resident >= 8 && played.visitor >= 40, `in ${name}, ${JSON.stringify(played)} played`);
+    check(!G.People.list.some((p) => p.arcadeRoom || p.state === "playing" || (p.role === "shopper" && p.room === arcade)), `someone is still at the ${name} tower's arcade at 11:45pm`);
+    check(G.Arcades.takingsToday() > 1000 && G.Arcades.takingsToday() < 8000, `the ${name} tower's arcade took ${G.Arcades.takingsToday()}`);
+  }
+});
+
+test("an arcade's tooltip: who's playing, who came, what it took, who passes, and what's wrong", () => {
+  const G = arcadeTower({ hour: 10 });
+  check(/^Arcade · closed \(open 11am–11pm\) · played today: 0 makers, 0 residents, 0 guests and 0 visitors · visitors paid \$0 today, towards \$8,000 a day to run · no makers pass it on their way out/.test(G.Arcades.describe(G.arcade)), `closed: "${G.Arcades.describe(G.arcade)}"`);
+  check(G.Arcades.warnings(G.arcade).length === 1 && /near enough to play/.test(G.Arcades.warnings(G.arcade)[0]), `with nobody about: ${G.Arcades.warnings(G.arcade)}`);
+  G.settle("sewing", 5, 24);
+  G.settle("condo", 2, 4);
+  Object.assign(G.arcade, { till: 300, takenYesterday: 2500, played: { day: 1, maker: 1, resident: 2, guest: 0, visitor: 10 } });
+  G.runTo(1, 12);
+  const text = G.Arcades.describe(G.arcade);
+  check(/open until 11pm · \d+ of 30 machines in use/.test(text) && /1 maker, 2 residents, 0 guests and \d+ visitors/.test(text) && /\(yesterday \$2,500\)/.test(text), `open: "${text}"`);
+  check(/2 makers pass it on the way out · 3 residents and 0 guests near enough to come · noise 3 while it's open/.test(text), `who could come: "${text}"`);
+  const warnings = G.Arcades.warnings(G.arcade);
+  check(warnings.length === 1 && /^Noisy 11am–11pm, every day, for a home next door/.test(warnings[0]), `with a condo above: ${warnings}`);
+  const plan = G.Arcades.describePlan({ floor: 2, tileStart: 50 });
+  check(/^Arcade: \$400,000 · \d+ makers would pass it on their way out · 3 residents and 0 guests could come$/.test(plan), `aiming one: "${plan}"`);
+  // Makers with no way out of the building don't pass anything.
+  build(G, G.World.demolishAt(5, 20), "demolishing the elevator");
+  check(G.Arcades.whoCould(G.arcade).maker === 0, "makers who can't get out are said to pass it");
 });
 
 // --- Run --------------------------------------------------------------------

@@ -124,7 +124,7 @@ const Clinic = {
 
   // In their room (or wherever they were hurt) with nowhere to be.
   isStill(person) {
-    return !person.movingIn && !person.movingOut && (person.state === "inRoom" || person.state === "eating");
+    return !person.movingIn && !person.movingOut && ["inRoom", "eating", "playing"].includes(person.state);
   },
 
   // Hurt, and where the clinic could send for them or a nurse find them: in

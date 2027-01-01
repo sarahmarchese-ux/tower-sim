@@ -37,14 +37,17 @@ everybody in a 14-floor tower.
 
 ## 4★ rewards and the road to 5★ (intended, not yet scoped)
 
-Reaching 4★ should feel like a reward. Today it unlocks sky lobbies,
-express elevators and the Residents' Lounge, and nothing comes after it. Decided on 2026-12-31:
+Reaching 4★ should feel like a reward. It unlocks sky lobbies,
+express elevators and the perks below. The arcade's games and the cinema are the last
+to build. Decided on 2026-12-31:
 
 - 4★ also unlocks these perks:
   - **The Residents' Lounge** ([amenities-plan.md](amenities-plan.md)), which
     is built.
   - **An arcade**, with a quilt game and a dungeon adventure to play in it
-    (see Entertainment below).
+    (see Entertainment below). The arcade is built, to be playtested; its
+    games aren't yet.
+  - **A cinema** (see Entertainment below).
   - **A Rooftop Garden**, on the top floor only. It cheers up residents on
     the floors below, and nobody has to travel to it. Built, to be
     playtested.
@@ -100,7 +103,7 @@ To decide when it's scoped: whether sky lobbies (free) should cost
 something, whether there are smaller goals on the way, what time of day the happy goal is checked, what
 5★ unlocks, and which milestone this belongs to.
 
-## Entertainment (intended, not yet scoped)
+## Entertainment (the arcade is built; the rest is intended)
 
 Somewhere to have fun, decided on 2026-12-31:
 
@@ -108,7 +111,9 @@ Somewhere to have fun, decided on 2026-12-31:
   and go home less stressed, and makers can stop in after work on their way
   down to the lobby; visitors from outside pay to play. It may be
   noisy, as a woodshop is.
-- **A cinema**, later, as a 4★ perk or a 5★ goal. It's big, perhaps two
+  Planned in [arcade-plan.md](arcade-plan.md), agreed on 2027-01-01. Built, to
+  be playtested.
+- **A cinema**, after the arcade, as a 4★ perk (decided on 2027-01-01). It's big, perhaps two
   floors tall, with a couple of showings a night, so its crowd arrives
   and leaves all at once.
 - **The quilt game**, a little bonus for reaching 4★. Click a built arcade
@@ -141,7 +146,7 @@ People do travel to these, unlike the lounge. So residents and guests
 should only go when it's a short trip, as with Snack Bars, or a night out
 would cause more stress than it cures.
 
-To decide when it's scoped: sizes, hours and ticket prices, how much
+To decide for the cinema, when it's scoped: its size, hours and ticket prices, how much
 stress a visit takes off, and which milestone it belongs to.
 
 ## Decorations with a small job (built, to be playtested)

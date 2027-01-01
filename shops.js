@@ -57,6 +57,10 @@
 // a free space and a way through (parking.js). They keep their own
 // schedule (`room.nextDriverAt`), on the same rushes.
 //
+// An Arcade (arcade.js) has no keeper, no weekly review and its own till at
+// midnight, but its visitors from outside are sent, judged and charged here,
+// by the same rules, drivers included.
+//
 // Takings go into the shop's till (`room.till`) as the day goes on, and
 // economy.js banks every till at midnight. Like rent owed, the till lives
 // on the room, so it's saved with it and lost if the shop is demolished.
@@ -77,7 +81,7 @@ const Shops = {
   _stayedAway: new WeakMap(), // shop -> { day, count } of visitors it was too far for; not saved
 
   isOpen(room) {
-    return this._open.has(room);
+    return room.type === "arcade" ? Arcades.isOpen() : this._open.has(room);
   },
 
   // Which shops are open: their shopkeeper is in, settled (not still
@@ -99,7 +103,7 @@ const Shops = {
     const hour = Clock.hour;
 
     for (const room of World.rooms) {
-      if (!isStorefront(room)) continue;
+      if (!drawsVisitors(room)) continue;
       const visitors = ROOM_TYPES[room.type].visitors;
       const inHours = hour >= visitors.hours[0] && hour < visitors.hours[1];
       if (!inHours || !this.isOpen(room)) {
@@ -154,6 +158,7 @@ const Shops = {
   // those a mural brought (`forMural`, decorations.js) or who came up from a
   // Makers' Market (`fromMarket`, market.js).
   isFull(room, byCar) {
+    if (room.type === "arcade") return Arcades.isFullForVisitors(room); // its limit is for both together
     const max = ROOM_TYPES[room.type].visitors.max;
     const coming = People.list.filter((p) => p.role === "shopper" && p.room === room && !p.afterShop && !p.forMural && !p.fromMarket && !!p.parking === byCar).length;
     return coming >= (byCar ? Math.ceil(max * DRIVER_SHARE) : max) ||
@@ -230,18 +235,24 @@ const Shops = {
       return;
     }
     person.mood = this.moodFor(feltMinutes);
+    if (person.room.type === "arcade") {
+      Arcades.onVisitorArrived(person);
+      return;
+    }
     person.idleUntil = Clock.totalMinutes + randomBetween(ROOM_TYPES[person.room.type].visitors.stayMinutes);
   },
 
   // Called by people.js when a shopper has finished browsing.
   checkout(person) {
     const room = person.room;
-    const open = this.isOpen(room);
+    const arcade = room.type === "arcade"; // where nobody's let in once it's shut, so they've had their game
+    const open = arcade || this.isOpen(room);
     const mood = open ? person.mood : 0;
     const spend = Math.round(person.budget * mood);
     person.bought = spend;
     this.recordVisit(room, mood);
     if (spend > 0) {
+      if (arcade) Arcades.count(room, "visitor");
       room.till = (room.till || 0) + spend;
       Economy.popupOverRoom(room, `+${World.formatMoney(spend)}`, "#c8f7d4");
     } else {
@@ -290,6 +301,6 @@ const Shops = {
 
   // Everything taken in the shops so far today, banked at midnight.
   takingsToday() {
-    return World.rooms.reduce((sum, room) => sum + (room.till || 0), 0);
+    return World.rooms.reduce((sum, room) => sum + (isStorefront(room) && room.till ? room.till : 0), 0);
   },
 };

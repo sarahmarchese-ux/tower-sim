@@ -16,6 +16,9 @@
 // they eat at home: unlike makers at lunch, nobody leaves the building for
 // dinner, so a tower without a restaurant has quiet evenings.
 //
+// Someone who was playing at an Arcade when their dinner time came round has it
+// when they're back, for that night only (`lateDinner`; arcade.js).
+//
 // While it's serving dinner (every day, its `dinnerHours`), a restaurant
 // is busy and noisy: it gives off its `noise` to the rooms around it
 // (stress.js). The studios are empty by then, but residents and guests are
@@ -40,15 +43,24 @@ const Restaurants = {
   // dinner time has come, decide about tonight (if not decided already).
   planDinner(person, now) {
     const day = Math.floor(now / MINUTES_PER_DAY);
-    const minute = now - day * MINUTES_PER_DAY;
-    if (person.dinnerDay === day) return;
-    if (minute < person.dinnerAt || minute >= person.dinnerAt + person.dinnerMinutes) return;
+    if (person.dinnerDay === day || !this.isDinnerTime(person, now)) return;
+    if (person.lateDinner && person.lateDinner.day === day) person.lateDinner.at = now - day * MINUTES_PER_DAY; // from when they're home
     person.dinnerDay = day;
     person.dinnerRoom = Math.random() < DINNER_CHANCE[person.role][day % 7] ? this.pick(person) : null;
     if (person.dinnerRoom) {
       const width = ROOM_TYPES.restaurant.width;
       person.seatX = person.dinnerRoom.tileStart + 0.5 + Math.random() * (width - 1);
     }
+  },
+
+  // Is it this person's dinner time, wherever they're eating? As long as
+  // usual, but a late one is over by the time restaurants close.
+  isDinnerTime(person, t) {
+    const day = Math.floor(t / MINUTES_PER_DAY);
+    const minute = t - day * MINUTES_PER_DAY;
+    const late = person.lateDinner && person.lateDinner.day === day ? person.lateDinner.at : null;
+    if (late === null) return minute >= person.dinnerAt && minute < person.dinnerAt + person.dinnerMinutes;
+    return minute >= late && minute < Math.min(late + person.dinnerMinutes, ROOM_TYPES.restaurant.dinnerHours[1] * 60);
   },
 
   // The restaurant closest to this person's home that's open, has a seat,
