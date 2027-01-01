@@ -5318,6 +5318,96 @@ test("a fountain calms up to 8 at a time coming into its lobby, which still work
   check(/Not in a lobby/.test(G.Decorations.describe(upstairs).warning || ""), "a fountain upstairs doesn't say it's idle");
 });
 
+// --- Beautifully balanced ---------------------------------------------------
+
+// A floor from tile 0 to 99 (so its middle is 50) with these decorations on
+// it: [type, tileStart, width of a strip].
+function balanceTower(pieces, floor = 1) {
+  const G = newGame();
+  G.money(1e8);
+  G.World.buildFloorRun(floor, 0, 99);
+  for (const [type, tileStart, width] of pieces) build(G, G.World.placeRoom(type, floor, tileStart, width), `a ${type} at ${tileStart}`);
+  return G;
+}
+const balanced = (pieces, floor = 1) => balanceTower(pieces, floor).Decorations.isFloorBalanced(floor);
+
+test("a floor is balanced when its decorations mirror, give or take 2 tiles", () => {
+  // A bench's middle is 2 on from its start: 20 mirrors 76.
+  check(balanced([["bench", 20], ["bench", 76]]), "a mirrored pair didn't count");
+  check(balanced([["bench", 20], ["bench", 78]]) && balanced([["bench", 20], ["bench", 74]]), "2 tiles off didn't count");
+  check(!balanced([["bench", 20], ["bench", 79]]) && !balanced([["bench", 20], ["bench", 73]]), "3 tiles off counted");
+  check(balanced([["bench", 20], ["bench", 76]], 0), "the ground floor couldn't earn it");
+  check(!balanced([["bench", 20], ["bench", 76], ["mural", 60]]), "a leftover on the right was ignored");
+  check(!balanced([["bench", 20], ["bench", 76], ["mural", 30]]), "a leftover on the left was ignored");
+  check(!balanced([["bench", 20], ["bench", 76], ["bench", 70]]), "one partner served two");
+  check(!balanced([]), "an empty floor counted");
+  check(!balanced([["bench", 20]]), "one bench alone counted");
+  check(!balanced([["bench", 10], ["bench", 30]]), "two on one side counted");
+  check(!balanced([["planter", 20], ["planterStrip", 78, 2]]), "a Planter paired with a Planter Strip");
+});
+
+test("one near the middle is its own match, but doesn't count for a side", () => {
+  const pair = [["bench", 20], ["bench", 76]];
+  check(balanced([...pair, ["mural", 47]]), "a mural on the middle line spoilt it");
+  check(balanced([...pair, ["bench", 50]]), "a bench 2 right of the middle wasn't its own match");
+  check(!balanced([...pair, ["bench", 51]]), "a bench 3 right of the middle was its own match");
+  check(!balanced([["mural", 47]]), "a centre piece alone counted");
+  check(!balanced([["bench", 46], ["planter", 50]]), "two centre pieces of different kinds counted as the two sides");
+  check(balanced([["planter", 48], ["planter", 50]]), "a pair close to the middle didn't count");
+});
+
+test("planter strips pair by width within 2, and touching strips are one run", () => {
+  check(balanced([["planterStrip", 10, 6], ["planterStrip", 85, 4]]), "widths 2 apart didn't count");
+  check(!balanced([["planterStrip", 10, 6], ["planterStrip", 86, 3]]), "widths 3 apart counted");
+  check(balanced([["planterStrip", 10, 3], ["planterStrip", 13, 3], ["planterStrip", 84, 6]]), "two strips side by side weren't one run");
+  check(!balanced([["planterStrip", 10, 3], ["planterStrip", 14, 3], ["planterStrip", 84, 6]]), "strips with a gap between were one run");
+});
+
+test("crowded decorations are still paired up, whatever the order", () => {
+  // Middles 40 and 42 mirror to 60 and 58. The one at 40 could take either of
+  // those at 60 and 62, but the one at 42 only the one at 60.
+  check(balanced([["planter", 39], ["planter", 41], ["planter", 59], ["planter", 61]]), "a greedy choice failed a floor that matches");
+  check(balanced([["planter", 37], ["planter", 39], ["planter", 57], ["planter", 59]]), "nor the other way round");
+  check(!balanced([["planter", 39], ["planter", 41], ["planter", 61], ["planter", 63]]), "a floor that doesn't match counted");
+});
+
+test("the middle is the floor's as it's built now, and a floor is noticed once", () => {
+  const G = balanceTower([["bench", 20]]);
+  check(G.Decorations.newlyBalanced().length === 0, "noticed before it matched");
+  build(G, G.World.placeRoom("bench", 1, 76), "its partner");
+  check(String(G.Decorations.newlyBalanced()) === "1", "not noticed when it first matched");
+  G.World.buildFloorRun(1, 100, 119); // the middle moves to 60
+  check(!G.Decorations.isFloorBalanced(1), "still balanced after the floor grew to one side");
+  G.Decorations.unpraise(1); // as if its notice never got shown
+  G.World.buildFloorRun(1, -20, -1);
+  check(G.Decorations.isFloorBalanced(1), "not balanced once the floor grew to match");
+  check(String(G.Decorations.newlyBalanced()) === "1", "a notice never shown wasn't owed still");
+  check(G.Decorations.newlyBalanced().length === 0, "noticed twice");
+
+  // A floor that matches as the save loads is never noticed.
+  const H = newGame();
+  const saved = JSON.stringify(G.SaveGame.snapshot());
+  check(H.SaveGame.load(saved), "the balanced tower didn't load");
+  check(H.Decorations.isFloorBalanced(1) && H.Decorations.newlyBalanced().length === 0, "a floor that matched on load was noticed");
+});
+
+test("being balanced changes nothing about how the tower runs", () => {
+  const play = (ignore) => {
+    const G = balanceTower([["bench", 20], ["bench", 76], ["planter", 30], ["planter", 68]], 1);
+    G.World.buildFloorRun(0, 0, 99);
+    build(G, G.World.placeRoom("lobby", 0, 0, 100), "a lobby");
+    build(G, G.World.placeTransit("elevator", 2, 0, 1), "an elevator");
+    build(G, G.World.placeRoom("sewing", 1, 8), "a studio");
+    build(G, G.World.placeRoom("condo", 1, 32), "a condo");
+    if (ignore) G.Decorations.balancedFloors = () => new Set();
+    G.World.version++;
+    check(G.Decorations.isFloorBalanced(1) === !ignore, "the floor isn't as the test wants it");
+    G.run(G.MINUTES_PER_DAY);
+    return JSON.stringify({ ...G.SaveGame.snapshot(), savedAt: 0 });
+  };
+  check(play(false) === play(true), "a balanced floor played differently");
+});
+
 // --- Run --------------------------------------------------------------------
 
 const PARTS = 24; // enough that the slow tests don't all land on one processor

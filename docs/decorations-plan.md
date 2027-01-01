@@ -74,9 +74,41 @@ only when they apply. Older saves load and save back the same, and their
 decorations start working at once. `SAVE_VERSION` didn't change. The counts
 in the tooltips ("6 today") start again after a reload.
 
-## Not built
+## Beautifully balanced (built, to be playtested)
 
-The "Beautifully balanced" badge, which comes later (see [roadmap.md](roadmap.md)).
+A floor whose decorations mirror each other gets a ribbon beside its number.
+It's only for show.
+
+Decided by the owner:
+
+- The decorations on the left half mirror those on the right, give or take
+  2 tiles (`BALANCE_SLACK_TILES`).
+- At least one on each side, so an empty floor doesn't count.
+- A small ribbon beside the floor number. It changes no stress, money,
+  visitors or rating.
+
+How it works out:
+
+- The middle is halfway between the floor's leftmost and rightmost built
+  tiles, gaps and all. Building floor on one side can lose the ribbon.
+- A pair is two of the same kind, one each side, whose middles are within 2
+  tiles of mirroring. Each pairs once and none may be left over. Pairing looks
+  at every arrangement, not just the nearest, so crowded ones still count.
+- One whose middle is within 2 tiles of the middle line
+  (`BALANCE_CENTRE_TILES`) can be its own match, or pair with one across the
+  line. A real pair is still needed.
+- Planter Strips touching end to end count as one run, and a pair's widths can
+  differ by 2 tiles. A Planter and a Planter Strip are different kinds, as
+  they're drawn differently. Two Planters side by side stay two.
+- Any floor with decorations can earn it, the ground floor included.
+- Hovering or tapping the floor's number or ribbon says what it's for. The
+  Decor button and its row say how to earn it.
+- A notice says so the first time a floor earns it in a sitting, and waits for
+  any other banner to go first. Floors that match as a tower loads get none.
+- Nothing is saved. It's worked out when the building changes.
+
+Neither the day-61 tower (13 decorated floors) nor day-85 (none) has a
+balanced floor as saved.
 
 ## Measurements
 

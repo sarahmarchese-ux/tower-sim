@@ -62,7 +62,10 @@ is over, makers queueing for lunch with half their break gone (for a café
 or to go out) giving up and eating at their desks, makers taking lunch
 any time from 10:30am to 3pm, a new time each day, residents at weekends
 and guests any day coming down at lunchtime, its noise from 10am to 9pm,
-a quiet one closing, and a save reloading with someone mid-snack;
+a quiet one closing, and a save reloading with someone mid-snack; balanced
+floors (mirrored decorations 2 and 3 tiles off, leftovers, pieces near the
+middle, strip widths, crowded pieces, noticed once and never on load, and
+changing nothing about how the tower runs);
 decorations (a bench between a woodwork studio and a condo keeps the
 noise out, one above doesn't, shafts go
 through them, none in a basement, half back); staff lifts (housekeepers and
@@ -193,7 +196,9 @@ with people in it, once with a guard to wind it up and once for the whole 2 hour
 it's drawn in violet), builds a
 bench and a planter strip from the Decor button (and not a fountain in the
 basement; checking their tooltips, and that aiming a bench beside an elevator
-says it's near enough) and a staff lift (locked before 2★; hovering it says it's staff
+says it's near enough), earns 2F a ribbon with two mirrored planters (checking
+the Decor row's hint, the notice, the ribbon, its tooltip, and that building
+under it still works) and a staff lift (locked before 2★; hovering it says it's staff
 only), drags out a sky lobby on 15F (locked before 4★; aiming at 16F says
 where it goes) and an express elevator from it (checking its price, its
 stops and its warnings), builds a common room and a lounge on 6F (checking the
@@ -225,6 +230,26 @@ npm run smoke
 
 ## Status
 
+**Beautifully balanced.** A floor whose decorations mirror each other, left and
+right, gets a little rose ribbon beside its number. It's only for show: it
+changes nothing about how the tower runs.
+
+- The middle is the middle of that floor as built, from its leftmost to its
+  rightmost tile. Each decoration needs a partner of the same kind on the other
+  side, within 2 tiles of the mirrored spot, and none may be left over.
+- One within 2 tiles of the middle line can be its own match. There still has
+  to be at least one real pair, one on each side.
+- Planter Strips of a pair can differ in width by up to 2 tiles, and strips
+  drawn end to end count as one. A Planter and a Planter Strip are different
+  kinds.
+- Hover (or tap) the floor's number to see what the ribbon is for. The Decor
+  row says how to earn one, and a floor gets a short notice when it first does.
+- The day-61 and day-85 towers have no balanced floors as saved. Older saves
+  load and save back unchanged.
+
+<details>
+<summary>Decorations with a small job</summary>
+
 **Decorations with a small job.** Decorations are still for looks, and a
 tower with none does fine, but each now helps a few people, never more at once
 than it has tiles. The rules and measurements are in
@@ -251,6 +276,8 @@ than it has tiles. The rules and measurements are in
   changed.
 - Older saves load and save back unchanged, and their decorations start
   working at once.
+
+</details>
 
 <details>
 <summary>Milestone 16, so far: incidents, Security and the Clinic</summary>
@@ -1202,8 +1229,8 @@ or visiting a GitHub Pages link.
 - `clinic.js` — the Clinic: who comes to be seen, which trips are short
   enough, the nurse's house calls, what being seen does, and its tooltip.
 - `decorations.js` — decorations' small jobs: who sits on a bench, who has a
-  planter's tile, a mural's extra visitors, who a fountain calms, and their
-  tooltips.
+  planter's tile, a mural's extra visitors, who a fountain calms, which floors
+  are beautifully balanced, and their tooltips.
 - `parking.js` — car parks: which one a driver uses, their spaces (5 a
   bay), which condos have a space in those kept for residents and what
   that does to their stress, the week's grace, and the car park's tooltip.

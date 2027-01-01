@@ -1132,6 +1132,58 @@ try {
     check(!(await page.evaluate(() => World.transit.some((t) => t.kind === "staffLift"))), "the staff lift wasn't demolished");
   });
 
+  await step("a ribbon for a beautifully balanced floor", async () => {
+    const tab = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    tab.on("pageerror", (e) => fail(`page error on the ribbon tab: ${e.message}`));
+    await tab.goto(url);
+    await tab.waitForSelector("#toolbar");
+    const at = (tile, floor) =>
+      tab.evaluate(([t, f]) => ({ x: Camera.worldToScreenX(Grid.tileToX(t) + 12), y: Camera.worldToScreenY(Grid.floorToY(f) - 16) }), [tile, floor]);
+    const click = async (tile, floor) => {
+      const p = await at(tile, floor);
+      await tab.mouse.click(p.x, p.y);
+    };
+    // 20 tiles of 2F, -10 to 9, so its middle is between -1 and 0.
+    await tab.click('button[data-tool="floor"]');
+    const from = await at(-10, 1);
+    const to = await at(9, 1);
+    await tab.mouse.move(from.x, from.y);
+    await tab.mouse.down();
+    await tab.mouse.move(to.x, to.y, { steps: 5 });
+    await tab.mouse.up();
+    await tab.click("#decor-btn");
+    check(/earn it a ribbon/.test(await tab.textContent("#decorbar")), "the Decor row doesn't say how to earn a ribbon");
+    await tab.click('button[data-tool="planter"]');
+    await click(-8, 1);
+    // Where the number's ribbon goes: is there any of its pink there?
+    const pink = () =>
+      tab.evaluate(() => {
+        const y = Camera.worldToScreenY(Grid.floorToY(1) - Grid.FLOOR_HEIGHT / 2);
+        const data = canvas.getContext("2d").getImageData(20, y - 8, 30, 16).data;
+        for (let i = 0; i < data.length; i += 4) if (data[i] === 232 && data[i + 1] === 97 && data[i + 2] === 140) return true;
+        return false;
+      });
+    await tab.waitForFunction(() => World.rooms.length === 1);
+    check(!(await pink()) && !(await tab.isVisible("#banner")), "one planter earned a ribbon");
+    await click(6, 1); // its mirror image: tiles 6-7 against -8 and -7
+    await tab.waitForSelector("#banner.shown", { timeout: 2000 });
+    const banner = await tab.textContent("#banner");
+    check(/^2F is beautifully balanced!/.test(banner), `the banner reads "${banner}"`);
+    check(await pink(), "no ribbon beside 2F");
+    await tab.keyboard.press("Escape");
+    const label = await tab.evaluate(() => ({ x: 28, y: Camera.worldToScreenY(Grid.floorToY(1) - 16) }));
+    await tab.mouse.move(label.x, label.y);
+    await tab.waitForSelector("#tooltip.shown", { timeout: 2000 });
+    const tip = await tab.textContent("#tooltip");
+    check(tip === "2F is beautifully balanced: its decorations match on the left and right", `the ribbon's tooltip reads "${tip}"`);
+    // Building under the label still works.
+    await tab.click('button[data-tool="floor"]');
+    await tab.evaluate(() => (Camera.x = -8)); // tile 0 under the labels
+    await tab.mouse.click(label.x, label.y);
+    check(await tab.evaluate(() => World.isFloorBuilt(1, Grid.xToTile(28 + Camera.x))), "a click on the ribbon's row didn't build");
+    await tab.close();
+  });
+
   await step("a sky lobby on 15F and an express elevator, from 4★", async () => {
     const button = '#toolbar button[data-tool="skyLobby"]';
     const locked = () => page.evaluate((b) => document.querySelector(b).classList.contains("locked"), button);

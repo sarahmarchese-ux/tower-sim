@@ -34,6 +34,7 @@ const UI = {
     const guard = !Pointer.dragging && !Tool.current && this.responderUnderPointer();
     const nurse = !Pointer.dragging && !Tool.current && this.nurseUnderPointer();
 
+    const ribbon = Pointer.dragging ? null : this.ribbonUnderPointer();
     if (guard) {
       const winding = guard.state === "atIncident"; // only a stuck elevator keeps them there
       tip.textContent = winding ? `Security guard · at the ${Incidents.describeScene()}` : `Security guard · on the way to the ${Incidents.describeScene()}`;
@@ -112,12 +113,43 @@ const UI = {
       tip.textContent = Pointer.buildNote;
     } else if (shaft && !Pointer.dragging) {
       this.describeElevator(tip, shaft);
-    } else {
+    } else if (ribbon === null) {
       tip.classList.remove("shown");
       return;
     }
+    // A balanced floor's label says so, after whatever else is under it.
+    if (ribbon !== null) this.addLine(tip, this.describeBalance(ribbon));
     tip.classList.add("shown");
     this.placeTooltip(tip);
+  },
+
+  // The balanced floor whose ribbon the mouse (or a tap) is on, or null.
+  ribbonUnderPointer() {
+    if (!Pointer.overCanvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    return balancedLabelAt(Pointer.screenX - rect.left, Pointer.screenY - rect.top);
+  },
+
+  describeBalance(floor) {
+    return `${floorLabel(floor)} is beautifully balanced: its decorations match on the left and right`;
+  },
+
+  // A floor that has just become balanced gets a friendly word, once. It
+  // waits for the banner to be free, so it never covers other news (and
+  // anything newer covers it).
+  _praise: [],
+  updateBalance() {
+    if (!Decorations._praised) this._praise = []; // a tower just loaded: nothing waiting is news
+    this._praise.push(...Decorations.newlyBalanced());
+    // One undone while it waited is dropped, and may be told another time.
+    this._praise = this._praise.filter((floor) => {
+      if (Decorations.isFloorBalanced(floor)) return true;
+      Decorations.unpraise(floor);
+      return false;
+    });
+    if (!this._praise.length || document.getElementById("banner").classList.contains("shown")) return;
+    const floor = this._praise.shift();
+    this.announce(`${floorLabel(floor)} is beautifully balanced! Its decorations match on the left and right, so it wears a ribbon.`);
   },
 
   // The guard on the way to an incident, if the mouse is on (or right
