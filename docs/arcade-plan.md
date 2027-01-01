@@ -147,6 +147,22 @@ tower without one had the same rooms cleared and the same stairs. Stress is at
 2.7 and 3.1. Each new spot aimed at with the tool in hand takes about 6 milliseconds to work
 out.
 
+**In the day-103 tower** (342 makers, 210 residents; two runs each, a week from a
+Friday evening, averages at 7am):
+
+| | Makers who play, a weekday | Residents, a day | Makers' stress | Makers in the red |
+| --- | --- | --- | --- | --- |
+| No arcade | | | 26–27 | 19% |
+| 2F, in the free gap at the far right | 0 | 26–27 | 26–27 | 19–20% |
+| 16F, left | 0 | 16–18 | 27–28 | 20–21% |
+| 2F, middle, in place of two sewing studios | about 1 | 16–17 | 26–27 | 20% |
+| The same, with a detour of 48 rather than 24 | 22–24 | 15 | 25–26 | 17% |
+
+So the detour of 24 all but rules makers out there: even the best spot that
+clears only studios has 16 of the 342 passing. At 48, 54 to 139 pass the good spots
+tried. Residents' stress didn't clearly change in any of them. Visitors paid
+$2,900–4,000 a day. **Suggested: a detour of 48. Not yet decided.**
+
 To decide in the playtest: whether the makers' detour should be a little longer,
 and whether $8,000 a day is right for what it gives back.
 
