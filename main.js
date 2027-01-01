@@ -23,8 +23,10 @@ function advanceSimulation(minutes) {
     const step = Math.min(remaining, SIM_STEP_MINUTES);
     Clock.advance(step);
     Elevators.update(step);
+    Decorations.seat(); // before People counts who waited sitting down
     People.update(step);
     Shops.update();
+    Decorations.update(); // the murals' visitors
     Hotels.update();
     Security.update();
     Stress.update(step);

@@ -21,14 +21,14 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "grid", "clock", "rooms", "world", "routing", "elevators", "people", "economy", "stress",
-  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "amenities", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
+  "shops", "cafes", "restaurants", "snackbars", "hotels", "housekeeping", "security", "amenities", "decorations", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
 ];
 const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf8")).join("\n;\n");
 // The game's objects are top-level `const`s, which a sandbox doesn't expose
 // as properties, so the script hands them over itself.
 const EXPORTS = `
 ;globalThis.G = { Grid, Clock, World, Routing, Elevators, People, Economy, Stress, Shops, Cafes, Restaurants,
-  SnackBars, Hotels, Housekeeping, Security, Amenities, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
+  SnackBars, Hotels, Housekeeping, Security, Amenities, Decorations, Parking, Incidents, KitchenFires, BurstPipes, WorkshopAccidents, StuckElevators, Clinic, Ratings, SaveGame, ROOM_TYPES, TRANSIT_TYPES, ELEVATOR_CAPACITY,
   RESTAURANT_SEATS, CAFE_SEATS, SNACK_BAR_SEATS, SAVE_KEY, MINUTES_PER_DAY, RENT_LEVELS, STAR_TARGETS, howToReach, parkingSpaces, roomWidth, roomCost,
   STRESS_CAUSES, PARKING_GRACE_DAYS, NO_SPACE_STRESS, SPACE_COMFORT, HURT_STRESS, REST_PER_HOUR, MAX_REST_BONUS, PACES };`;
 
@@ -76,8 +76,10 @@ function newGame(seed = 1) {
       const step = Math.min(left, 0.25);
       G.Clock.advance(step);
       G.Elevators.update(step);
+      G.Decorations.seat();
       G.People.update(step);
       G.Shops.update();
+      G.Decorations.update();
       G.Hotels.update();
       G.Security.update();
       G.Stress.update(step);
@@ -5059,6 +5061,245 @@ test("a wide 3★ tower (the day-61 save) loads and plays a day", () => {
   check(G.World.money > money, `the day-61 tower lost money in a day (${money} -> ${G.World.money})`);
   check(G.People.population() > 300, `the day-61 tower dropped to ${G.People.population()} people in a day`);
   check(G.Ratings.stars === 3, "the day-61 tower lost its third star");
+});
+
+// --- Decorations' small jobs (docs/decorations-plan.md) ---------------------
+
+// Floors 1F–5F with a lobby, an elevator at tiles 20–23 and another at 70–73.
+function decorTower() {
+  const G = newGame();
+  G.money(1e9);
+  G.Ratings.stars = 3;
+  for (let f = 0; f <= 4; f++) build(G, G.World.buildFloorRun(f, 0, 99), `floor ${f}`);
+  build(G, G.World.placeRoom("lobby", 0, 0, 100), "a lobby");
+  build(G, G.World.placeTransit("elevator", 20, 0, 4), "an elevator");
+  build(G, G.World.placeTransit("elevator", 70, 0, 4), "another elevator");
+  const place = (type, floor, tile, width) => {
+    build(G, G.World.placeRoom(type, floor, tile, width), type);
+    return G.World.rooms[G.World.rooms.length - 1];
+  };
+  return { G, place };
+}
+// Someone for a test, standing still unless `more` says otherwise.
+function someone(G, id, room, more = {}) {
+  const person = {
+    id, role: G.ROOM_TYPES[room.type].role || "resident", room, slot: 0, state: "inRoom", movingIn: false, movingOut: false,
+    stress: 40, floor: room.floor, x: room.tileStart + 1, route: null, idleUntil: 1e9, target: "room",
+    ...G.People.dailyTimes(room, 0), ...more,
+  };
+  G.People.list.push(person);
+  return person;
+}
+
+test("a bench seats the four who've waited longest, once for each elevator, and nobody jumps the queue", () => {
+  const { G, place } = decorTower();
+  const condo = place("condo", 4, 30);
+  place("bench", 1, 24); // touching the first elevator
+  const [first] = G.World.transit;
+  const car = G.Elevators.cars.get(first.id);
+  car.floor = 4;
+  const queue = [7, 2, 5, 1, 9, 3].map((since, i) => {
+    const person = someone(G, i + 1, condo, { state: "waitingForElevator" });
+    car.waiting.push({ person, floor: 1, dest: 3, direction: 1, since });
+    return person;
+  });
+  const sitting = () => {
+    G.Decorations.seat();
+    return queue.filter((p) => G.Decorations.isSeated(p)).map((p) => p.id).join();
+  };
+  const order = car.waiting.map((w) => w.person.id).join();
+  check(sitting() === "2,3,4,6", `the four who've waited longest are 2, 3, 4 and 6, but ${sitting()} sat`);
+  check(car.waiting.map((w) => w.person.id).join() === order, "sitting down changed the queue's order");
+  place("bench", 1, 16); // the other side of the same elevator
+  check(sitting() === "2,3,4,6", `with two benches at one elevator ${sitting()} sat`);
+  const tips = G.World.rooms.filter((r) => r.type === "bench").map((r) => G.Decorations.describe(r));
+  check(tips.filter((t) => /two count once/.test(t.warning || "")).length === 1, "one of the two benches should say it isn't needed");
+  check(tips.filter((t) => /4 of 4 taken/.test(t.text)).length === 1, `the benches' tooltips read ${JSON.stringify(tips)}`);
+
+  // The second elevator (tiles 70–73) gets its own: 4 tiles off is near
+  // enough, 5 isn't, and a staff lift's queue isn't served.
+  const far = place("bench", 2, 79);
+  check(/No elevator near enough/.test(G.Decorations.describe(far).warning || ""), "a bench 5 tiles off thinks it's near");
+  check(G.Decorations.benchNote(2, 78) === "Near enough to seat an elevator line", `4 tiles off reads "${G.Decorations.benchNote(2, 78)}"`);
+  build(G, G.World.placeTransit("staffLift", 90, 0, 4), "a staff lift");
+  check(/^No elevator/.test(G.Decorations.benchNote(2, 92)), "a bench serves a staff lift's queue");
+
+  // Movers have their hands full, and a stuck elevator's queue gets nothing.
+  car.waiting[1].person.movingIn = true;
+  check(sitting() === "1,3,4,6", `with a mover waiting, ${sitting()} sat`);
+  G.Incidents.stuckShaft = () => first;
+  check(sitting() === "", `${sitting()} sat waiting for a stuck elevator`);
+});
+
+test("a seated wait adds a tenth less stress for the waiting, and nothing else changes", () => {
+  const { G, place } = decorTower();
+  const condo = place("condo", 4, 30);
+  const stressOf = (seated) => {
+    const person = someone(G, 1, condo, { stress: 0 });
+    const felt = G.Stress.onTripFinished(person, 40, 0, 20, seated);
+    return { felt, stress: person.stress };
+  };
+  const standing = stressOf(0);
+  const sitting = stressOf(20);
+  check(standing.felt === 60 && sitting.felt === 60, `the trip felt ${standing.felt} and ${sitting.felt} minutes`);
+  check(standing.stress === 30 && sitting.stress === 26, `20 minutes' wait added ${standing.stress} standing and ${sitting.stress} sitting, expected 30 and 26`);
+
+  // In play: the resident who queues on 2F sits, and that's saved mid-wait.
+  place("bench", 1, 24);
+  const car = G.Elevators.cars.get(G.World.transit[0].id);
+  car.floor = 4;
+  car.state = "doors";
+  car.doorTimer = 100;
+  const person = someone(G, 2, condo, { floor: 1, x: 22, state: "walking", legIndex: 0, legProgress: 0, tripStartedAt: G.Clock.totalMinutes, tripWaitMinutes: 0, tripStairsMinutes: 0 });
+  person.route = G.Routing.plan([{ floor: 1, x: 20.5 }], [{ floor: 4, x: 31 }]);
+  person.x = 20.5;
+  G.People.list = [person];
+  G.People.nextId = 3;
+  G.run(5);
+  check(person.tripSeatedMinutes > 4 && person.tripSeatedMinutes <= person.tripWaitMinutes, `sat ${person.tripSeatedMinutes} of ${person.tripWaitMinutes} minutes' wait`);
+  const saved = G.SaveGame.exportText();
+  const H = newGame();
+  check(H.SaveGame.load(saved), "a save with someone on a bench didn't load");
+  check(H.People.list[0].tripSeatedMinutes === person.tripSeatedMinutes, "the time sat wasn't kept");
+  check(JSON.stringify({ ...JSON.parse(H.SaveGame.exportText()), savedAt: 0 }) === JSON.stringify({ ...JSON.parse(saved), savedAt: 0 }), "it saves differently once loaded");
+});
+
+test("a planter rests one person for each tile, adding to a lounge up to twice as fast", () => {
+  const { G, place } = decorTower();
+  const planter = place("planter", 1, 46); // 2 tiles, between two condos
+  const left = place("condo", 1, 30);
+  const right = place("condo", 1, 48);
+  const apart = place("condo", 2, 30);
+  const people = [left, left, left, right, apart].map((room, i) => someone(G, i + 1, room));
+  const speeds = () => {
+    G.Decorations.rest();
+    return people.map((p) => G.Stress.restSpeed(p));
+  };
+  const first = speeds();
+  check(first.filter((s) => s === 1.5).length === 2 && first.filter((s) => s === 1).length === 3, `rest speeds beside a 2-tile planter: ${first}`);
+  check(first[4] === 1, "a condo that doesn't touch the planter got its help");
+  check(speeds().join() === first.join(), "the tiles hopped about within a day");
+  // Over a fortnight everyone beside it gets a turn.
+  const had = new Set();
+  for (let day = 0; day < 14; day++) {
+    G.Clock.totalMinutes = day * 1440 + 360;
+    speeds().forEach((s, i) => s > 1 && had.add(i));
+  }
+  check(had.size === 4, `only ${had.size} of the 4 beside it ever had a tile`);
+
+  // Two planters beside one room: still one tile each, and no more than 1.5.
+  place("planterStrip", 1, 28, 2);
+  check(speeds().every((s) => s <= 1.5), "someone took two tiles");
+  check(speeds().filter((s) => s === 1.5).length === 4, `two planters helped ${speeds().filter((s) => s === 1.5).length}`);
+
+  // Nobody out, calm already, or hearing noise takes a tile.
+  people[0].state = "offsite";
+  people[1].stress = 0;
+  check(!G.Decorations.canUsePlanter(people[0]) && !G.Decorations.canUsePlanter(people[1]), "someone out, or with no stress, takes a tile");
+  G.Stress.noiseAt = () => 1;
+  check(!G.Decorations.canUsePlanter(people[2]), "someone hearing noise takes a tile");
+  delete G.Stress.noiseAt;
+
+  // With a lounge in reach a resident rests twice as fast, and no faster.
+  const T = decorTower();
+  T.place("planter", 1, 46);
+  const home = T.place("condo", 1, 30);
+  const studio = T.place("sewing", 1, 48);
+  T.G.Ratings.stars = 4;
+  T.place("lounge", 2, 30);
+  const resident = someone(T.G, 1, home);
+  const maker = someone(T.G, 2, studio);
+  T.G.Decorations.rest();
+  check(T.G.Stress.restSpeed(resident) === 2, `with a lounge and a planter a resident rests ${T.G.Stress.restSpeed(resident)}x`);
+  check(T.G.Stress.restSpeed(maker) === 1.5, `beside a planter a maker rests ${T.G.Stress.restSpeed(maker)}x`);
+  T.place("commonRoom", 2, 44);
+  T.G.Decorations.rest();
+  check(T.G.Stress.restSpeed(maker) === 2 && !T.G.Decorations.hasPlanter(maker), `with a common room a maker rests ${T.G.Stress.restSpeed(maker)}x`);
+  const tip = T.G.Decorations.describe(T.G.World.rooms.find((r) => r.type === "planter"));
+  check(/nothing more for makers with a Common Room/.test(tip.text), `the planter's tooltip reads "${tip.text}"`);
+});
+
+// Two shops on 2F whose own visitors never come, so that whoever arrives came
+// for a mural. Opens both, and counts visitors and when they set off.
+function muralTower(murals) {
+  const { G, place } = decorTower();
+  G.ROOM_TYPES.shop.visitors.gapMinutes = 1e12;
+  const shops = [place("shop", 1, 26), place("shop", 1, 40)];
+  for (let i = 0; i < murals; i++) place("mural", 1, 66 + 6 * i);
+  const came = [];
+  const add = G.People.addShopper.bind(G.People);
+  G.People.addShopper = (room, budget, parked) => {
+    came.push({ day: G.Clock.day, hour: G.Clock.hour, room });
+    add(room, budget, parked);
+  };
+  G.runTo(1, 0); // the keepers move in
+  check(shops.every((s) => s.status === "occupied"), "the shops didn't open");
+  came.length = 0;
+  return { G, shops, came, place };
+}
+
+test("each mural brings up to 6 more visitors a day, through opening hours, if it isn't too far", () => {
+  const one = muralTower(1);
+  one.G.runTo(2, 0);
+  check(one.came.length === 6, `one mural brought ${one.came.length} visitors in a day`);
+  check(one.came.every((v) => v.hour >= 10 && v.hour < 19.5), "a visitor came out of hours");
+  check(one.came[0].hour < 11.5 && one.came[5].hour > 17.5, `they came between ${one.came[0].hour.toFixed(1)} and ${one.came[5].hour.toFixed(1)}h`);
+  check(new Set(one.came.map((v) => v.room)).size === 2, "they all went to one shop");
+  const mural = one.G.World.rooms.find((r) => r.type === "mural");
+  one.G.runTo(2, 23);
+  check(/ · 6 today$/.test(one.G.Decorations.describe(mural).text), `the mural's tooltip reads "${one.G.Decorations.describe(mural).text}"`);
+
+  const two = muralTower(2);
+  two.G.runTo(2, 0);
+  check(two.came.length === 12, `two murals brought ${two.came.length}, expected 12`);
+
+  // Too far from a lobby, by the same rule as anyone's.
+  const far = muralTower(1);
+  far.G.Routing.plan = ((plan) => (starts, goals, more) => {
+    const route = plan.call(far.G.Routing, starts, goals, more);
+    return route && { ...route, cost: 1000 };
+  })(far.G.Routing.plan);
+  far.G.runTo(2, 0);
+  check(far.came.length === 0, `${far.came.length} visitors came too far`);
+  const tooltip = far.G.Decorations.describe(far.G.World.rooms.find((r) => r.type === "mural"));
+  check(/^Too far/.test(tooltip.warning || ""), `a mural too far warns "${tooltip.warning}"`);
+
+  const none = decorTower();
+  const lone = none.place("mural", 2, 30);
+  check(/brings nobody/.test(none.G.Decorations.describe(lone).warning || ""), "a mural with no shop doesn't say so");
+});
+
+test("a fountain calms up to 8 at a time coming into its lobby, which still works from end to end", () => {
+  const { G, place } = decorTower();
+  for (let tile = 40; tile < 48; tile++) G.World.demolishAt(0, tile);
+  const fountain = place("fountain", 0, 40);
+  const condo = place("condo", 2, 80);
+  check(G.Routing.lobbyPoints().length === 2, "the lobby isn't in two pieces");
+  check(G.Routing.canWalk(0, 2, 98), "the lobby can't be walked from end to end");
+  // People head for the end of the tower they're nearest, through either piece.
+  const right = G.Routing.plan(G.Routing.lobbyPoints(), [{ floor: 2, x: 82 }]);
+  const leftSide = G.Routing.plan(G.Routing.lobbyPoints(), [{ floor: 2, x: 5 }]);
+  check(right.start.x > 48 && leftSide.start.x < 40, `they came in at ${right.start.x} and ${leftSide.start.x}`);
+
+  const arrive = (id, stress) => {
+    const person = someone(G, id, condo, { state: "offsite", stress, idleUntil: 0, floor: 0 });
+    G.People.startTrip(person, "room");
+    return person.stress;
+  };
+  const after = Array.from({ length: 10 }, (_, i) => arrive(i + 1, 10));
+  check(after.filter((s) => s === 9).length === 8 && after.filter((s) => s === 10).length === 2, `ten coming in at once: ${after}`);
+  G.Clock.advance(5);
+  check(arrive(11, 10) === 9, "a few minutes later there was no room");
+  check(arrive(12, 0) === 0, "someone calm went below 0");
+  check(/ · 9 today$/.test(G.Decorations.describe(fountain).text), `the fountain's tooltip reads "${G.Decorations.describe(fountain).text}"`);
+  // A re-route isn't coming in again.
+  const person = G.People.list[0];
+  G.Clock.advance(5);
+  G.People.reroute(person);
+  check(person.stress === 9, `a re-route calmed them again (${person.stress})`);
+
+  const upstairs = place("fountain", 3, 10);
+  check(/Not in a lobby/.test(G.Decorations.describe(upstairs).warning || ""), "a fountain upstairs doesn't say it's idle");
 });
 
 // --- Run --------------------------------------------------------------------

@@ -1332,6 +1332,10 @@ function drawHoverPreview(w, h) {
     const { shared } = Amenities.roomsReached(planned);
     Pointer.buildNote = `${type.name}: ${World.formatMoney(type.cost)} · ${Amenities.describeReach(planned)}${shared ? `, ${shared} with one in reach already` : ""}`;
   }
+  // A bench says whether anyone would sit on it there.
+  if (Tool.current === "bench" && check.ok) {
+    Pointer.buildNote = `Bench: ${World.formatMoney(type.cost)} · ${Decorations.benchNote(Pointer.floor, Pointer.tile)}`;
+  }
   const tileEnd = Pointer.tile + type.width - 1;
   drawAreaPreview(Pointer.floor, Pointer.floor, Pointer.tile, tileEnd, check.ok);
 }
