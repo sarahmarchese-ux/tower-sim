@@ -76,11 +76,13 @@ const Restaurants = {
     Economy.popupOverRoom(room, `+${World.formatMoney(spend)}`, "#c8f7d4");
   },
 
-  // A restaurant has closed (its owner moved out) or been knocked down:
-  // residents and guests eating there or on their way go home instead.
-  onClosed(room) {
+  // A restaurant has closed (its owner moved out, or there's been an
+  // incident) or been knocked down: residents and guests eating there or on
+  // their way go home instead, except anyone in `staying` (fires.js: those
+  // helping to fight a fire).
+  onClosed(room, staying = []) {
     for (const person of People.list) {
-      if (person.dinnerRoom === room) this.goHome(person);
+      if (person.dinnerRoom === room && !staying.includes(person)) this.goHome(person);
     }
   },
 

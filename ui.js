@@ -3,6 +3,8 @@
 // and hover states are things browsers already know how to do well — no
 // reason to reinvent them in canvas drawing code.
 
+const BANNER_MS_PER_LETTER = 60; // an unhurried reading speed
+
 const UI = {
   defaultHint: "Pick something to build below (Esc or right-click puts it down). Right-drag, the wheel, WASD/arrows or a finger scrolls. Hover (or tap) a room for details.",
 
@@ -21,6 +23,7 @@ const UI = {
   // it. A room nobody can reach (the red "!") also says how to fix that.
   // Hovering an elevator shaft shows how it's coping: its queue now and
   // the waits of the last hour.
+  // A guard on the way to an incident says so wherever they are.
   updateInspect() {
     const tip = document.getElementById("tooltip");
     const room = Pointer.floor !== null && World.roomAt(Pointer.floor, Pointer.tile);
@@ -28,8 +31,12 @@ const UI = {
     const transit = Pointer.floor !== null && World.transitAt(Pointer.floor, Pointer.tile);
     const shaft = transit && isLift(transit.kind) && Elevators.cars.get(transit.id);
     tip.textContent = "";
+    const guard = !Pointer.dragging && !Tool.current && this.responderUnderPointer();
 
-    if (room && ROOM_TYPES[room.type].decoration && !Pointer.dragging && !shaft && !Tool.current) {
+    if (guard) {
+      tip.textContent = `Security guard · on the way to the fire at the ${placeName(Incidents.current.room)}`;
+      this.addLine(tip, guard.state === "waitingForElevator" ? "Queueing for an elevator, like everyone else. A staff lift can save them the wait." : `${Incidents.guardAway()[0].toUpperCase()}${Incidents.guardAway().slice(1)}`);
+    } else if (room && ROOM_TYPES[room.type].decoration && !Pointer.dragging && !shaft && !Tool.current) {
       tip.textContent = `${ROOM_TYPES[room.type].name} · just for looks · the rooms either side of it don't hear each other's noise`;
     } else if (room && room.type === "skyLobby" && !Pointer.dragging && !shaft && !Tool.current) {
       this.describeSkyLobby(tip, room);
@@ -78,6 +85,8 @@ const UI = {
       if (isHotel(room) && room.needsCleaning && !Housekeeping.staffed()) {
         this.addWarning(tip, "Can't be booked until it's cleaned, and the tower has no housekeepers. Build Housekeeping, near the hotel rooms.");
       }
+      const slowGuards = !KitchenFires.isBurning(room) && Incidents.reachWarning(room);
+      if (slowGuards) this.addWarning(tip, slowGuards);
       const unguarded = Security.warning(room);
       if (unguarded) this.addWarning(tip, unguarded);
     } else if (Pointer.buildCheck && !Pointer.buildCheck.ok) {
@@ -94,6 +103,14 @@ const UI = {
     }
     tip.classList.add("shown");
     this.placeTooltip(tip);
+  },
+
+  // The guard on the way to an incident, if the mouse is on (or right
+  // beside) them.
+  responderUnderPointer() {
+    const guard = Incidents.current && Incidents.current.guard;
+    if (!guard || Pointer.floor === null) return null;
+    return Math.round(guard.floor) === Pointer.floor && Math.abs(guard.x - (Pointer.tile + 0.5)) <= 1 ? guard : null;
   },
 
   addWarning(tip, text) {
@@ -190,6 +207,8 @@ const UI = {
   describeRoom(room) {
     const type = ROOM_TYPES[room.type];
     const parts = [type.name];
+    if (KitchenFires.isBurning(room)) parts.push(KitchenFires.describe(room));
+    else if (Incidents.isClosed(room)) parts.push(Incidents.describeClosed(room));
     if (isHotel(room)) parts.push(...this.describeHotel(room));
     else if (room.status === "vacant") parts.push(type.role === "shopkeeper" ? "looking for a shopkeeper" : vacantLabel(type).toLowerCase());
     else if (room.status === "movingIn") parts.push("moving in");
@@ -199,9 +218,13 @@ const UI = {
       const stress = Stress.roomReadout(room);
       if (stress) parts.push(stress);
     }
+    const hurt = this.describeHurt(room);
+    if (hurt) parts.push(hurt);
     if (isStorefront(room) && room.status === "occupied") {
-      parts.splice(1, 0, Shops.isOpen(room) ? "open" : "closed"); // right after its name
-      if (room.type === "cafe") {
+      if (!Incidents.isClosed(room)) parts.splice(1, 0, Shops.isOpen(room) ? "open" : "closed"); // right after its name
+      if (Incidents.isClosed(room)) {
+        // Anyone still here is on their way out.
+      } else if (room.type === "cafe") {
         const eating = Cafes.seated(room);
         if (eating > 0) parts.push(`${eating} at lunch`);
       } else if (room.type === "restaurant") {
@@ -223,6 +246,8 @@ const UI = {
       if (average !== null) parts.push(`this week ${World.formatMoney(average)}/day`);
     }
     parts.push(...this.describeRent(room));
+    const reach = !Incidents.isClosed(room) && Incidents.describeReach(room);
+    if (reach) parts.push(reach);
     const space = room.type === "condo" && Parking.describeCondo(room);
     if (space) parts.push(space);
     if (type.role === "resident" || type.role === "guest") {
@@ -305,11 +330,26 @@ const UI = {
     return parts;
   },
 
-  // Security: whether the guards are on duty, and what's in their reach.
+  // "2 people hurt, better in 3 days" for a room whose people were hurt in
+  // an incident; null if none were.
+  describeHurt(room) {
+    const hurt = People.list.filter((p) => p.room === room && Stress.isHurt(p));
+    if (!hurt.length) return null;
+    const days = Math.ceil((Math.max(...hurt.map((p) => p.hurtUntil)) - Clock.totalMinutes) / MINUTES_PER_DAY);
+    return `${hurt.length} ${hurt.length === 1 ? "person" : "people"} hurt, better in ${days} day${days === 1 ? "" : "s"}`;
+  },
+
+  // Security: whether the guards are on duty, whether one has gone to an
+  // incident, and what's in their reach.
   describeSecurity(room) {
     const covered = Security.roomsCovered(room);
+    const guard = Incidents.current && Incidents.current.guard;
+    const away = guard && guard.room === room ? [`a guard is on the way to the fire at the ${placeName(Incidents.current.room)}`] : [];
+    const offDuty = Incidents.begun() ? "off duty (guards on their way in)" : "off duty (guards work 8pm–6am)";
     return [
-      Security.onDuty(room) ? "on duty" : "off duty (guards work 8pm–6am)",
+      Security.onDuty(room) ? "on duty" : offDuty,
+      ...away,
+      `${World.formatMoney(Security.wagesPerDay())} a day for ${Security.guardSlots().length} guards`,
       `covers ${Security.coverageLabel(room)}: ${covered} room${covered === 1 ? "" : "s"} worth robbing`,
     ];
   },
@@ -350,13 +390,13 @@ const UI = {
   },
 
   // A message across the top of the screen (a new star, say) that fades
-  // after a while or when clicked.
+  // after a while (longer for a long one) or when clicked.
   announce(message) {
     const el = document.getElementById("banner");
     el.textContent = message;
     el.classList.add("shown");
     clearTimeout(this._bannerTimer);
-    this._bannerTimer = setTimeout(() => el.classList.remove("shown"), 8000);
+    this._bannerTimer = setTimeout(() => el.classList.remove("shown"), Math.max(8000, message.length * BANNER_MS_PER_LETTER));
   },
 
   attachBanner() {

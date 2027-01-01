@@ -31,6 +31,12 @@
 // expect a space. A save without that (from below 3★, or from before
 // resident parking) starts the week's grace once it's played on at 3★.
 //
+// Incidents (milestone 16) work the same way. `incidents` holds when they
+// begin, today's roll of the dice and the one happening now, if any, with
+// its rooms and guard as ids; it's left out until the notice that starts the
+// two weeks. A closed room's `closed` and a hurt person's `hurtUntil` are
+// there only while they last.
+//
 // Hotel rooms used to come in one size, 8 tiles wide (type "hotel"). They
 // now come as Singles and Twins, so a save from before that has its old
 // hotel rooms knocked down on load, their guests sent home and their full
@@ -55,7 +61,7 @@ const TAB_ID_KEY = "tower-sim-tab";
 // What a saved person or elevator car can be doing (see people.js and
 // elevators.js), and the most game time a save can hold (about 190
 // years), so a damaged clock can't make the game tally a million midnights.
-const PERSON_STATES = ["offsite", "inRoom", "eating", "cleaning", "walking", "onStairs", "waitingForElevator", "riding"];
+const PERSON_STATES = ["offsite", "inRoom", "eating", "cleaning", "atIncident", "walking", "onStairs", "waitingForElevator", "riding"];
 const TRAVELLING_STATES = ["walking", "onStairs", "waitingForElevator", "riding"];
 const CAR_STATES = ["idle", "moving", "doors"];
 const MAX_SAVED_MINUTES = 1e8;
@@ -188,6 +194,17 @@ const SaveGame = {
       // Left out until the week's grace has started, so an older save saves
       // back exactly as it was.
       parking: Parking.residentsFrom === null ? undefined : { residentsFrom: Parking.residentsFrom },
+      incidents: Incidents.startsAt === null ? undefined : this.incidentsSnapshot(),
+    };
+  },
+
+  incidentsSnapshot() {
+    const { startsAt, rolledDay, due, current } = Incidents;
+    if (!current) return { startsAt, rolledDay, due, current };
+    const { room, spreadTo, guard, ...rest } = current;
+    return {
+      startsAt, rolledDay, due,
+      current: { ...rest, roomId: room.id, spreadToId: spreadTo ? spreadTo.id : null, guardId: guard ? guard.id : null },
     };
   },
 
@@ -312,6 +329,7 @@ const SaveGame = {
         check(level(room.rentLevel) && level(room.soldAtLevel) && level(room.stayLevel) && level(room.nextLevel), "a room's rent level is unknown");
         check(room.soldFor === undefined || (Number.isFinite(room.soldFor) && room.soldFor >= 0), "what a condo sold for is damaged");
         check(room.forResidents === undefined || (room.forResidents === true && room.type === "parking"), "who a car park is for is damaged");
+        check(room.closed === undefined || (room.closed && Number.isFinite(room.closed.until) && known(CLOSED_FOR, room.closed.why)), "when a room opens again is damaged");
       }
       for (const transit of data.world.transit) {
         uniqueId(transit.id, "a shaft or stairway");
@@ -333,13 +351,16 @@ const SaveGame = {
         personIds.add(person.id);
         check(PERSON_STATES.includes(person.state), "a person is doing something unknown");
         check([person.floor, person.x, person.stress].every(Number.isFinite), "a person's numbers are damaged");
+        check(person.hurtUntil === undefined || Number.isFinite(person.hurtUntil), "when a person recovers is damaged");
+        check(person.role === "guard" || (person.state !== "atIncident" && person.target !== "incident"), "someone who isn't a guard is at an incident");
         // Someone on their way somewhere needs a route, along shafts and
-        // stairs that exist.
+        // stairs that exist. (Any they've already been on may have been
+        // demolished since.)
         const legs = person.route && person.route.legs;
         if (person.route != null || TRAVELLING_STATES.includes(person.state)) {
           check(Array.isArray(legs) && isInt(person.legIndex) && person.legIndex >= 0 &&
             person.legIndex <= legs.length, "a person's route is damaged");
-          check(legs.every((leg) => leg && (leg.type === "walk" || transitById.has(leg.transitId))), "a person's route uses a missing shaft or stairway");
+          check(legs.slice(person.legIndex).every((leg) => leg && (leg.type === "walk" || transitById.has(leg.transitId))), "a person's route uses a missing shaft or stairway");
         }
         // A driver's car park (saves from before parking have none).
         if (person.role === "shopper") {
@@ -437,6 +458,27 @@ const SaveGame = {
       check(isInt(stars) && stars >= 1 && stars <= STAR_TARGETS[STAR_TARGETS.length - 1].stars, "the star rating is out of range");
       const residentsFrom = data.parking === undefined ? null : number(data.parking.residentsFrom);
       check(residentsFrom === null || (residentsFrom >= 0 && residentsFrom <= 2 * MAX_SAVED_MINUTES), "when residents expect parking is out of range");
+      const incidents = { startsAt: null, rolledDay: null, due: null, current: null }; // a save from before incidents, or from below 3★
+      if (data.incidents !== undefined) {
+        const { startsAt, rolledDay, due, current } = data.incidents;
+        incidents.startsAt = number(startsAt);
+        check(startsAt >= 0 && startsAt <= 2 * MAX_SAVED_MINUTES, "when incidents begin is out of range");
+        check(rolledDay === null || (isInt(rolledDay) && rolledDay <= Math.floor(totalMinutes / MINUTES_PER_DAY)), "the day of the last roll for incidents is damaged");
+        incidents.rolledDay = rolledDay;
+        check(due === null || (due && known(Incidents.kinds, due.kind) && Number.isFinite(due.at)), "today's incident is damaged");
+        incidents.due = due;
+        if (current !== null) {
+          const { roomId, spreadToId, guardId, ...rest } = current;
+          const room = roomsById.get(roomId);
+          const guard = guardId === null ? null : peopleById.get(guardId);
+          const spreadTo = spreadToId === null ? null : roomsById.get(spreadToId);
+          check(rolledDay !== null && known(Incidents.kinds, rest.kind) && room !== undefined && spreadTo !== undefined, "an incident's place is damaged");
+          check(guard === null || (guard && guard.role === "guard" && Number.isFinite(rest.guardDueAt)), "the guard on the way to an incident is missing");
+          check([rest.startedAt, rest.lookAt].every(Number.isFinite) && rest.startedAt <= totalMinutes && typeof rest.late === "boolean" && isInt(rest.hurt) &&
+            (rest.arrivedAt === null || Number.isFinite(rest.arrivedAt)), "an incident is damaged");
+          incidents.current = { ...rest, room, spreadTo, guard };
+        }
+      }
       const camera = { x: number(data.camera.x), y: number(data.camera.y) };
       // New rooms, shafts and people get ids past every one in use.
       const worldNextId = Math.max(number(data.world.nextId), Math.max(0, ...ids) + 1);
@@ -463,6 +505,7 @@ const SaveGame = {
         Economy.popups = [];
         Ratings.stars = stars;
         Parking.residentsFrom = residentsFrom;
+        Object.assign(Incidents, incidents);
         Camera.x = camera.x;
         Camera.y = camera.y;
         Shops.refreshOpen(); // the game starts paused, so the shops' open/closed signs need this now...

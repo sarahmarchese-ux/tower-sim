@@ -5,12 +5,13 @@ What's planned after Milestone 15. Milestones 16 and 17 were decided on
 described in the README's Status section; this file is for what comes
 next. Each milestone is scoped in its own plan before it's built.
 
-## Milestone 16: incidents, Security and the clinic (scoped, not yet built)
+## Milestone 16: incidents, Security and the clinic (slice 1 built)
 
 Kitchen fires, burst pipes, workshop accidents and stuck elevators, from
 3★. Guards work around the clock and go to the scene, and how well it ends
 depends on how quickly they get there. A small urgent care clinic looks
-after anyone hurt. The plan is in
+after anyone hurt. Kitchen fires and the guards who respond are built; the
+clinic is next. The plan is in
 [milestone-16-plan.md](milestone-16-plan.md).
 
 ## Milestone 17: tools and polish (intended, not yet scoped)

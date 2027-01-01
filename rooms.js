@@ -48,7 +48,11 @@
 // the midnight tally once its staff are hired. Housekeeping
 // (housekeeping.js) cleans hotel rooms after their guests check out. A
 // Security office (security.js) stops break-ins on its own floor and the
-// `reach` floors above and below, while its guards are on duty.
+// `reach` floors above and below, while its guards are on duty. It has two
+// guards, on nights, at half its `wagesPerDay`, until incidents begin in a
+// 3★ tower (milestone 16, incidents.js). From then on all four of its
+// `tenants` are there, two by day and two by night (`roundTheClock`), at the
+// full price.
 //
 // Basements (milestone 13) can be dug from BASEMENTS_AT_STARS, down to
 // BASEMENT_FLOORS below ground, and digging costs DIG_COST_PER_TILE, twice
@@ -147,9 +151,12 @@ const ROOM_TYPES = {
     wagesPerDay: 500,
   },
   security: {
-    name: "Security Office", width: 8, cost: 20000, color: "#9fb0c8", tenants: 2, role: "guard", noise: 0, unlocksAt: 2, ground: false,
-    shiftHours: [[19.5, 20.5], [5.5, 6.5]], // 8pm–6am, every night
-    wagesPerDay: 800,
+    name: "Security Office", width: 8, cost: 20000, color: "#9fb0c8", tenants: 4, role: "guard", noise: 0, unlocksAt: 2, ground: false,
+    shiftHours: [[19.5, 20.5], [5.5, 6.5]], // two on nights, 8pm–6am, until incidents begin
+    // ...then two by day (8am–8pm) and two by night (8pm–8am). Each shift
+    // sets off a little early and leaves a little late, so they overlap.
+    roundTheClock: { day: [[7.25, 7.75], [20, 20.5]], night: [[19.25, 19.75], [8, 8.5]] },
+    wagesPerDay: 1600, // for all four; half that for two
     reach: 5, // floors above and below it protects
   },
   parking: {

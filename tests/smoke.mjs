@@ -442,6 +442,7 @@ try {
     check(stars.without === 2, `3★ was given without a staffed Security office (${stars.without}★)`);
     check(stars.with === 3, `300 people with both service rooms staffed didn't make 3★ (${stars.with}★)`);
     check(/3-star!.*Basements, Parking and the Snack Bar unlock/.test(stars.banner), `no 3★ banner: "${stars.banner}"`);
+    check(/In a week, each sold condo will expect a parking space/.test(stars.banner), "the 3★ banner didn't give notice of resident parking");
 
     // The checklist moves on to 4★: people, and how high the tower stands.
     await page.waitForFunction(() => document.getElementById("population").textContent.startsWith("4★"), null, { timeout: 2000 }).catch(() => {});
@@ -533,7 +534,6 @@ try {
 
   await step("a car park for residents", async () => {
     // 3★ gave condo owners a week's notice, and a condo is sold by now.
-    check(/In a week, each sold condo will expect a parking space/.test(await page.textContent("#banner")), "the 3★ banner didn't give notice of resident parking");
     const condo = await page.evaluate(() => {
       const r = World.rooms.find((r) => r.type === "condo" && r.status === "occupied");
       return r && { floor: r.floor, tile: r.tileStart };
@@ -573,6 +573,104 @@ try {
     check((await page.locator("#roompanel .levels button").count()) === 4, "the condo's panel doesn't show the four rent levels");
     await page.keyboard.press("Escape");
     await page.mouse.move(5, 5);
+  });
+
+  await step("a kitchen fire, and the guard who goes", async () => {
+    // The two days since 3★ brought the notice, a few hours after the one
+    // about parking. The game's paused for this, and moved on by hand.
+    const speed = await page.evaluate(() => {
+      const kept = Clock.speed;
+      UI.setSpeed(0);
+      World.money += 200000;
+      Incidents.roll = () => null; // no fires but the ones here
+      return kept;
+    });
+    check(/^In two weeks, fires can start in the kitchens of restaurants and cafés/.test(await page.textContent("#banner")), `the notice reads "${await page.textContent("#banner")}"`);
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const p = await spot(tile, floor);
+      await page.mouse.move(p.x, p.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      const text = await page.textContent("#tooltip");
+      check(!/NaN|undefined|Infinity/.test(text), `bad tooltip: "${text}"`);
+      return text;
+    };
+    // The restaurant is on 5F at tiles 4–19, with the Security office
+    // touching it, at 20–27.
+    let tip = await tipAt(6, 4);
+    check(/guards about \d+ minutes? away/.test(tip), `before incidents begin, the restaurant's tooltip reads "${tip}"`);
+    tip = await tipAt(22, 4);
+    check(/\$800 a day for 2 guards/.test(tip), `before incidents begin, the office's tooltip reads "${tip}"`);
+
+    // The two weeks are up, and it's dinner time the next day.
+    await page.evaluate(() => {
+      Incidents.startsAt = Clock.totalMinutes;
+      const day = Clock.day + 1;
+      while (Clock.day < day || Clock.hour < 19) advanceSimulation(15);
+    });
+    tip = await tipAt(22, 4);
+    check(/on duty · \$1,600 a day for 4 guards/.test(tip), `once they've begun, the office's tooltip reads "${tip}"`);
+    const pixels = () => page.evaluate(() => {
+      // How much of the restaurant is drawn in the colours of a fire.
+      const box = roomScreenBox(World.rooms.find((r) => r.type === "restaurant"));
+      const { data } = ctx.getImageData(box.left, box.top, box.width, box.height);
+      let hot = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 215 && data[i + 2] < 90) hot++;
+      return hot / (data.length / 4);
+    });
+    const cold = await pixels();
+    const fire = await page.evaluate(() => {
+      const restaurant = World.rooms.find((r) => r.type === "restaurant");
+      const serving = Restaurants.isServingDinner(restaurant);
+      const money = World.money;
+      Incidents.start("kitchenFire", restaurant);
+      advanceSimulation(1);
+      const { guard } = Incidents.current;
+      return { serving, money, banner: document.getElementById("banner").textContent, guard: guard && { tile: Math.floor(guard.x), floor: Math.round(guard.floor) } };
+    });
+    check(fire.serving, "the restaurant isn't serving at 7pm");
+    check(/^Fire in the kitchen of the Restaurant on 5F! A guard from 5F is on the way, about \d+ minutes? away\.$/.test(fire.banner), `the fire was announced as "${fire.banner}"`);
+    tip = await tipAt(6, 4);
+    check(/^Restaurant · on fire for \d+ minutes?: a guard is on the way, /.test(tip), `a burning restaurant's tooltip reads "${tip}"`);
+    const hot = await pixels();
+    check(hot > cold + 0.1, `a burning restaurant looks no different (${cold.toFixed(2)} -> ${hot.toFixed(2)})`);
+    if (fire.guard) {
+      tip = await tipAt(fire.guard.tile, fire.guard.floor);
+      check(/^Security guard · on the way to the fire at the Restaurant on 5F/.test(tip), `the guard's tooltip reads "${tip}"`);
+    } else fail("no guard was sent");
+    tip = await tipAt(27, 4);
+    check(/a guard is on the way to the fire at the Restaurant on 5F/.test(tip), `the guard's office says "${tip}"`);
+    const out = await page.evaluate(() => {
+      const before = World.money;
+      while (Incidents.current) advanceSimulation(1);
+      return { cost: before - World.money, banner: document.getElementById("banner").textContent };
+    });
+    check(out.cost === 10000 && /^Kitchen fire at the Restaurant on 5F: a guard put it out in \d+ minutes?\. \$10,000 of repairs, open again tomorrow\.$/.test(out.banner), `it cost $${out.cost}, and ended with "${out.banner}"`);
+    tip = await tipAt(6, 4);
+    check(/^Restaurant · closed after a fire, opens again tomorrow/.test(tip) && !/· open/.test(tip), `the closed restaurant's tooltip reads "${tip}"`);
+
+    // The next evening nobody can go: it gets out of hand, the smoke spreads
+    // to the office next door, and people are hurt.
+    await page.evaluate(() => {
+      const day = Clock.day + 1;
+      while (Clock.day < day || Clock.hour < 19) advanceSimulation(15);
+      window.__canRespond = Security.canRespond;
+      Security.canRespond = () => false;
+      Incidents.start("kitchenFire", World.rooms.find((r) => r.type === "restaurant"));
+      advanceSimulation(32);
+    });
+    tip = await tipAt(22, 4);
+    check(/smoke from the fire next door/.test(tip) && /\d (person|people) hurt, better in 3 days/.test(tip), `the office next door's tooltip reads "${tip}"`);
+    const lost = await page.evaluate(() => {
+      const before = World.money;
+      advanceSimulation(30);
+      Security.canRespond = window.__canRespond;
+      return { cost: before - World.money, over: !Incidents.current, banner: document.getElementById("banner").textContent };
+    });
+    check(lost.over && lost.cost === 50000 && /it spread to the Security Office next door and \d people were hurt\. \$50,000 of repairs in all, open again on \w+day\.$/.test(lost.banner), `it cost $${lost.cost}, and ended with "${lost.banner}"`);
+    await page.mouse.move(5, 5);
+    await page.evaluate((s) => UI.setSpeed(s), speed);
   });
 
   await step("decorations, a staff lift and rent levels", async () => {
