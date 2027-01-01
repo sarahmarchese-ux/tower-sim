@@ -179,9 +179,10 @@ whole save comes back the same), exports a save file and loads it back in
 (turning away one that isn't a save, or is from a newer version),
 demolishes the car park with drivers about, checks a second tab's save
 stops the first from saving over it, that a save that won't load is kept
-for Save file's Old save, that New game starts over, and, on a phone-sized
+for Save file's Old save, that New game starts over, on a phone-sized
 touch screen, that the lobby starts in view, a tap builds and a drag
-scrolls. It fails on any page error, `console.error` or frozen game loop.
+scrolls, and that after an error in the game the clock stays stopped
+however often Play is pressed. It fails on any page error, `console.error` or frozen game loop.
 To run it yourself:
 
 ```
@@ -651,7 +652,9 @@ matter, because their staff have to get to the rooms they look after.
   their room needs cleaning, and it can't be booked again until a
   housekeeper has been, as in SimTower. A housekeeper goes to the nearest
   room waiting, cleans it for 45 minutes, and moves straight on to the
-  next. Without Housekeeping, a tower's hotel rooms stop taking bookings
+  next. They leave a room to another housekeeper who's closer and has
+  nothing to do, so each Housekeeping keeps to the rooms around it unless
+  the others are busy. Without Housekeeping, a tower's hotel rooms stop taking bookings
   once each one's guests have gone; the room says "Needs cleaning", and
   its tooltip says why.
 - **How many it can look after.** In a test with one elevator,

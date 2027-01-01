@@ -541,3 +541,9 @@ three of them with an accident nearly every weekday: guards were in time for 14 
 14, in 6–27 minutes, 18 in the middle. 14 of the studios would usually take 30
 minutes or more, most of them on the lowest and highest floors. The elevator wait
 stayed at 9.0 minutes.
+
+**For the playtest:** in the day-103 tower, a pipe burst in a condo at tile 146, and both
+housekeepers from an office at tile -76 walked there and back, about 80 minutes each way,
+ending the day at 80 and 87 stress. The condo could be lived in meanwhile, and cleaners
+from outside would have come two days on. So maybe housekeepers should leave a wet room
+to them if it's too far for a comfortable trip (hotel rooms excepted).

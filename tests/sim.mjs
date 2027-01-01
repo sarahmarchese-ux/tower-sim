@@ -1072,6 +1072,42 @@ function staffLiftTower() {
   return G;
 }
 
+test("a housekeeper leaves a room to a free colleague who's closer", () => {
+  const G = newGame();
+  G.money(1e8);
+  G.Ratings.stars = 2;
+  for (let f = 0; f <= 1; f++) G.World.buildFloorRun(f, 0, 199);
+  build(G, G.World.placeRoom("lobby", 0, 0), "a lobby");
+  build(G, G.World.placeTransit("stairs", 20, 0, 1), "stairs");
+  build(G, G.World.placeRoom("housekeeping", 1, 30), "the near Housekeeping");
+  build(G, G.World.placeRoom("housekeeping", 1, 180), "the far Housekeeping");
+  build(G, G.World.placeRoom("single", 1, 40), "a Single");
+  build(G, G.World.placeRoom("single", 1, 48), "another Single");
+  const [near, far] = G.World.rooms.filter((r) => r.type === "housekeeping");
+  const [single, second] = G.World.rooms.filter((r) => r.type === "single");
+  G.runTo(2, 11);
+  const staffOf = (office) => G.People.list.filter((p) => p.role === "housekeeper" && p.room === office);
+  check(staffOf(near).length === 2 && staffOf(far).length === 2, "the housekeepers haven't moved in");
+  for (const person of [...staffOf(near), ...staffOf(far)]) {
+    person.job = null;
+    person.cleaningAt = null;
+    person.state = "inRoom";
+    person.route = null;
+    person.floor = 1;
+    person.x = person.room.tileStart + 4;
+  }
+  single.needsCleaning = true;
+  second.needsCleaning = false;
+  const [farOne] = staffOf(far);
+  check(G.Housekeeping.pick(farOne) === null, "someone from the far office took a room the near one is free to clean");
+  check(G.Housekeeping.pick(staffOf(near)[0]) === single, "the near office left the room beside it");
+  // With everyone nearer busy, or gone home, the far office still comes.
+  for (const person of staffOf(near)) person.job = second;
+  check(G.Housekeeping.pick(farOne) === single, "with the near office busy, nobody came from the far one");
+  for (const person of staffOf(near)) Object.assign(person, { job: null, state: "offsite" });
+  check(G.Housekeeping.pick(farOne) === single, "with the near office away, nobody came from the far one");
+});
+
 test("housekeepers and guards ride a staff lift, and nobody else does", () => {
   const G = staffLiftTower();
   const [lift, elevator] = G.World.transit;

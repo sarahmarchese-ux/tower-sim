@@ -1439,6 +1439,26 @@ try {
     check(after.x === before.x - 100 && after.rooms === before.rooms, `a finger drag moved the camera by ${after.x - before.x} and built ${after.rooms - before.rooms}`);
     await phone.close();
   });
+
+  // If the tower can't be moved on, it stays paused however often Play is
+  // pressed: a clock that ran on would leave people stuck mid-trip for hours.
+  await step("An error pauses the game, and pressing Play doesn't let the clock run on", async () => {
+    const tab = await browser.newPage();
+    let errors = 0;
+    tab.on("console", (m) => { if (m.type() === "error") errors++; }); // expected here
+    await tab.goto(url);
+    await tab.evaluate(() => { Shops.update = () => { throw new Error("a made-up bug"); }; UI.setSpeed(1); });
+    for (let i = 0; i < 3; i++) {
+      await tab.waitForFunction(() => Clock.speed === 0);
+      await tab.click("#pause-btn");
+    }
+    await tab.waitForFunction(() => Clock.speed === 0);
+    const before = await tab.evaluate(() => Clock.totalMinutes);
+    await tab.waitForTimeout(300);
+    check((await tab.evaluate(() => Clock.totalMinutes)) === before, "the clock ran on after an error");
+    check(errors >= 4, `the error was reported ${errors} times for 4 tries`);
+    await tab.close();
+  });
 } finally {
   await browser.close();
   server.close();
