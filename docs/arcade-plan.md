@@ -180,8 +180,8 @@ on behind, its messages still show, and there's a pause button for it.
    kept with the tower's save, and the best finished quilt hangs on the
    arcade's wall. Called Scrap Basket. Built, to be playtested: see
    [quilt-game-plan.md](quilt-game-plan.md).
-2. **The dungeon adventure.** Turn by turn, one room at a time. To be worked
-   out in its own short plan, after the quilt game.
+2. **The dungeon adventure.** Turn by turn, one room at a time, in about 5 minutes.
+   Proposed in [dungeon-game-plan.md](dungeon-game-plan.md).
 
 ## Build slices
 
