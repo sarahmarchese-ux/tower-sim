@@ -523,6 +523,8 @@ const UI = {
     if (sales > 0) ledger.push(`sales today +${World.formatMoney(sales)}`);
     const arcade = Arcades.takingsToday();
     if (arcade > 0) ledger.push(`arcade today +${World.formatMoney(arcade)}`);
+    const films = MovieTheatres.takingsToday();
+    if (films > 0) ledger.push(`films today +${World.formatMoney(films)}`);
     if (Market.till > 0) ledger.push(`market today +${World.formatMoney(Market.till)}`);
     if (tonight > 0) ledger.push(`hotel tonight +${World.formatMoney(tonight)}`);
     if (due > 0) ledger.push(`rent due Sun night +${World.formatMoney(due)}`);

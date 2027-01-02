@@ -1,7 +1,7 @@
 # The movie theatre
 
 The last of the 4★ perks (see Entertainment in [roadmap.md](roadmap.md)). Agreed on
-2027-01-02. The room is built (slice 1; see "As built"). The showings are next.
+2027-01-02. Both slices are built, the room and the showings (see "As built"), to be playtested.
 
 ## The idea
 
@@ -74,16 +74,14 @@ matinee.
 
 ## Build slices
 
-1. **A room two floors tall.** Built; to be looked at. Every room so far is one floor tall, so this comes first and
+1. **A room two floors tall.** Built. Every room so far is one floor tall, so this comes first and
    is the riskiest part: building, demolishing, drawing, noise, smoke, leaks and saves.
-2. **The showings:** who goes, seats, tickets, films and posters.
+2. **The showings:** who goes, seats, tickets, films and posters. Built; to be playtested.
 
 ## As built: slice 1, the room
 
-The Movie Theatre can be built, looked at and demolished. It's dark and closed: nobody goes, and
-it earns nothing. Its tooltip, its toolbar button and the message while aiming all say so,
-before any money is spent. It costs its $25,000 every midnight all the same, as an
-arcade with no visitors costs its $8,000.
+The Movie Theatre could be built, looked at and demolished, but it had no films yet, so nobody went.
+It cost its $25,000 every midnight all the same, as an arcade with no visitors costs its $8,000.
 
 **How a room gets more than one floor.** A room type can have `floors` (`rooms.js`), and every
 type that doesn't say has 1. The room belongs to its lowest floor, where its way in is.
@@ -103,7 +101,7 @@ room would need no new rules. Nothing extra is saved.
 
 | Part of the game | What it does with the two floors |
 | --- | --- |
-| Hovering, clicking, demolishing | Either floor is the whole room. With Demolish in hand, both floors light up, and the tooltip says what comes back. Clicking does nothing yet. |
+| Hovering, clicking, demolishing | Either floor is the whole room. With Demolish in hand, both floors light up, and the tooltip says what comes back. Clicking does nothing. |
 | The floor under it | Can't be demolished on either floor until the theatre is gone. |
 | The tower's height | Counts built floors, as before. The upper floor has to be built first, so it was already counted. |
 | Moving around it | People walk past it on both floors, as they pass every room. Closing off the upper floor would cut that floor of the tower in two. They show in front of the screen as they go by. |
@@ -129,15 +127,102 @@ in the old game and the new one with the same dice. Their saves matched at every
 tower on a screen 640 to 664 pixels tall. It now stops growing there, leaves two floors showing, and
 scrolls to its last buttons, Demolish among them. Bigger screens are as they were.
 
-**For slice 2**
+## As built: slice 2, the showings
 
-- `movietheatre.js` is where the showings go. The screen, seats and ticket desk are each drawn
-  by a part of `drawMovieTheatre` (`render.js`), ready to light up.
-- `Arcades.reachOf` measures from the middle of an arcade, 16 tiles wide. The theatre will need
-  its own width.
-- Anyone inside is on the lower floor. Seeing people sit in the rows will need seats to draw
-  them in.
-- To ask the owner: should anything go wrong in it, such as a fire at the popcorn counter?
+Every number agreed above is as it was. What was chosen along the way:
+
+**Who goes**
+
+- **A maker who finishes before 5pm** stays at work until the doors open, and leaves up to 30 minutes after.
+  Makers finish between 4:30pm and 6pm, so about a third would otherwise have stood outside a dark foyer.
+- **Residents and guests** decide the first time they're at home with time to get to a showing, from 5:10pm.
+  If they could make either, it's a coin toss. On a weekday most get home too late for the early one.
+- **Visitors** set off while the doors are open, until the film starts, often enough to fill their 50 seats.
+  They pay at the desk on the way in. After a trip so long they'd pay nothing, they go straight home.
+- **The film comes before the arcade.** People think about a film first, and anyone who means to see one
+  doesn't play that night, even if the film falls through.
+- **Seats** are numbered from the best, and the rows fill evenly from the middle, left and right. One is
+  kept from the moment somebody sets off, not from when they make their plan.
+
+**Dinner**
+
+- After the early showing, anyone whose dinner time has gone by has it once they're home, as after the arcade.
+- The late one ends at 10:30pm, too late for that. So anyone who hasn't had dinner settles it just before setting off,
+  by the usual chance. If they're eating out, they do that instead, and the restaurant keeps them a place.
+
+**When things go wrong**
+
+- Half an hour into the film, anyone still on their way turns back. Nobody holds it against the theatre.
+- Demolished or cut off, the film's off, and takes no stress off. Anyone whose dinner time went by in it still gets dinner.
+- A demolished theatre takes its visitors, and the day's takings, with it, as an arcade does.
+- People stuck in an elevator lose their seat half an hour in, and go home when they're freed.
+
+**What it looks like**
+
+- There are 14 films, in `movietheatre.js`, each with a poster and a moving picture in `films.js`. Before the
+  film the screen shows its name.
+- There are now 100 seats in four rows, one for everybody, where there were 48 in three. The poster hangs in the
+  gallery of each wing, where a gilt fan was, and the two are mirror images.
+- While it's dark, the blind on the ticket desk shows the times of the showings.
+- It warns that hardly anybody can come when fewer than 20 people are near enough, which is about 6 a night.
+
+**Measured**
+
+Over a week from a Monday in the day-85 tower given 4★ (196 makers and 87 residents), five runs each. The
+theatre is on 2F and 3F, 24 tiles between two elevators, in place of two shops and two pottery studios. The arcade is on
+2F at the other end. All four towers had the same rooms cleared and the same stairs. Stress is at 7am, and waits are
+for trips between 4:30pm and 11:30pm that used an elevator. Ranges are over the runs, with the average in brackets.
+
+| | Neither | Arcade | Movie theatre | Both |
+| --- | --- | --- | --- | --- |
+| Makers' average stress | 23–25 (23.7) | 21–22 (21.4) | 15–18 (16.7) | 14–17 (15.2) |
+| Makers in the red | 11–16% (13) | 10–13% (12) | 6–10% (8) | 6–7% (6) |
+| Residents' average stress | 17–22 (19.9) | 17–21 (19.0) | 16–23 (19.8) | 18 (18.2) |
+| Residents in the red | 9–16% (12) | 9–15% (12) | 7–15% (12) | 9–11% (10) |
+| Elevator wait, weekday evenings | 7.3–7.7 min (7.5) | 7.2–7.7 (7.5) | 7.5–8.3 (7.7) | 7.4–8.0 (7.7) |
+| Elevator wait, weekend evenings | 4.6–5.2 min (4.8) | 5.1–5.9 (5.4) | 5.0–5.7 (5.3) | 5.4–5.9 (5.7) |
+| Guests who left early, a week | 3–10 (7) | 4–12 (9) | 5–10 (7) | 7–16 (11) |
+| At a film, a weekday: makers | | | 42–47 | 39–44 |
+| residents and guests | | | 3–4 | 2–5 |
+| visitors | | | 100 | 100 |
+| Film takings, a day | | | $4,760–4,930 | $4,780–4,910 |
+| Makers at the arcade, a weekday | | 30–33 | | 26–29 |
+
+Two more places, to see how much the spot matters:
+
+| | Day-85, far left of 2F: none | Theatre | Day-61, 2F: none | Theatre |
+| --- | --- | --- | --- | --- |
+| Runs | 3 | 3 | 4 | 4 |
+| Near enough to come | | 139 makers, 72 residents | | 56 makers, 36 residents |
+| Went, a weekday | | 45–47 makers, 12–14 residents | | 16–21 makers, 5–6 residents |
+| Makers' average stress | 25 (25.2) | 18–19 (18.4) | 12–13 (12.8) | 12–15 (13.8) |
+| Makers in the red | 15–16% | 8–10% | 5–7% | 5–8% |
+| Residents' average stress | 19–21 (20.1) | 20–24 (21.4) | 6–8 (7.0) | 7–9 (7.7) |
+| Residents in the red | 9–14% | 10–14% | 1–3% | 1–3% |
+| Elevator wait, weekday evenings | 7.3–7.7 min | 8.1–8.4 | 5.7–5.9 min | 7.2–7.6 |
+| Elevator wait, weekend evenings | 3.9–4.2 min | 6.2–6.6 | 4.3–4.6 min | 6.1–6.6 |
+
+- **It's very good for makers** where plenty of them can reach it: 7 to 8 points off their average, more than
+  the 2 or 3 the trial found in the day-103 tower. That tower has more makers, so the same 50 or so a night probably
+  go less far.
+- **It doesn't help residents** on average, even when 72 of them are near enough. Their own trips and the crowd's
+  take back what the film gives.
+- **In the day-61 tower it helps nobody.** It went in the best spot there, in place of four condos. Only about
+  18 makers went a day, in a tower that was calm already, and elevator waits grew by a minute and a half.
+- **Makers' seats run out** at times: in a well-placed theatre up to 50 of them are after the 50 that visitors leave.
+- **With the arcade as well** it works as it should. Fewer makers play, as some are at a film, and together
+  they're a little better than the theatre alone. More hotel guests left early, about 11 a week against 7.
+- **It never pays for itself.** Tickets cover about a fifth of the $25,000, so it costs about $20,000 a day, as the trial said.
+- **Speed:** a step of the game between 4:30pm and 10:30pm took 0.6 milliseconds with one and 0.45 without.
+
+**Nothing else changed.** The day-61 and day-85 towers, with and without an arcade, played five days in the
+old game and the new one with the same dice. Their saves matched at every hour.
+
+**To ask the owner**
+
+- Should anything go wrong in it, such as a fire at the popcorn counter? Nothing does now.
+- It takes more stress off makers than the trial suggested. Is 40 still right?
+- Should it do more for residents, or is it the makers' treat?
 
 ## Decided
 

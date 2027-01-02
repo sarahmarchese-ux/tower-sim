@@ -15,7 +15,7 @@
 // pipes, the rooms they drip on and the puddles they leave, and workshop
 // accidents, each craft's in its own way, and stuck elevators (milestone 16),
 // and the Residents' Lounge, the Makers' Common Room, the Rooftop Garden and
-// the floors they reach, the Arcade and its cabinets, the Movie Theatre across its two floors, and the stalls of a Makers' Market in the lobby.
+// the floors they reach, the Arcade and its cabinets, the Movie Theatre across its two floors with its audience, and the stalls of a Makers' Market in the lobby.
 // This file only draws; World (world.js), Elevators and People decide what's
 // true, and input.js decides what the player is doing.
 
@@ -325,7 +325,7 @@ function drawRooms(w, h) {
     } else if (room.type === "arcade") {
       drawArcade(room, box);
     } else if (room.type === "movieTheatre") {
-      drawMovieTheatre(box);
+      drawMovieTheatre(room, box);
     } else if (room.type === "parking") {
       drawParkedCars(room, box);
     }
@@ -1133,55 +1133,108 @@ function drawClawMachine(x, floorY, width, open, t) {
 // A Movie Theatre, across both its floors, and the same on the left as on the
 // right: the auditorium in the middle, with a big screen between red curtains
 // and rows of seats facing it, and a wing of the foyer on either side, with a
-// gallery upstairs. The popcorn counter is in the left wing and the ticket desk
-// in the right. Its name is up in lights, but it's closed for now, so the
-// auditorium is dark, the screen blank and the ticket desk has its sign up.
+// gallery upstairs and the week's poster hung there. The popcorn counter is in
+// the left wing and the ticket desk in the right. Its name is up in lights.
+//
+// The foyer's lights come on with the doors. People wait in it, in the wing their
+// seat is on, then sit down one after another in the last few minutes, the best seats
+// first. The lights go down, the film plays (films.js) and flickers over them, and the foyer lights up
+// again for the way out. Between showings it's all dark. Everyone inside is drawn
+// here rather than by drawPeople.
 const THEATRE_WING = 6; // tiles of foyer each side of the auditorium
 const THEATRE_COUNTER = 54; // how wide the popcorn counter and the ticket desk are
 const THEATRE_GOLD = "#d9ac54";
-const THEATRE_SEAT_ROWS = [ // back to front: how wide the row is (a share of the auditorium), how far up it stands, a seat's size and its colour
-  { share: 0.62, up: 14, width: 9, height: 6, color: "#5e1c2e" },
-  { share: 0.76, up: 8, width: 11, height: 7, color: "#792539" },
-  { share: 0.9, up: 1, width: 13, height: 8, color: "#953047" },
+const THEATRE_SEAT_ROWS = [ // back to front: seats each side of the aisle, how wide the row is (a share of the auditorium), how far up it stands, and its colour. 100 in all
+  { seats: 11, share: 0.68, up: 15, color: "#5e1c2e" },
+  { seats: 12, share: 0.76, up: 10.5, color: "#6c2134" },
+  { seats: 13, share: 0.84, up: 6, color: "#80283d" },
+  { seats: 14, share: 0.92, up: 1, color: "#953047" },
 ];
+const THEATRE_SEAT_HEIGHT = 5;
+const THEATRE_BEST_SEAT = { x: 10, row: 2 }; // numbered from here, outwards
+const THEATRE_GALLERY_FROM = 60; // people with seats from this one up wait in the gallery, so the foyer isn't a crush
 
-function drawMovieTheatre(box) {
+function drawMovieTheatre(room, box) {
   const middle = Math.round(box.left + box.width / 2);
   const wing = THEATRE_WING * Grid.TILE_SIZE;
   const floorY = box.bottom - 1;
+  const lit = MovieTheatres.isFoyerLit();
+  const inside = MovieTheatres.inside(room);
   ctx.save();
   ctx.beginPath();
   ctx.rect(box.left + 1, box.top + 1, box.width - 2, box.height - 2);
   ctx.clip();
-  drawAuditorium(middle, box.top, floorY, box.width / 2 - wing);
+  drawAuditorium(middle, box.top, floorY, box.width / 2 - wing, lit, inside.filter((p) => MovieTheatres.isSeated(p)));
   // Both wings are drawn as the left one, the right one mirrored.
   for (const side of [1, -1]) {
     ctx.save();
     ctx.translate(middle, 0);
     ctx.scale(side, 1);
-    drawFoyerWing(-box.width / 2, box.top, floorY, wing);
+    drawFoyerWing(-box.width / 2, box.top, floorY, wing, lit);
     ctx.restore();
   }
-  drawPopcornCounter(box.left + 34, floorY);
-  drawTicketDesk(box.right - 34 - THEATRE_COUNTER, floorY);
+  drawPopcornCounter(box.left + 34, floorY, lit);
+  drawTicketDesk(box.right - 34 - THEATRE_COUNTER, floorY, lit);
+  if (!lit) {
+    ctx.fillStyle = "rgba(18, 8, 24, 0.55)";
+    for (const left of [box.left, box.right - wing]) ctx.fillRect(left, box.top, wing, box.height);
+  }
+  for (const person of inside) if (!MovieTheatres.isSeated(person)) drawInFoyer(person, room, box);
   drawTheatreSign(middle, box.top + 2);
   ctx.restore();
 }
 
-// The dark room in the middle, `half` its width either side of `middle`.
-function drawAuditorium(middle, top, floorY, half) {
+// Someone waiting for the film: where they came in to, or up in the gallery, either
+// side of the poster.
+function drawInFoyer(person, room, box) {
+  const seat = person.filmSeat;
+  const upstairs = seat >= THEATRE_GALLERY_FROM;
+  let out = (MovieTheatres.foyerX(room, seat & ~1) - room.tileStart) * Grid.TILE_SIZE; // from the outer wall
+  if (upstairs) {
+    const spot = (((seat - THEATRE_GALLERY_FROM) >> 1) * 7) % 20;
+    out = (spot < 10 ? 10 : 94) + (spot % 10) * 4.5;
+  }
+  const feet = box.bottom - 3 - (upstairs ? Grid.FLOOR_HEIGHT : 0);
+  drawFigure(seat % 2 ? box.right - out : box.left + out, feet, STRESS_COLORS[Stress.band(person.stress)]);
+}
+
+// Where every seat is, from the best: its row, and how far its middle is from the
+// middle of the auditorium. Even ones are on the left.
+const THEATRE_SEATS = (() => {
+  const half = 6 * Grid.TILE_SIZE;
+  const pairs = THEATRE_SEAT_ROWS.flatMap(({ seats, share }, row) => {
+    const pitch = (half * share - 7) / seats;
+    return Array.from({ length: seats }, (_, i) => ({ row, pitch, out: 7 + (i + 0.5) * pitch }));
+  });
+  const far = ({ row, out }) => Math.hypot(out - THEATRE_BEST_SEAT.x, (row - THEATRE_BEST_SEAT.row) * 16);
+  pairs.sort((a, b) => far(a) - far(b));
+  return pairs.flatMap((pair) => [{ ...pair, x: -pair.out }, { ...pair, x: pair.out }]);
+})();
+
+// The room in the middle, `half` its width either side of `middle`, with
+// `seated` the people in it. Dark but for the screen during a film; the house
+// lights are up while people come in and go out.
+function drawAuditorium(middle, top, floorY, half, lit, seated) {
+  const film = MovieTheatres.film();
+  const showing = MovieTheatres.onNow() !== null;
+  const t = performance.now() / 1000;
   ctx.fillStyle = "#1c1220";
   ctx.fillRect(middle - half, top, half * 2, floorY - top + 1);
 
-  // The screen, blank, with the faintest sheen.
-  const screen = { left: middle - 84, top: top + 17, width: 168, height: 25 };
+  // The screen: the film, its name before it starts, or blank with the
+  // faintest sheen.
+  const screen = { left: middle - FILM_SCREEN.width / 2, top: top + 17, ...FILM_SCREEN };
   ctx.fillStyle = "#0e0910";
   ctx.fillRect(screen.left - 2, screen.top - 2, screen.width + 4, screen.height + 4);
-  const sheen = ctx.createLinearGradient(0, screen.top, 0, screen.top + screen.height);
-  sheen.addColorStop(0, "#8f8c9c");
-  sheen.addColorStop(1, "#666373");
-  ctx.fillStyle = sheen;
-  ctx.fillRect(screen.left, screen.top, screen.width, screen.height);
+  if (showing) drawFilm(film.key, screen.left, screen.top, t);
+  else if (MovieTheatres.gathering() !== null) drawTitleCard(film, screen.left, screen.top);
+  else {
+    const sheen = ctx.createLinearGradient(0, screen.top, 0, screen.top + screen.height);
+    sheen.addColorStop(0, "#8f8c9c");
+    sheen.addColorStop(1, "#666373");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(screen.left, screen.top, screen.width, screen.height);
+  }
 
   // The curtains, in folds, gathered in by a gold tie.
   for (const side of [-1, 1]) {
@@ -1222,35 +1275,70 @@ function drawAuditorium(middle, top, floorY, half) {
   ctx.fillStyle = "#8f2339";
   ctx.fillRect(middle - half + 4, top + 1, half * 2 - 8, 13.5);
 
-  // The rows of seats, seen from behind, with an aisle up the middle.
-  for (const { share, up, width, height, color } of THEATRE_SEAT_ROWS) {
-    const seats = Math.floor((half * share - 7) / (width + 1));
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < seats; i++) {
-        const near = middle + side * (7 + i * (width + 1));
-        const left = side < 0 ? near - width : near;
-        const y = floorY - up - height;
-        ctx.fillStyle = color;
+  // The rows of seats, seen from behind, with an aisle up the middle, and the
+  // heads of whoever's in them.
+  const heads = new Map(seated.map((person) => [person.filmSeat, person]));
+  for (const row of THEATRE_SEAT_ROWS.keys()) {
+    const { up, color } = THEATRE_SEAT_ROWS[row];
+    const y = floorY - up - THEATRE_SEAT_HEIGHT;
+    THEATRE_SEATS.forEach((seat, number) => {
+      if (seat.row !== row) return;
+      const x = middle + seat.x;
+      const person = heads.get(number);
+      if (person) {
+        ctx.fillStyle = STRESS_COLORS[Stress.band(person.stress)];
+        ctx.fillRect(x - 2.5, y - 1, 5, 3); // shoulders
         ctx.beginPath();
-        ctx.arc(left + 2.5, y + 2.5, 2.5, Math.PI, 1.5 * Math.PI);
-        ctx.arc(left + width - 2.5, y + 2.5, 2.5, 1.5 * Math.PI, 0);
-        ctx.lineTo(left + width, y + height);
-        ctx.lineTo(left, y + height);
+        ctx.arc(x, y - 2.5, 2.1, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "rgba(255, 190, 190, 0.22)"; // the light from the foyer
-        ctx.fillRect(left + 2, y + 1, width - 4, 1);
       }
-    }
+      const width = seat.pitch - 1;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x - width / 2 + 2, y + 2, 2, Math.PI, 1.5 * Math.PI);
+      ctx.arc(x + width / 2 - 2, y + 2, 2, 1.5 * Math.PI, 0);
+      ctx.lineTo(x + width / 2, y + THEATRE_SEAT_HEIGHT);
+      ctx.lineTo(x - width / 2, y + THEATRE_SEAT_HEIGHT);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 190, 190, 0.22)"; // the light from the foyer
+      ctx.fillRect(x - width / 2 + 2, y + 1, width - 4, 0.8);
+    });
   }
 
-  // The house lights are down.
-  ctx.fillStyle = "rgba(18, 8, 24, 0.3)";
-  ctx.fillRect(middle - half, top, half * 2, floorY - top + 1);
+  if (!showing) {
+    ctx.fillStyle = lit ? "rgba(255, 196, 120, 0.08)" : "rgba(18, 8, 24, 0.45)";
+    ctx.fillRect(middle - half, top, half * 2, floorY - top + 1);
+    return;
+  }
+  // The lights are down, all round the screen...
+  ctx.fillStyle = "rgba(14, 6, 20, 0.5)";
+  ctx.beginPath();
+  ctx.rect(middle - half, top, half * 2, floorY - top + 1);
+  ctx.rect(screen.left + 4, screen.top + 2, screen.width - 8, screen.height - 2);
+  ctx.fill("evenodd");
+  // ...and the film flickers over the rows, and on the top of every head.
+  const { glow } = FILM_ART[film.key];
+  const flicker = 0.6 + 0.2 * Math.sin(t * 7.3) + 0.12 * Math.sin(t * 17.1) + 0.08 * Math.sin(t * 3.1);
+  const light = ctx.createRadialGradient(middle, screen.top + 14, 20, middle, screen.top + 14, half);
+  light.addColorStop(0, `rgba(${glow}, ${0.5 * flicker})`);
+  light.addColorStop(1, `rgba(${glow}, 0)`);
+  ctx.fillStyle = light;
+  ctx.fillRect(middle - half, screen.top + screen.height + 2, half * 2, floorY - screen.top - screen.height - 1);
+  ctx.strokeStyle = `rgba(${glow}, ${0.35 + 0.6 * flicker})`;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  for (const number of heads.keys()) {
+    const { x, row } = THEATRE_SEATS[number];
+    const y = floorY - THEATRE_SEAT_ROWS[row].up - THEATRE_SEAT_HEIGHT - 2.5;
+    ctx.moveTo(middle + x - 1.9, y - 0.8);
+    ctx.arc(middle + x, y, 2.1, Math.PI * 1.13, Math.PI * 1.87);
+  }
+  ctx.stroke();
 }
 
 // One wing of the foyer, its outer wall at `left`: a gallery upstairs with a
-// brass rail and two lamps, and downstairs a palm and the door to the seats.
-function drawFoyerWing(left, top, floorY, width) {
+// brass rail, two lamps (`lit` or not) and the week's poster, and downstairs a palm and the door to the seats.
+function drawFoyerWing(left, top, floorY, width, lit) {
   const gallery = top + Grid.FLOOR_HEIGHT; // the gallery's floor
   ctx.fillStyle = "#8a4450";
   ctx.fillRect(left, top, width, floorY - top + 1);
@@ -1261,16 +1349,18 @@ function drawFoyerWing(left, top, floorY, width) {
   ctx.fillRect(left, gallery - 10, width, 1);
   ctx.fillRect(left, floorY - 11, width, 1);
 
-  // Lamps, evenly along the gallery, each with its pool of light. Between them
-  // hang gilt fans.
+  // Lamps, evenly along the gallery, each with its pool of light while they're
+  // on.
   for (const share of [0.25, 0.75]) {
     const x = left + width * share;
-    const glow = ctx.createRadialGradient(x, top + 11, 1, x, top + 11, 17);
-    glow.addColorStop(0, "rgba(255, 214, 130, 0.75)");
-    glow.addColorStop(1, "rgba(255, 214, 130, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(x - 17, top, 34, gallery - top);
-    ctx.fillStyle = "#fff0c2";
+    if (lit) {
+      const glow = ctx.createRadialGradient(x, top + 11, 1, x, top + 11, 17);
+      glow.addColorStop(0, "rgba(255, 214, 130, 0.75)");
+      glow.addColorStop(1, "rgba(255, 214, 130, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 17, top, 34, gallery - top);
+    }
+    ctx.fillStyle = lit ? "#fff0c2" : "#a08c66";
     ctx.beginPath();
     ctx.arc(x, top + 10, 4, 0, Math.PI);
     ctx.fill();
@@ -1278,18 +1368,7 @@ function drawFoyerWing(left, top, floorY, width) {
     ctx.fillRect(x - 4, top + 9, 8, 1);
     ctx.fillRect(x - 0.5, top + 14, 1, 4);
   }
-  const fan = left + width / 2;
-  ctx.strokeStyle = THEATRE_GOLD;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let i = 0; i <= 6; i++) {
-    const angle = Math.PI + (i * Math.PI) / 6;
-    ctx.moveTo(fan, top + 18);
-    ctx.lineTo(fan + 11 * Math.cos(angle), top + 18 + 11 * Math.sin(angle));
-  }
-  ctx.moveTo(fan - 11, top + 18);
-  ctx.arc(fan, top + 18, 11, Math.PI, 0);
-  ctx.stroke();
+  drawPoster(MovieTheatres.film().key, left + width / 2, top + 3, 17, 20);
 
   // The gallery: its edge, its rail and the posts under it.
   ctx.fillStyle = "#4d1f2b";
@@ -1357,8 +1436,9 @@ function drawTheatreCounter(x, floorY) {
   ctx.fillRect(x - 1, floorY - 11, THEATRE_COUNTER + 2, 2);
 }
 
-// Popcorn: a glass case of it in the middle, lit, and a striped tub either side.
-function drawPopcornCounter(x, floorY) {
+// Popcorn: a glass case of it in the middle, lit and popping while the foyer's `lit`,
+// and a striped tub either side.
+function drawPopcornCounter(x, floorY, lit) {
   drawTheatreCounter(x, floorY);
   const top = floorY - 11;
   ctx.fillStyle = "#c43a4b";
@@ -1371,6 +1451,17 @@ function drawPopcornCounter(x, floorY) {
       ctx.beginPath();
       ctx.arc(x + THEATRE_COUNTER / 2 + (i - (pieces - 1) / 2) * 2.7, top - 1.8 - row * 2.4, 1.6, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+  if (lit) {
+    for (const [i, out] of [0, 3.5, 7].entries()) {
+      const hop = Math.abs(Math.sin(performance.now() / 260 + i * 1.3));
+      ctx.fillStyle = "#fffbe8";
+      for (const side of out ? [-1, 1] : [1]) {
+        ctx.beginPath();
+        ctx.arc(x + THEATRE_COUNTER / 2 + side * out, top - 5 - 4 * hop, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
   ctx.strokeStyle = "#8f2339";
@@ -1390,22 +1481,43 @@ function drawPopcornCounter(x, floorY) {
   }
 }
 
-// Tickets: a booth the size of the popcorn case, with its blind down and a sign
-// up.
-function drawTicketDesk(x, floorY) {
+// Tickets: a booth the size of the popcorn case. While the foyer's `lit` its
+// window is bright, with somebody at it; otherwise the blind is down, with the times of
+// the showings on it.
+function drawTicketDesk(x, floorY, lit) {
   drawTheatreCounter(x, floorY);
   const top = floorY - 11;
+  const middle = x + THEATRE_COUNTER / 2;
   ctx.fillStyle = "#c43a4b";
   ctx.fillRect(x + 9, top - 15, 36, 3);
-  ctx.fillStyle = "#5a2733";
+  ctx.fillStyle = lit ? "#ffe3a0" : "#5a2733";
   ctx.fillRect(x + 10, top - 12, 34, 12);
+  if (lit) {
+    ctx.fillStyle = "#8f2339"; // their waistcoat
+    ctx.fillRect(middle - 3, top - 5, 6, 5);
+    ctx.fillStyle = "#f2d2b0";
+    ctx.beginPath();
+    ctx.arc(middle, top - 7.5, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    for (const side of [-1, 1]) { // a roll of tickets either side
+      ctx.fillStyle = "#35b39c";
+      ctx.beginPath();
+      ctx.arc(middle + side * 11, top - 3, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffe3a0";
+      ctx.beginPath();
+      ctx.arc(middle + side * 11, top - 3, 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return;
+  }
   ctx.fillStyle = "#fff1d6";
   ctx.fillRect(x + 11.5, top - 10.5, 31, 9);
   ctx.fillStyle = "#8f2339";
   ctx.font = "bold 7px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("CLOSED", x + THEATRE_COUNTER / 2, top - 5.5, 29);
+  ctx.fillText(SHOWING_HOURS.map((hour) => MovieTheatres.timeLabel(hour * 60).slice(0, -2)).join(" · "), middle, top - 5.5, 29);
 }
 
 // Its name, in a frame of bulbs that twinkle in turn.
@@ -1911,6 +2023,15 @@ function drawElevator(t, box) {
 // red when they're thinking of leaving.
 const STRESS_COLORS = { calm: "#1e1e1e", pink: "#e8609e", red: "#d62828" };
 
+// Somebody: a body and a head, standing on `feet`.
+function drawFigure(x, feet, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x - 2, feet - 9, 4, 9);
+  ctx.beginPath();
+  ctx.arc(x, feet - 12, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 // Little stick figures: a body and a head, standing on whatever floor
 // they're on (fractional while riding or climbing). Riders are drawn inside
 // their car rather than at their own x, so a full car looks full.
@@ -1924,17 +2045,13 @@ function drawPeople(w, h) {
   }
 
   for (const person of People.list) {
-    if (person.state === "offsite") continue;
+    if (person.state === "offsite" || MovieTheatres.isInside(person)) continue; // (drawMovieTheatre has those at a film)
     const tileX = riderX.get(person) ?? person.x;
     const x = Camera.worldToScreenX(Grid.tileToX(tileX));
     const feet = Camera.worldToScreenY(Grid.floorToY(person.floor)) - 3;
     if (x < -10 || x > w + 10 || feet < -20 || feet > h + 20) continue;
 
-    ctx.fillStyle = STRESS_COLORS[Stress.band(person.stress)];
-    ctx.fillRect(x - 2, feet - 9, 4, 9);
-    ctx.beginPath();
-    ctx.arc(x, feet - 12, 2.5, 0, Math.PI * 2);
-    ctx.fill();
+    drawFigure(x, feet, STRESS_COLORS[Stress.band(person.stress)]);
 
     // A shopper who bought something carries a bag out (and to a Snack
     // Bar, if they stop for a snack on the way).
@@ -2233,8 +2350,8 @@ function drawHoverPreview(w, h) {
   }
   // An Arcade says who could come.
   if (Tool.current === "arcade" && check.ok) Pointer.buildNote = Arcades.describePlan({ floor: Pointer.floor, tileStart: Pointer.tile });
-  // A Movie Theatre says which floors it takes up, and that it's closed for now.
-  if (Tool.current === "movieTheatre" && check.ok) Pointer.buildNote = MovieTheatres.describePlan({ floor: Pointer.floor });
+  // A Movie Theatre says which floors it takes up, and who could come.
+  if (Tool.current === "movieTheatre" && check.ok) Pointer.buildNote = MovieTheatres.describePlan({ floor: Pointer.floor, tileStart: Pointer.tile });
   // A bench says whether anyone would sit on it there.
   if (Tool.current === "bench" && check.ok) {
     Pointer.buildNote = `Bench: ${World.formatMoney(type.cost)} · ${Decorations.benchNote(Pointer.floor, Pointer.tile)}`;

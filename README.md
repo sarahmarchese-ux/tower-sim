@@ -189,7 +189,12 @@ Movie Theatre (4★, its price, and where its two floors can go; what each refus
 which floor it names; nothing going through either floor after; demolishing it from
 either; its upkeep; noise, smoke, leaks and break-ins on both floors; height, walking past,
 the Rooftop Garden and ribbons; saves, one with an overlap on its upper floor; and one in
-each real tower), and Scrap Basket, the Arcade's
+each real tower), its showings (the times, the lights and a new film every Monday; who goes,
+how far and when they set off; 40 stress off, once, and everyone leaving together; the 100 seats,
+50 of them for visitors, and one crowd gathering while another watches; tickets; latecomers; dinner
+around a film; the arcade or a film, never both; demolishing it before and during a film, a cut-off way, a
+stuck elevator, moving out and being hurt; saves at every stage, and damaged ones; no dice rolled in a
+tower without one; its tooltips; and a day of it in each real tower), and Scrap Basket, the Arcade's
 quilt game (the eight shapes, each its own mirror image; sliding, turning,
 lowering and dropping; under an overhang; a patch that would stick out; the
 drift, and taking your time; every line of the score; mirror matching, and gaps
@@ -267,8 +272,9 @@ sizes of window; closing, saving and coming back to the same fight; the dice, a 
 picture, a chest and going home with the mouse; the Great Tangle; being carried out; and
 going bankrupt with the window open), builds a Movie Theatre across 3F
 and 4F (locked at 3★; refused on 6F, and with 4F unfinished; the green or red outline on both
-floors, its price, its tooltip from either floor, a studio refused on its upper floor, and
-demolishing it from there), clicks the lobby for a Makers' Market (locked at 3★, and
+floors, its price, its tooltip from either floor; an evening of two showings, from the foyer lighting up to
+the last person leaving, with the next crowd gathering during the film; every film's poster and
+picture; a studio refused on its upper floor, and demolishing it from there), clicks the lobby for a Makers' Market (locked at 3★, and
 refused until the lobby is drawn wider; booked, cancelled and booked again,
 then open on Saturday with its stalls and crowd, reloaded, and its summary on
 Sunday), clicks a studio with no tool to open its rent panel and sets its
@@ -298,24 +304,37 @@ npm run smoke
 
 ## Status
 
-**The Movie Theatre (4★), its first half: the room itself, ready to look at.** It's the
-first room two floors tall. It's dark and closed for now: films, tickets and who goes to
-see them come next. The plan, and how every part of the game treats a room this tall, are in
+**The Movie Theatre (4★), now showing, ready to playtest.** A proper night out: a crowd
+arrives together, sits down together and leaves together. It's the first room two floors tall.
+The rules, the measurements and how every part of the game treats a room this tall are in
 [docs/cinema-plan.md](docs/cinema-plan.md).
 
-- **It costs $1,500,000** to build, and $25,000 a day to run from the first midnight, even
-  while it's closed. Nobody visits it yet, so it earns nothing. Demolishing it gives $750,000 back.
+- **Two showings a day,** at 6:15pm and 8:45pm, each 1 hour 45 minutes long. The foyer lights up
+  as the doors open, 75 minutes before. People gather, take their seats in the last quarter of an hour, and
+  watch by the flicker of the screen. At the end everyone leaves at once. It's dark between showings.
+- **A new film every Monday,** 14 in all, such as "A Stitch in Crime" and "Attack of the Giant
+  Moth". Each has its own poster in the foyer and its own picture on the screen.
+- **Makers** go to the early showing on weekdays, about 1 in 3, if it isn't too far out of their way
+  home. One who finishes before 5pm stays at work until the doors open.
+- **Residents and hotel guests** go to either, about 1 in 4 each evening, if it's no further than they'd go
+  for dinner. They set off 40 to 65 minutes ahead.
+- **Seeing a film to the end takes 40 stress off.** It's one evening out each a night, the arcade or a film,
+  and nobody loses a restaurant dinner to one. Someone who'd miss it by going to the late showing eats out instead.
+- **100 seats a showing,** up to 50 of them for visitors from outside, who pay $40–60, or less after a
+  long trip. Nobody sets off without a seat. Latecomers get in for the first half hour.
+- **It costs $1,500,000** to build and $25,000 a day to run, less tickets. Visitors pay about $4,800
+  a day at best, so it costs about $20,000 a day. Demolishing it gives $750,000 back.
+- **Hover it** to see what's on, the seats taken and kept, who came today, the day's takings and how
+  many people are near enough to come. Aiming one says who could come too, and warns if hardly anybody could.
+- **Where you put it matters.** In the day-85 tower, beside the elevators, makers' average stress went from
+  23–25 to 15–18, and those in the red from 11–16% to 6–10%. Residents hardly changed.
+  In the day-61 tower's best spot, far from most of its makers, it helped nobody, and evening elevator waits grew from
+  5.8 to 7.3 minutes.
 - **24 tiles wide and two floors tall,** with the way in on the lower floor. It goes in a
   basement, all of it below ground, or with its lower floor on one of the first two
-  floors above a lobby or sky lobby. So on 3F it takes up 3F and 4F.
-- **It needs floor built, and 24 clear tiles, on both floors.** Aiming shows both. If it
-  can't go there, the message says which floor is the trouble and what to do. Nothing else
-  can go through either floor once it's there.
-- **It's one room.** Hover either floor for its details, or demolish either to take it all down.
-- **It's soundproofed:** it makes no noise, and keeps the rooms on either side of it apart.
-- **Inside,** the auditorium has a big screen between red curtains, with rows of seats
-  facing it. There's a foyer on either side, with a popcorn counter in one and a ticket
-  desk in the other, and its name is up in lights.
+  floors above a lobby or sky lobby. So on 3F it takes up 3F and 4F. Both floors need to be built and clear,
+  and nothing else can go through either. If it can't go there, the message says which floor is the trouble.
+- **It's one room,** hovered or demolished from either floor, and it's **soundproofed.**
 - On a small phone, the toolbar now scrolls once it would cover the tower, as there's one more button in it.
 - A tower without one runs exactly as it did before. Older saves load and save back unchanged.
 
@@ -1466,8 +1485,9 @@ or visiting a GitHub Pages link.
 - `arcade.js` — the Arcade: which floors it can go on, which makers, residents and
   guests go and when, its machines, what a visit does, closing time, its
   takings, and its tooltip.
-- `movietheatre.js` — the Movie Theatre: what its tooltip says, and what aiming or demolishing
-  one says. The showings will go here.
+- `movietheatre.js` — the Movie Theatre: its showings and films, who goes and when, its seats,
+  what a film does, latecomers, tickets, and what its tooltip, aiming and demolishing say.
+- `films.js` — what each film looks like: its poster, and what's on the screen.
 - `quilt.js` — Scrap Basket's rules: its shapes and fabrics, moving and sewing a
   patch, scraps, the score, its own dice and clock, and what's saved. Knows
   nothing of the screen.
@@ -1539,4 +1559,4 @@ or visiting a GitHub Pages link.
   day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the Rooftop Garden, the Arcade, the Movie Theatre, the Makers' Market, the floors a room reaches, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
-  people, shops, the Arcade, the market, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.
+  people, shops, the Arcade, the Movie Theatre, the market, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.

@@ -79,7 +79,8 @@
 // many it has (1 for every type that doesn't say), all the same width, one
 // above the other. Such a room is still one room: its `floor` is its lowest,
 // where the way in is, and roomFloors, topFloor and isOnFloor below say the
-// rest. It needs floor built on every one of them (World.canPlaceRoom).
+// rest. It needs floor built on every one of them (World.canPlaceRoom). Its
+// `visitors` come for a showing, and what they pay goes towards its upkeep too.
 //
 // Basements (milestone 13) can be dug from BASEMENTS_AT_STARS, down to
 // BASEMENT_FLOORS below ground, and digging costs DIG_COST_PER_TILE, twice
@@ -221,11 +222,17 @@ const ROOM_TYPES = {
     },
     upkeepPerDay: 8000,
   },
-  // Dark and closed until it has films to show (docs/cinema-plan.md, slice 2).
-  // Starting numbers, still to be tuned in playtests.
+  // Starting numbers, still to be tuned in playtests. (The rest are in
+  // movietheatre.js: its showings, and how many visitors each has seats for.)
   movieTheatre: {
     name: "Movie Theatre", plural: "Movie Theatres", width: 24, floors: 2, cost: 1500000, color: "#6b2a3c", tenants: 0, noise: 0, unlocksAt: 4,
     aboveLobby: 2, // for its lower floor
+    visitors: {
+      // From when the doors first open until the last film starts, but only while
+      // they're open. Often enough to fill their 50 seats on foot, in good time.
+      who: "visitors", hours: [17, 20.75], gapMinutes: 1.2, weekendRush: 1, eveningRush: 1,
+      spend: [40, 60],
+    },
     upkeepPerDay: 25000,
   },
   parking: {
@@ -290,7 +297,7 @@ function isStorefront(room) {
   return ROOM_TYPES[room.type].role === "shopkeeper";
 }
 
-// Rooms visitors from outside come to: storefronts, and Arcades.
+// Rooms visitors from outside come to: storefronts, Arcades and Movie Theatres.
 function drawsVisitors(room) {
   return !!ROOM_TYPES[room.type].visitors;
 }

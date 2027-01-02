@@ -45,7 +45,7 @@
 // What takes it away: resting, i.e. being at home in peace, or out of the
 // building; a little every night, a parking space for the condo; and, for a
 // few people a day, a visit to the clinic. An evening at an Arcade takes some
-// off at once (arcade.js). Residents at home rest faster with
+// off at once (arcade.js), and seeing a film FILM_RELIEF (movietheatre.js). Residents at home rest faster with
 // a Residents' Lounge in reach, and makers at work with a Makers' Common Room
 // (amenities.js). Decorations help a little too (decorations.js): a bench
 // eases a wait, a planter speeds a rest and a fountain calms people coming in.
@@ -186,7 +186,7 @@ const Stress = {
           continue;
         }
       }
-      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating" || person.state === "playing") this.add(person, -REST_PER_HOUR * this.restSpeed(person) * hours);
+      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating" || person.state === "playing" || person.state === "watching") this.add(person, -REST_PER_HOUR * this.restSpeed(person) * hours);
     }
   },
 
