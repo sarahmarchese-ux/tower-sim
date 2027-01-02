@@ -42,7 +42,7 @@ up to 4F.
 - The crowd gathering in the foyer, the lights going down, the flicker of the screen on
   the audience, and everyone streaming out at the end.
 - **A new film every week,** with its poster outside. The films are all our own, such as
-  "A Stitch in Crime", "The Last Bobbin" and "Attack of the Giant Moth".
+  "Who Dropped the Stitch?", "The Last Bobbin" and "Attack of the Giant Moth".
 - The tooltip says what's on, how many seats are taken, and how many people live or
   work near enough to come, before it's built too.
 
@@ -214,6 +214,23 @@ Two more places, to see how much the spot matters:
   they're a little better than the theatre alone. More hotel guests left early, about 11 a week against 7.
 - **It never pays for itself.** Tickets cover about a fifth of the $25,000, so it costs about $20,000 a day, as the trial said.
 - **Speed:** a step of the game between 4:30pm and 10:30pm took 0.6 milliseconds with one and 0.45 without.
+
+**In the owner's day-103 tower** (342 makers and 210 residents), on 2F and 3F above the middle of the
+lobby, four runs each of five days from a Friday, with the same rooms cleared in both:
+
+| | None | Theatre |
+| --- | --- | --- |
+| Makers' average stress | 23–25 | 20–22 |
+| Makers in the red | 17–18% | 10–14% |
+| Residents' average stress | 23–24 | 23–25 |
+| Residents in the red | 11–13% | 11–12% |
+| Elevator wait, evenings | 8.1–8.3 min | 8.3–8.5 min |
+| Takings a day | | $4,900–5,000 |
+
+About 50 makers went a weekday, and 8 to 12 residents an evening. That's much as the trial found.
+
+**A title was changed.** The plan's "A Stitch in Crime" is also the name of an old television
+episode, so the film is now "Who Dropped the Stitch?".
 
 **Nothing else changed.** The day-61 and day-85 towers, with and without an arcade, played five days in the
 old game and the new one with the same dice. Their saves matched at every hour.

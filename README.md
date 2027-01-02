@@ -312,7 +312,7 @@ The rules, the measurements and how every part of the game treats a room this ta
 - **Two showings a day,** at 6:15pm and 8:45pm, each 1 hour 45 minutes long. The foyer lights up
   as the doors open, 75 minutes before. People gather, take their seats in the last quarter of an hour, and
   watch by the flicker of the screen. At the end everyone leaves at once. It's dark between showings.
-- **A new film every Monday,** 14 in all, such as "A Stitch in Crime" and "Attack of the Giant
+- **A new film every Monday,** 14 in all, such as "Who Dropped the Stitch?" and "Attack of the Giant
   Moth". Each has its own poster in the foyer and its own picture on the screen.
 - **Makers** go to the early showing on weekdays, about 1 in 3, if it isn't too far out of their way
   home. One who finishes before 5pm stays at work until the doors open.

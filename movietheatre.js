@@ -84,7 +84,7 @@ const FILM_HARDLY_ANYBODY = 20; // fewer than this near enough to come is worth 
 // A film a week, in this order and round again. Every one is our own. Their
 // posters, and what's on the screen, are in films.js under the same `key`.
 const FILMS = [
-  { key: "stitch", title: "A Stitch in Crime" },
+  { key: "stitch", title: "Who Dropped the Stitch?" },
   { key: "bobbin", title: "The Last Bobbin" },
   { key: "moth", title: "Attack of the Giant Moth" },
   { key: "kiln", title: "The Kiln at Midnight" },
