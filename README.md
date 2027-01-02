@@ -26,12 +26,15 @@ button again puts it down. Scroll around with a right-drag, the mouse wheel
 (or a trackpad), or the arrow keys / WASD. Hover a room or an elevator shaft
 for details. With nothing picked, click a studio, condo or hotel room to set
 its rent level, a car park to choose who parks there, or (from 4★) the
-ground-floor lobby to hold a Makers' Market. Click an Arcade to play its quilt
-game, Scrap Basket. Space pauses, and 1 and 3 set the speed.
+ground-floor lobby to hold a Makers' Market. Click an Arcade to play its two
+games, Scrap Basket and Below B10. Space pauses, and 1 and 3 set the speed.
 
 In Scrap Basket, the left and right arrows slide a patch, up turns it, down lowers it
 a row and Space drops it. Click a gap to mend it with a scrap. Esc closes the
 window. There are buttons for all of it too.
+
+In Below B10, the left and right arrows pick a button and Space presses it. In a fight
+they pick a die, up sets it to hit and down to block, and Space fights the round.
 
 On a touch screen, tap to build, and drag a finger to scroll (or, with
 Floor, Lobby, Sky Lobby or Elevator picked, to build along the drag; two fingers still
@@ -46,7 +49,7 @@ Two test files, both run by GitHub Actions on every pull request
 
 **`tests/sim.mjs`** checks the game's rules without a browser, with nothing to
 install (`npm run sim`). It runs its tests side by side, one for each of the
-computer's processors, so it takes about 45 seconds with four. To run only some,
+computer's processors, so it takes about a minute with four. To run only some,
 `node tests/sim.mjs 1/4` is the first quarter of them. It loads the game's logic
 into a sandbox with seeded dice, builds towers through the game's own
 functions, and checks: someone at the front of an elevator queue keeps their
@@ -187,7 +190,13 @@ lowering and dropping; under an overhang; a patch that would stick out; the
 drift, and taking your time; every line of the score; mirror matching, and gaps
 never matching; scraps and what they're made of; covered, out of room and
 finished early; the best; patches in pairs; a simple robot quilter's 300 quilts, and 300 by one trying for balance; the same tower with and
-without quilts being made; saves, and damaged ones, which lose only the quilt). It also loads a real player's
+without quilts being made; saves, and damaged ones, which lose only the quilt), and Below
+B10, its dungeon adventure (the doors and which monsters live where; the dice doing just
+what was said; rolling again; what each maker is good at; chests, traps and rests; going
+home, being carried out and beating the Great Tangle; a sensible robot's 12,000 goes, for
+how often it wins and how even the makers are; the same tower with and without it being
+played; a save in every phase that rolls the same dice after a reload, and damaged ones,
+which lose only the go). It also loads a real player's
 tower, `tests/saves/day-85.json` (a 3★ game on day 85: 14 floors, about 300
 people, nine elevators and four car parks), checks it saves back the same,
 and plays it for a day: drivers come, shops sell, money goes up, and it
@@ -246,8 +255,12 @@ the aiming hint, its price, its tooltip open and shut, and its takings in the to
 bar), clicks it to play Scrap Basket (how to play; the keys and buttons, held and
 pressed once; Space never pausing the tower or pressing a button too; pausing the
 tower from the window; its messages; closing it and coming back to the same
-quilt; mending a gap; finishing; the quilt on the wall, saved and reloaded; and
-going bankrupt with it open), clicks the lobby for a Makers' Market (locked at 3★, and
+quilt; mending a gap; finishing; the quilt on the wall, saved and reloaded), plays Below B10
+beside it (picking it from the list; a fight with the keys, and what it says will happen;
+a second press straight after a choice; the tower's messages covering nothing at three
+sizes of window; closing, saving and coming back to the same fight; the dice, a door in the
+picture, a chest and going home with the mouse; the Great Tangle; being carried out; and
+going bankrupt with the window open), clicks the lobby for a Makers' Market (locked at 3★, and
 refused until the lobby is drawn wider; booked, cancelled and booked again,
 then open on Saturday with its stalls and crowd, reloaded, and its summary on
 Sunday), clicks a studio with no tool to open its rent panel and sets its
@@ -263,7 +276,7 @@ demolishes the car park with drivers about, checks a second tab's save
 stops the first from saving over it, that a save that won't load is kept
 for Save file's Old save, that New game starts over, on a phone-sized
 touch screen, that the lobby starts in view, a tap builds, a drag
-scrolls and Scrap Basket fits upright and sideways, and that after an error in the game the clock stays stopped
+scrolls and both games fit and play upright and sideways, and that after an error in the game the clock stays stopped
 however often Play is pressed. It fails on any page error, `console.error` or frozen game loop.
 To run it yourself:
 
@@ -277,12 +290,40 @@ npm run smoke
 
 ## Status
 
+**Below B10, the dungeon adventure in the Arcade (4★), ready to playtest.** The second
+little game for you to play, just for fun: it never touches the tower's money, stress or
+people. The rules and measurements are in
+[docs/dungeon-game-plan.md](docs/dungeon-game-plan.md).
+
+- **Click an Arcade** with nothing picked, and choose it from the list of games. After
+  that the Arcade opens at the game you played last, and the Games button goes back to the list.
+- **Send a maker down ten floors,** from B11 to B20, for treasure. Each starts with 12
+  hearts and is good at something. Sewing patches up 2 hearts after every fight won,
+  pottery has 2 more hearts, woodwork's first hit of every fight is 3 harder, and
+  jewellery gets 15% more from every treasure.
+- **Each floor has two doors,** and you see what's behind both: a monster, a chest or a rest.
+  Then go deeper, where there's better treasure and fiercer monsters, or go home with all
+  of it. Run out of hearts and you're carried home with half.
+- **In a fight** you see how hard the monster is about to hit, and set each of three dice to
+  hit it or block its blow. The game says what that will do to each side before you
+  fight the round. Once a fight, you can roll all three again.
+- **In a chest,** roll a die for each of three drawers. A 1 sets off a trap, and so does a 2 after the first.
+- **The Great Tangle** waits on B20, with 36 health. Beat it for 100 more treasure.
+- **It waits for you.** Nothing moves until you act. Closing the window keeps your place, and
+  it's saved with the tower, as are your best treasure and how many Great Tangles you've beaten.
+- A sensible robot, 3,000 goes with each maker, beat the Great Tangle 20% (jewellery) to 29%
+  (pottery) of the time and brought back 162 to 176 treasure. A go took it 44 to 49 choices.
+- Older saves load and save back unchanged.
+
+<details>
+<summary>Scrap Basket, the quilt game</summary>
+
 **Scrap Basket, the quilt game in the Arcade (4★), ready to playtest.** A little
 game for you to play, just for fun: it never touches the tower's money, stress or
 people. The rules and measurements are in
 [docs/quilt-game-plan.md](docs/quilt-game-plan.md).
 
-- **Click an Arcade** with nothing picked to open it, whether it's open or shut for
+- **Click an Arcade** with nothing picked and choose it, whether the Arcade is open or shut for
   the night. The tower carries on behind. Its messages show in the window, which
   has a button to pause the tower.
 - **You're making a quilt** 12 squares wide and 12 tall. Patches of 2 to 5 squares
@@ -307,6 +348,8 @@ people. The rules and measurements are in
   typical score was 372, and 8 in 10 of its quilts scored 220 to 524. One sewing each
   pair opposite each other earned the gold ribbon in 13% of 300.
 - Older saves load and save back unchanged.
+
+</details>
 
 <details>
 <summary>The Arcade</summary>
@@ -1394,7 +1437,11 @@ or visiting a GitHub Pages link.
   nothing of the screen.
 - `quiltview.js` — draws Scrap Basket, turns keys, buttons and taps into
   moves, and paints the best quilt for the Arcade's wall.
-- `arcadewindow.js` — the Arcade's window, which a game goes in: opening and closing it,
+- `dungeon.js` — Below B10's rules: its floors, doors, makers and monsters, fights, chests,
+  how a go ends, its own dice, and what's saved. Knows nothing of the screen.
+- `dungeonview.js` — draws Below B10 (the makers, the monsters and the rooms), says what each
+  choice will do, and turns keys, buttons and taps into choices.
+- `arcadewindow.js` — the Arcade's window, which a game goes in: the list of games, opening and closing it,
   which keys go where, pausing the tower, and the tower's messages.
 - `hotels.js` — hotel rooms: bookings, checking guests in and out (early,
   if they're too stressed), reviews and occupancy, and nightly takings, at

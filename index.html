@@ -372,7 +372,7 @@
     }
 
     /* The Arcade's window (arcadewindow.js) and the quilt game in it
-       (quiltview.js). On a wide screen, or a phone on its side, the board is on
+       (quiltview.js). The dungeon adventure's own part is further down. On a wide screen, or a phone on its side, the board is on
        the left with everything else beside it; on a tall one everything's in
        rows, and the board gets what's left of the height. On a big wide screen
        it stands to the right, so the tower shows beside it. */
@@ -420,25 +420,29 @@
       grid-area: head;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       padding-left: 6px;
     }
     #arcadewindow h2 {
       flex: 1;
       margin: 0;
-      font: bold 18px Georgia, serif;
+      font: bold 17px Georgia, serif;
       white-space: nowrap;
       color: #5b2441;
     }
     #arcadewindow-pause {
-      white-space: nowrap;
-      padding: 4px 7px !important;
+      width: 52px; /* two short lines, to leave room for the rest of the row */
+      padding: 2px 4px !important;
+      line-height: 1.15 !important;
+    }
+    #arcadewindow-games {
+      padding: 4px 6px !important;
     }
     #arcadewindow-clock {
       font-size: 10px;
       font-variant-numeric: tabular-nums;
       text-align: right;
-      white-space: pre; /* "(paused)" goes on a line of its own */
+      white-space: pre; /* the day, the time and "(paused)" each have a line */
     }
     #arcadewindow button {
       min-height: 38px;
@@ -654,6 +658,288 @@
         box-sizing: border-box;
       }
     }
+    /* The Arcade's list of games (arcadewindow.js). */
+    #arcadewindow.choosing .frame {
+      grid-template: "head" auto "news" auto "games" auto / minmax(0, 1fr);
+      width: min(100vw, 620px);
+      height: auto;
+      max-height: 100%;
+    }
+    #arcadelist .games {
+      grid-area: games;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 2px 4px 6px;
+    }
+    #arcadelist button {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      text-align: left;
+      line-height: 1.35;
+    }
+    #arcadelist canvas {
+      width: 100%;
+      height: 104px;
+      border-radius: 5px;
+    }
+    @media (max-height: 420px) {
+      #arcadelist canvas {
+        height: 72px;
+      }
+    }
+    #arcadelist b {
+      font: bold 17px Georgia, serif;
+    }
+    #arcadelist span {
+      flex: 1;
+    }
+    #arcadelist small {
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    /* Below B10 (dungeonview.js). The picture is only for looks, so that's where the
+       tower's messages go: everything needed to play is in the rows round it. */
+    #arcadewindow.dungeon .frame {
+      grid-template: "head" auto "status" auto "scene" minmax(100px, 1fr) "say" auto "panel" auto / minmax(0, 1fr);
+      height: min(100%, 760px);
+    }
+    #arcadewindow.dungeon #arcadewindow-news {
+      grid-area: scene;
+      align-self: stretch;
+      height: auto;
+      min-height: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    #arcadewindow.dungeon #arcadewindow-news #banner {
+      box-sizing: border-box;
+      max-height: 100%;
+      overflow: auto;
+      pointer-events: auto;
+    }
+    #arcadewindow:is(.choosing, .dungeon.dungeon-card) #arcadewindow-news {
+      grid-area: news;
+      height: auto;
+      overflow: visible;
+    }
+    #dungeon-status {
+      grid-area: status;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 0 6px;
+      font-size: 11px;
+      text-align: center;
+    }
+    #dungeon-status b {
+      display: block;
+      font-size: 16px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    #dungeon-help {
+      min-width: 38px;
+      font-weight: bold;
+    }
+    #dungeon-hearts {
+      color: #b3261e;
+    }
+    #dungeon-scene-area {
+      grid-area: scene;
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+      border-radius: 6px;
+      background: #2a1a2e;
+    }
+    #dungeon-scene {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+    }
+    #dungeon-say {
+      grid-area: say;
+      min-height: 2.5em; /* two lines, so the picture stays put */
+      margin: 0;
+      padding: 0 6px;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    #dungeon-panel {
+      grid-area: panel;
+      display: grid;
+      align-items: end;
+      min-height: 198px; /* as tall as a fight, so the picture stays put */
+      font-size: 13px;
+    }
+    #dungeon-panel .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    #dungeon-panel .pair > button {
+      min-height: 96px;
+      line-height: 1.35;
+    }
+    #dungeon-panel button b {
+      display: block;
+      font-size: 14px;
+    }
+    #dungeon-panel button small {
+      font-size: 12px;
+      white-space: pre-line;
+    }
+    #dungeon-makers button {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 84px !important;
+      padding: 3px 6px 3px 2px;
+      text-align: left;
+    }
+    #dungeon-makers canvas {
+      flex: none;
+      width: 46px;
+      height: 48px;
+    }
+    #dungeon-foe-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    #dungeon-foe-track {
+      position: relative;
+      height: 8px;
+      margin: 2px 0;
+      border: 1px solid #3b2620;
+      border-radius: 5px;
+      background: #fff;
+      overflow: hidden;
+    }
+    #dungeon-foe-track div {
+      position: absolute;
+      inset: 0 auto 0 0;
+    }
+    #dungeon-foe-bar {
+      background: repeating-linear-gradient(135deg, #e3a1a6 0 3px, #fff 3px 6px); /* what this round would take off */
+    }
+    #dungeon-foe-after {
+      background: #a3274f;
+    }
+    #dungeon-blow {
+      font-weight: bold;
+      color: #b3261e;
+    }
+    #dungeon-dice {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin: 3px 0;
+    }
+    #dungeon-dice button {
+      min-height: 64px;
+      padding: 3px 2px;
+      line-height: 1.15;
+    }
+    #dungeon-dice button[data-die] {
+      background: #fbe0cf; /* under the mouse too, or hitting and blocking would look the same */
+    }
+    #dungeon-dice button[data-die].blocks {
+      background: #cfe0f5;
+      border-color: #1f5fa8;
+    }
+    #dungeon-dice canvas {
+      width: 64px;
+      height: 38px;
+      margin: 0 auto;
+      touch-action: manipulation;
+    }
+    #dungeon-dice small {
+      display: block;
+      margin-top: 2px;
+      font-weight: bold;
+    }
+    #dungeon-will {
+      min-height: 2.5em;
+      font-size: 12.5px;
+      line-height: 1.25;
+    }
+    #dungeon-will.danger #dungeon-will-hurt,
+    #dungeon-odds.danger {
+      font-weight: bold;
+      color: #b3261e;
+    }
+    #dungeon-fight,
+    #dungeon-new {
+      width: 100%;
+      margin-top: 3px;
+    }
+    #dungeon-odds,
+    #dungeon-verdict {
+      margin: 0 0 8px;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    /* Where the arrow keys are. On a touch screen there aren't any. */
+    @media (hover: hover) {
+      #dungeon-panel button.picked {
+        box-shadow: 0 0 0 2px #fffaf0, 0 0 0 4px #1f5fa8;
+      }
+    }
+    #dungeon-card {
+      display: none;
+      grid-area: card;
+      overflow: auto;
+      padding: 4px 12px 0;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    #dungeon-card h3 {
+      margin: 0 0 6px;
+      font: bold 17px Georgia, serif;
+      color: #5b2441;
+    }
+    #dungeon-card ul {
+      margin: 0 0 12px;
+      padding-left: 18px;
+    }
+    #dungeon-card li {
+      margin-bottom: 5px;
+    }
+    #dungeon-start {
+      position: sticky; /* in sight, however much there is to scroll */
+      bottom: 0;
+      width: 100%;
+    }
+    @media (min-aspect-ratio: 1/1) and (min-width: 480px) {
+      #arcadewindow.dungeon .frame {
+        grid-template: "scene head" auto "scene status" auto "scene say" minmax(0, 1fr) "scene panel" auto / minmax(0, 1fr) 312px;
+        gap: 5px 12px;
+        width: min(100vw, 880px);
+        height: min(100%, 480px);
+      }
+      #dungeon-say {
+        align-self: end;
+      }
+    }
+    #arcadewindow.dungeon-card .frame {
+      grid-template: "head" auto "news" auto "card" minmax(0, 1fr) / minmax(0, 1fr);
+      width: min(100vw, 560px);
+      height: auto;
+      max-height: 100%;
+    }
+    #arcadewindow.dungeon-card :is(#dungeon-status, #dungeon-scene-area, #dungeon-say, #dungeon-panel) {
+      display: none;
+    }
+    #arcadewindow.dungeon-card #dungeon-card {
+      display: block;
+    }
     @media (min-aspect-ratio: 1/1) and (min-width: 1100px) {
       #arcadewindow {
         justify-content: flex-end;
@@ -730,14 +1016,16 @@
   </div>
 
   <!-- The Arcade's window, opened by clicking an Arcade with no tool picked
-       (arcadewindow.js), with the quilt game in it (quiltview.js). -->
+       (arcadewindow.js), with its list of games, the quilt game
+       (quiltview.js) and the dungeon adventure (dungeonview.js) in it. -->
   <div id="arcadewindow" role="dialog" aria-modal="true" aria-labelledby="arcadewindow-title">
     <div class="frame" tabindex="-1">
       <div class="head">
         <h2 id="arcadewindow-title"></h2>
         <span id="arcadewindow-clock" title="The time in your tower, which carries on behind"></span>
+        <button id="arcadewindow-games" title="The Arcade's other game" hidden>Games</button>
         <button id="arcadewindow-pause">Pause tower</button>
-        <button id="arcadewindow-close" aria-label="Close" title="Close (Esc). Your quilt waits for you.">✕</button>
+        <button id="arcadewindow-close" aria-label="Close" title="Close (Esc). Your game waits for you.">✕</button>
       </div>
       <div id="arcadewindow-news" aria-live="polite"></div>
       <div id="quilt" class="arcadegame" hidden>
@@ -791,6 +1079,79 @@
           </div>
         </div>
       </div>
+      <div id="arcadelist" class="arcadegame" hidden>
+        <div class="games">
+          <button><canvas></canvas><b></b><span></span><small></small></button>
+          <button><canvas></canvas><b></b><span></span><small></small></button>
+        </div>
+      </div>
+      <div id="dungeon" class="arcadegame" hidden>
+        <div id="dungeon-status">
+          <span><b id="dungeon-floor">–</b>floor</span>
+          <span><b id="dungeon-hearts">♥ –</b>hearts</span>
+          <span><b id="dungeon-treasure">◆ 0</b>treasure</span>
+          <span><b id="dungeon-best">–</b>best</span>
+          <span><b id="dungeon-tangles">0</b>Tangles beaten</span>
+          <button id="dungeon-help" aria-label="How to play" title="How to play">?</button>
+        </div>
+        <div id="dungeon-scene-area"><canvas id="dungeon-scene" role="img" aria-label="A picture of the dungeon"></canvas></div>
+        <p id="dungeon-say" aria-live="polite"></p>
+        <div id="dungeon-panel">
+          <div data-phase="makers" id="dungeon-makers" class="pair">
+            <button data-maker="sewing"><canvas></canvas><span><b></b><small></small></span></button>
+            <button data-maker="pottery"><canvas></canvas><span><b></b><small></small></span></button>
+            <button data-maker="woodwork"><canvas></canvas><span><b></b><small></small></span></button>
+            <button data-maker="jewellery"><canvas></canvas><span><b></b><small></small></span></button>
+          </div>
+          <div data-phase="doors" class="pair" hidden>
+            <button id="dungeon-door-0"><b></b><small></small></button>
+            <button id="dungeon-door-1"><b></b><small></small></button>
+          </div>
+          <div data-phase="fight" hidden>
+            <div id="dungeon-foe-line"><b id="dungeon-foe"></b><span id="dungeon-foe-health"></span></div>
+            <div id="dungeon-foe-track"><div id="dungeon-foe-bar"></div><div id="dungeon-foe-after"></div></div>
+            <div id="dungeon-blow"></div>
+            <div id="dungeon-dice">
+              <button data-die="0"><canvas></canvas><small></small></button>
+              <button data-die="1"><canvas></canvas><small></small></button>
+              <button data-die="2"><canvas></canvas><small></small></button>
+              <button id="dungeon-again">Roll again<small></small></button>
+            </div>
+            <div id="dungeon-will" aria-live="polite"><div id="dungeon-will-hit"></div><div id="dungeon-will-hurt"></div></div>
+            <button id="dungeon-fight" class="main">Fight this round</button>
+          </div>
+          <div data-phase="chest" hidden>
+            <p id="dungeon-odds"></p>
+            <div class="pair">
+              <button id="dungeon-drawer"><b>Open the drawer</b><small></small></button>
+              <button id="dungeon-leave"><b>Leave it</b><small></small></button>
+            </div>
+          </div>
+          <div data-phase="stairs" class="pair" hidden>
+            <button id="dungeon-deeper"><b></b><small></small></button>
+            <button id="dungeon-home"><b>Go home</b><small></small></button>
+          </div>
+          <div data-phase="over" hidden>
+            <p id="dungeon-verdict"></p>
+            <button id="dungeon-new" class="main">Play again</button>
+          </div>
+        </div>
+        <div id="dungeon-card">
+          <h3>How to play</h3>
+          <ul>
+            <li><b>Go down for treasure.</b> Your tower's basements stop at B10. Underneath are ten more floors, and everything down there is made of workshop leftovers.</li>
+            <li><b>Each floor has two doors,</b> and you can see what's behind both. Choose a monster to fight, a chest to open, or a rest.</li>
+            <li><b>In a fight,</b> you see how hard the monster is about to hit, and you get three dice. Set each one to <b>hit</b> the monster or to <b>block</b> its blow. The game says what will happen before you fight the round.</li>
+            <li><b>You hit first,</b> so a monster you beat never gets its blow in. Once a fight, you can roll all three dice again.</li>
+            <li><b>In a chest,</b> roll a die to open each drawer. A 1 sets off a trap, and so does a 2 after the first drawer. Stop whenever you like.</li>
+            <li><b>After each floor, go deeper or go home.</b> Deeper has better treasure and fiercer monsters. Going home keeps it all. Run out of hearts and you're carried home with half.</li>
+            <li><b>The Great Tangle waits on B20.</b> Beat it for 100 more treasure.</li>
+            <li><b>Keys:</b> ← and → choose, and <b>Space</b> does it. In a fight, ↑ sets a die to hit, ↓ to block, and Space fights the round.</li>
+            <li><b>Take as long as you like.</b> Nothing moves until you do, and closing the window keeps your place. It's just for fun: nothing in your tower changes.</li>
+          </ul>
+          <button id="dungeon-start" class="main">Pick a maker</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -825,7 +1186,7 @@
     <button data-tool="commonRoom" class="locked" title="A kettle, comfy chairs and a pinboard. Makers at work on its floor and 3 floors above and below rest twice as fast. Nobody has to visit it, and two in reach count once, so spread them out. On 2F or higher. Upkeep is paid every midnight.">Common Room<small>$40,000 · $500/day · 3★</small></button>
     <button data-tool="lounge" class="locked" title="Sofas, a knitting circle and a tea urn. Residents at home on its floor and 3 floors above and below rest half as fast again, as long as it's quiet. Nobody has to visit it, and two in reach count once, so spread them out. On 2F or higher. Upkeep is paid every midnight.">Lounge<small>$250,000 · $5,000/day · 4★</small></button>
     <button data-tool="roofGarden" class="locked" title="Flower beds, little trees, a bench and string lights, 16 tiles wide, on the tower's top floor only. At 8pm each day, condo residents and hotel guests at home on the 5 floors below lose 4 stress. Nobody visits it. Build floor above it and it stops working, but then demolishing it gives all its money back. Upkeep is paid at midnight for each evening it was open to the sky at 8pm.">Rooftop Garden<small>$300,000 · $4,000/day · 4★</small></button>
-    <button data-tool="arcade" class="locked" title="Cabinets, a claw machine and coloured lights, 11am–11pm every day. Makers stop in on their way home if it's a short detour, residents and hotel guests come for a while of an evening if it's a short trip, and a visit takes 20 stress off. They play free; visitors from outside pay, which goes towards its upkeep. Click it with nothing picked to play Scrap Basket, a quilt game, yourself. Room for 30 at once. 16 tiles wide, in a basement or on the first 2 floors above a lobby or sky lobby. As noisy as a woodwork studio while it's open: keep it away from condos and hotel rooms. Upkeep is paid every midnight.">Arcade<small>$400,000 · $8,000/day · 4★</small></button>
+    <button data-tool="arcade" class="locked" title="Cabinets, a claw machine and coloured lights, 11am–11pm every day. Makers stop in on their way home if it's a short detour, residents and hotel guests come for a while of an evening if it's a short trip, and a visit takes 20 stress off. They play free; visitors from outside pay, which goes towards its upkeep. Click it with nothing picked to play its two games yourself: Scrap Basket, a quilt game, and Below B10, a dungeon adventure. Room for 30 at once. 16 tiles wide, in a basement or on the first 2 floors above a lobby or sky lobby. As noisy as a woodwork studio while it's open: keep it away from condos and hotel rooms. Upkeep is paid every midnight.">Arcade<small>$400,000 · $8,000/day · 4★</small></button>
     <button data-tool="parking" class="locked" title="A car park for the basement, dragged along the floor in bays of 4 tiles and 5 spaces. Drivers come to the shops, café and restaurant on top of the walk-ins, half as many again, while it has free spaces. They park and ride or climb up from here, so shops and food near it do best. Or keep it for residents: each sold condo wants a space from 3★, so click a car park with nothing picked to choose. Free to use and to run.">Parking<small>drag · $25k per 5 spaces · 3★</small></button>
     <button id="decor-btn" title="Planters, benches, murals and fountains: for looks, and each helps a few people. A matching display earns a floor a ribbon, and a matching floor a gold one. They keep noise apart, like a gap, and stairs and elevators go through them. Not in basements.">Decor<small>from $5,000</small></button>
     <button data-tool="stairs">Stairs<small>$5,000</small></button>
@@ -851,6 +1212,7 @@
   <script src="snackbars.js"></script>
   <script src="arcade.js"></script>
   <script src="quilt.js"></script>
+  <script src="dungeon.js"></script>
   <script src="hotels.js"></script>
   <script src="housekeeping.js"></script>
   <script src="security.js"></script>
@@ -869,6 +1231,7 @@
   <script src="input.js"></script>
   <script src="ui.js"></script>
   <script src="quiltview.js"></script>
+  <script src="dungeonview.js"></script>
   <script src="arcadewindow.js"></script>
   <script src="render.js"></script>
   <script src="main.js"></script>

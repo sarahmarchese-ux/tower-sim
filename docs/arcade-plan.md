@@ -2,7 +2,7 @@
 
 Drafted and agreed on 2027-01-01. The arcade is a 4★ perk (see "Entertainment" in
 [roadmap.md](roadmap.md)). The arcade itself is built and to be playtested (see
-"As built"), and so is the first of its two games, Scrap Basket. The
+"As built"), and so are its two games, Scrap Basket and Below B10. The
 rules are decided; the numbers are starting points, to tune in playtests. The cinema comes
 afterwards, with a plan of its own.
 
@@ -172,16 +172,18 @@ To decide in the playtest: whether $8,000 a day is right for what it gives back.
 
 ## The games
 
-Click a built arcade to open a window with the games in it. The tower carries
-on behind, its messages still show, and there's a pause button for it.
+Click a built arcade to open a window with the games in it. It starts at a list of the
+two, and after that it opens at the one played last, with a Games button to go back to
+the list. The tower carries on behind, its messages still show, and there's a pause
+button for it.
 
 1. **The quilt game.** Patches fall, and you fit them into a quilt. Its name,
    look and rules are our own. Closing the window pauses it. The best score is
    kept with the tower's save, and the best finished quilt hangs on the
    arcade's wall. Called Scrap Basket. Built, to be playtested: see
    [quilt-game-plan.md](quilt-game-plan.md).
-2. **The dungeon adventure.** Turn by turn, one room at a time. To be worked
-   out in its own short plan, after the quilt game.
+2. **The dungeon adventure.** Turn by turn, one room at a time, in about 5 minutes.
+   Called Below B10. Built, to be playtested: see [dungeon-game-plan.md](dungeon-game-plan.md).
 
 ## Build slices
 
@@ -189,4 +191,4 @@ on behind, its messages still show, and there's a pause button for it.
    be playtested.
 2. **The quilt game,** Scrap Basket. Built; to be playtested. The window it opens in
    (`arcadewindow.js`) keeps a list of games, ready for the second.
-3. **The dungeon adventure.**
+3. **The dungeon adventure,** Below B10. Built; to be playtested.

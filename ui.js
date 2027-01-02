@@ -70,7 +70,7 @@ const UI = {
     } else if (room && room.type === "arcade" && !Pointer.dragging) {
       tip.textContent = Arcades.describe(room);
       for (const line of Arcades.warnings(room)) this.addWarning(tip, line);
-      if (!Tool.current) this.addLine(tip, `Click it to play Scrap Basket, the quilt game${Quilts.best === null ? "" : ` · best quilt ${countOf(Quilts.bestPoints(), "point")}`}`);
+      if (!Tool.current) this.addLine(tip, `Click it to play Scrap Basket, the quilt game, or Below B10, the dungeon adventure${Quilts.best === null ? "" : ` · best quilt ${countOf(Quilts.bestPoints(), "point")}`}${Dungeon.best ? ` · best treasure ${Dungeon.best}` : ""}`);
     } else if (tenanted && !Pointer.dragging) {
       tip.textContent = this.describeRoom(room);
       if (!Routing.isReachable(room)) this.addWarning(tip, "! " + this.unreachableAdvice(room));

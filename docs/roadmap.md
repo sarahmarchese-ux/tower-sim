@@ -38,15 +38,14 @@ everybody in a 14-floor tower.
 ## 4★ rewards and the road to 5★ (intended, not yet scoped)
 
 Reaching 4★ should feel like a reward. It unlocks sky lobbies,
-express elevators and the perks below. The arcade's second game and the cinema are the last
-to build. Decided on 2026-12-31:
+express elevators and the perks below. The cinema is the last to build. Decided on 2026-12-31:
 
 - 4★ also unlocks these perks:
   - **The Residents' Lounge** ([amenities-plan.md](amenities-plan.md)), which
     is built.
   - **An arcade**, with a quilt game and a dungeon adventure to play in it
-    (see Entertainment below). The arcade and its quilt game, Scrap Basket,
-    are built, to be playtested; the dungeon adventure isn't yet.
+    (see Entertainment below). The arcade and both its games, Scrap Basket and
+    Below B10, are built, to be playtested.
   - **A cinema** (see Entertainment below).
   - **A Rooftop Garden**, on the top floor only. It cheers up residents on
     the floors below, and nobody has to travel to it. Built, to be
@@ -103,7 +102,7 @@ To decide when it's scoped: whether sky lobbies (free) should cost
 something, whether there are smaller goals on the way, what time of day the happy goal is checked, what
 5★ unlocks, and which milestone this belongs to.
 
-## Entertainment (the arcade and its quilt game are built; the rest is intended)
+## Entertainment (the arcade and its two games are built; the cinema is intended)
 
 Somewhere to have fun, decided on 2026-12-31:
 
@@ -134,8 +133,8 @@ Somewhere to have fun, decided on 2026-12-31:
   fight, dodge or grab treasure, then push on or escape with the loot.
   Every dungeon is different. It's turn-based, so it waits while you look
   after the tower. It's just for fun too, and all our own.
-  - Suggested: build it after the quilt game, in the same pop-up window,
-    and keep its best score beside the quilt's.
+  - It's called "Below B10" and takes about 5 minutes. Built, to be playtested:
+    see [dungeon-game-plan.md](dungeon-game-plan.md).
 
 **Where it goes:** in a basement, or on the first two floors above a lobby.
 That's 2F and 3F above the ground lobby, and 16F and 17F above a sky lobby
@@ -147,8 +146,8 @@ People do travel to these, unlike the lounge. So residents and guests
 should only go when it's a short trip, as with Snack Bars, or a night out
 would cause more stress than it cures.
 
-To decide for the cinema, when it's scoped: its size, hours and ticket prices, how much
-stress a visit takes off, and which milestone it belongs to.
+The movie theatre's size, hours, prices and trial are proposed in
+[cinema-plan.md](cinema-plan.md).
 
 ## Decorations with a small job (built, to be playtested)
 
