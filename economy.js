@@ -25,7 +25,8 @@
 // money can dip below zero between paydays. Stay in the red for a full game
 // week and the game is over. Midnight is also when a parking space, or
 // having none, tells on condo owners (parking.js).
-// An Arcade's upkeep has what its visitors paid that day taken off it (arcade.js).
+// An Arcade's upkeep, and a Movie Theatre's, has what its visitors paid that day
+// taken off it (arcade.js, movietheatre.js).
 //
 // A room closed after an incident (milestone 16; incidents.js) keeps its
 // tenants and still owes its rent, and isn't judged at the weekly review. A storefront isn't judged on the days it
@@ -234,7 +235,7 @@ const Economy = {
       if (!upkeepPerDay || (openSky && !room.upkeepDue)) continue;
       delete room.upkeepDue;
       World.money -= upkeepPerDay;
-      const took = room.type === "arcade" ? Arcades.bank(room) : 0;
+      const took = room.type === "arcade" || room.type === "movieTheatre" ? Arcades.bank(room) : 0;
       this.popupOverRoom(room, `Upkeep -${World.formatMoney(upkeepPerDay)}${took ? `, visitors +${World.formatMoney(took)}` : ""}`, "#ff9d9d");
     }
 
@@ -311,7 +312,7 @@ const Economy = {
   },
 
   popupOverRoom(room, text, color) {
-    this.popup(room.tileStart + roomWidth(room) / 2, room.floor, text, color);
+    this.popup(room.tileStart + roomWidth(room) / 2, topFloor(room), text, color);
   },
 
   // Popups fade on real time, not game time, so they're readable at any

@@ -23,6 +23,10 @@
 //     rooms.js). So they stay away if it's too far, and pay less after a long
 //     trip. They're shoppers whose room is the arcade (people.js).
 //
+// One evening out a night: anyone going to a film (movietheatre.js) doesn't play
+// too. They've made up their mind about that first, and count as having decided
+// about the arcade for the day.
+//
 // Dinner. Nobody can be in two places: an evening out is only planned at home
 // (people.js), and someone with a dinner to go to goes to that first, and may
 // play afterwards if they're back in time. Someone who plays while their dinner time
@@ -135,18 +139,23 @@ const Arcades = {
   // are. Each one's way out counts as part of the trip to it, so one plan
   // finds the best.
   onTheWayOut(studio, from) {
+    return this.leastDetour(from, this.all().filter((arcade) => this.hasMachine(arcade) && this.reachOf(arcade)(studio)), ARCADE_DETOUR_COST);
+  },
+
+  // The same, among any `places`, for a detour of no more than `detour`: a Movie Theatre
+  // is on somebody's way home by the same sum (movietheatre.js).
+  leastDetour(from, places, detour) {
     const lobbies = Routing.lobbyPoints();
-    const free = [];
-    for (const arcade of this.all()) {
-      if (!this.hasMachine(arcade) || !this.reachOf(arcade)(studio)) continue;
-      const out = Routing.plan([Shops.middle(arcade)], lobbies);
-      if (out) free.push({ arcade, ...Shops.middle(arcade), extra: out.cost });
+    const open = [];
+    for (const place of places) {
+      const out = Routing.plan([Shops.middle(place)], lobbies);
+      if (out) open.push({ place, ...Shops.middle(place), extra: out.cost });
     }
-    if (!free.length) return null;
+    if (!open.length) return null;
     const usual = Routing.plan([from], lobbies);
     if (!usual) return null;
-    const best = Routing.cheapestOf(from, free, usual.cost + ARCADE_DETOUR_COST);
-    return best < 0 ? null : free[best].arcade;
+    const best = Routing.cheapestOf(from, open, usual.cost + detour);
+    return best < 0 ? null : open[best].place;
   },
 
   // Off they go, at their next question of where to be (people.js).
@@ -289,7 +298,8 @@ const Arcades = {
     return this.all().reduce((sum, arcade) => sum + (arcade.till || 0), 0);
   },
 
-  // Midnight (economy.js): the day's takings are banked, beside its upkeep.
+  // Midnight (economy.js): the day's takings are banked, beside its upkeep. (A
+  // Movie Theatre's are, too.)
   bank(arcade) {
     const takings = arcade.till || 0;
     World.money += takings;
@@ -305,13 +315,14 @@ const Arcades = {
   // anyone else, a short trip. Returns a function of the room. Judged with nobody
   // queueing for an elevator, so it says what the layout allows, and each answer
   // is kept until the building changes. Two maps of the whole tower, from here and
-  // from the lobbies, do for every room.
-  reachOf({ floor, tileStart }) {
+  // from the lobbies, do for every room. Somewhere of another `width`, or worth another
+  // `detour`, is judged in the same way: a Movie Theatre (movietheatre.js).
+  reachOf({ floor, tileStart }, { width = ROOM_TYPES.arcade.width, detour = ARCADE_DETOUR_COST } = {}) {
     this.all(); // forgets them if the building has changed
-    const key = `${floor}:${tileStart}`;
+    const key = `${floor}:${tileStart}:${width}:${detour}`;
     let near = this._reaches.get(key);
     if (near) return near;
-    const here = { floor, x: tileStart + ROOM_TYPES.arcade.width / 2 };
+    const here = { floor, x: tileStart + width / 2 };
     const fromHere = Routing.costsFrom([here]);
     const fromLobby = Routing.costsFrom(Routing.lobbyPoints());
     const out = fromLobby(here);
@@ -321,7 +332,7 @@ const Arcades = {
         const spot = Shops.middle(room);
         const usual = fromLobby(spot); // Infinity, if they've no way out at all
         answers.set(room, ROOM_TYPES[room.type].role === "maker"
-          ? usual < Infinity && fromHere(spot) + out <= usual + ARCADE_DETOUR_COST
+          ? usual < Infinity && fromHere(spot) + out <= usual + detour
           : fromHere(spot) <= MAX_DINNER_TRIP_COST);
       }
       return answers.get(room);
@@ -332,8 +343,8 @@ const Arcades = {
 
   // Who could come, for tooltips: how many makers would pass it on their way
   // out, and how many residents and guests live or stay near enough.
-  whoCould(spot) {
-    const near = this.reachOf(spot);
+  whoCould(spot, reach) {
+    const near = this.reachOf(spot, reach);
     const counts = { maker: 0, resident: 0, guest: 0 };
     for (const person of People.list) {
       if (person.role in counts && !person.movingIn && !person.movingOut && near(person.room)) counts[person.role]++;
@@ -398,24 +409,26 @@ const Arcades = {
   },
 
   // The floors one can go on above ground, lowest first: the `aboveLobby`
-  // floors over each lobby and sky lobby.
-  floorsAllowed() {
+  // floors over each lobby and sky lobby. A Movie Theatre's lower floor goes by
+  // the same rule (`typeKey`), so it asks here too.
+  floorsAllowed(typeKey = "arcade") {
     const floors = new Set();
     for (const room of World.rooms) {
       if (room.type !== "lobby" && room.type !== "skyLobby") continue;
-      for (let up = 1; up <= ROOM_TYPES.arcade.aboveLobby; up++) floors.add(room.floor + up);
+      for (let up = 1; up <= ROOM_TYPES[typeKey].aboveLobby; up++) floors.add(room.floor + up);
     }
     return [...floors].sort((a, b) => a - b);
   },
 
   // Why one can't go on this floor, and where it can; null if it can.
-  refusal(floor) {
+  refusal(floor, typeKey = "arcade") {
     if (floor < 0) return null;
-    const floors = this.floorsAllowed();
+    const floors = this.floorsAllowed(typeKey);
     if (floors.includes(floor)) return null;
-    const { plural, aboveLobby } = ROOM_TYPES.arcade;
-    if (!floors.length) return `${plural} go in a basement or on the first ${aboveLobby} floors above a lobby: build a Lobby first`;
-    return `${plural} go in a basement or on the first ${aboveLobby} floors above a lobby: here, that's ${listOf(floors.map(floorLabel))}`;
+    const { plural, aboveLobby, floors: tall } = ROOM_TYPES[typeKey];
+    const where = `${plural} go in a basement or ${tall > 1 ? "with their lower floor " : ""}on the first ${aboveLobby} floors above a lobby`;
+    if (!floors.length) return `${where}: build a Lobby first`;
+    return `${where}: here, that's ${listOf(floors.map(floorLabel))}`;
   },
 };
 

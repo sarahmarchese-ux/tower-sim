@@ -17,7 +17,10 @@
 // dinner, so a tower without a restaurant has quiet evenings.
 //
 // Someone who was playing at an Arcade when their dinner time came round has it
-// when they're back, for that night only (`lateDinner`; arcade.js).
+// when they're back, for that night only (`lateDinner`; arcade.js). So does
+// someone back from the early showing at a Movie Theatre. Anyone off to the late one
+// decides about dinner first, and has it instead if they're eating out
+// (movietheatre.js).
 //
 // While it's serving dinner (every day, its `dinnerHours`), a restaurant
 // is busy and noisy: it gives off its `noise` to the rooms around it
@@ -45,6 +48,12 @@ const Restaurants = {
     const day = Math.floor(now / MINUTES_PER_DAY);
     if (person.dinnerDay === day || !this.isDinnerTime(person, now)) return;
     if (person.lateDinner && person.lateDinner.day === day) person.lateDinner.at = now - day * MINUTES_PER_DAY; // from when they're home
+    this.decideTonight(person, day);
+  },
+
+  // Are they eating out tonight, and where? (movietheatre.js asks early, for
+  // someone off to a film that would take up their dinner time.)
+  decideTonight(person, day) {
     person.dinnerDay = day;
     person.dinnerRoom = Math.random() < DINNER_CHANCE[person.role][day % 7] ? this.pick(person) : null;
     if (person.dinnerRoom) {
@@ -112,11 +121,12 @@ const Restaurants = {
     }
   },
 
-  // Residents and guests having dinner here tonight, or on their way.
+  // Residents and guests having dinner here tonight, or on their way, and any who
+  // settled on it ahead of their dinner time rather than see a film.
   dinersAt(room) {
     return People.list.filter(
       (p) => p.dinnerRoom === room && p.dinnerDay === Clock.day &&
-        p.target === "restaurant" && (p.state === "eating" || p.route),
+        ((p.target === "restaurant" && (p.state === "eating" || p.route)) || Clock.minuteOfDay < p.dinnerAt),
     ).length;
   },
 

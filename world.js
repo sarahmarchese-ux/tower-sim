@@ -15,7 +15,7 @@
 const World = {
   money: STARTING_MONEY,
   floors: new Map(), // floor number -> Set of built tile indices
-  rooms: [], // { id, type: "sewing", floor: 0, tileStart: 3, status: "vacant" } (+ width and paid, if it can be any size)
+  rooms: [], // { id, type: "sewing", floor: 0, tileStart: 3, status: "vacant" } (+ width and paid, if it can be any size; `floor` is the lowest, if it's taller than one)
   transit: [], // { id, kind: "stairs" | "elevator" | "expressElevator" | "staffLift", tileStart, floorBottom, floorTop }
   version: 0,
   nextId: 1,
@@ -85,12 +85,13 @@ const World = {
     return stops;
   },
 
-  // The room (if any) whose footprint covers this tile on this floor.
+  // The room (if any) whose footprint covers this tile on this floor: any of
+  // its floors, for one more than a floor tall.
   roomAt(floor, tile) {
     return this.rooms.find((room) => {
       const width = roomWidth(room);
       return (
-        room.floor === floor &&
+        isOnFloor(room, floor) &&
         tile >= room.tileStart &&
         tile < room.tileStart + width
       );
@@ -172,6 +173,61 @@ const World = {
     return { ok: true };
   },
 
+  // The first thing in the way of a room of this type on one floor, or null:
+  // { kind: "unbuilt" }, { kind: "room", room } or { kind: "transit", transit }.
+  inTheWay(type, floor, tileStart, width) {
+    for (let tile = tileStart; tile < tileStart + width; tile++) {
+      if (!this.isFloorBuilt(floor, tile)) return { kind: "unbuilt" };
+      const room = this.roomAt(floor, tile);
+      if (room) return { kind: "room", room };
+      const transit = !type.allowsTransit && this.transitAt(floor, tile);
+      if (transit) return { kind: "transit", transit };
+    }
+    return null;
+  },
+
+  // Why something can't go where a room is. A room more than one floor tall
+  // says which floors it takes up, since from some of them it may not be plain
+  // what's in the way; for any other, it's `usual`.
+  overlapReason(room, usual) {
+    if (roomFloors(room) === 1) return usual;
+    return `The ${ROOM_TYPES[room.type].name} takes up ${floorsLabel(room.floor, topFloor(room))} here, and nothing can go through it: build to one side of it`;
+  },
+
+  // Why a room more than one floor tall can't have its lowest floor here, going
+  // by the floors alone; null if it can. One in a basement has to be all of it
+  // below ground, as the ground floor is kept for other things.
+  tallRoomRefusal(type, floor) {
+    const highest = floor + type.floors - 1;
+    const deepest = floorLabel(-BASEMENT_FLOORS);
+    const first = floorLabel(-type.floors); // the highest its lowest floor can be
+    if (floor < -BASEMENT_FLOORS) {
+      return `Its lower floor would be on ${floorLabel(floor)}, and basements go down to ${deepest}: put its lower floor on ${first} to ${deepest}`;
+    }
+    if (floor < 0 && highest >= 0) {
+      return `The ${type.name} is ${type.floors} floors tall, so with its lower floor on ${floorLabel(floor)} its upper floor would be on the ground floor, which is kept for the lobby and shops: ` +
+        `put its lower floor on ${first} to ${deepest}, digging there first if you need to`;
+    }
+    return null;
+  },
+
+  // The same, for what's in the way on each of its floors, lowest first
+  // (`problems`, from inTheWay): which floor is the trouble, and what to do.
+  tallRoomReason(type, floor, problems) {
+    const at = problems.findIndex((problem) => problem);
+    const { kind, room, transit } = problems[at];
+    const all = floorsLabel(floor, floor + problems.length - 1);
+    if (kind === "unbuilt") {
+      const both = problems.every((problem) => problem && problem.kind === kind);
+      const which = both ? `Both its floors, ${all}, need` : `Its ${at ? "upper" : "lower"} floor, ${floorLabel(floor + at)}, needs`;
+      return `${which} floor built under all ${type.width} tiles: drag Floor along ${both ? all : floorLabel(floor + at)} first`;
+    }
+    const name = room ? ROOM_TYPES[room.type].name : TRANSIT_TYPES[transit.kind].name;
+    const what = transit && transit.kind === "stairs" ? "stairs" : `${/^[AEIOU]/.test(name) ? "an" : "a"} ${name}`;
+    return `Its ${at ? "upper" : "lower"} floor, ${floorLabel(floor + at)}, overlaps ${what}: ` +
+      `it needs ${type.width} clear tiles on ${all}, so aim to one side, or demolish what's in the way`;
+  },
+
   // Checked both before placing (to charge money) and every frame while
   // hovering (to color the preview green or red) — kept as one function so
   // the rules can never drift between "what we check" and "what we allow".
@@ -202,10 +258,12 @@ const World = {
       return { ok: false, reason: `The ${type.name} needs open sky: build it ${where}` };
     }
 
-    // An Arcade stays close to a lobby, or below ground. (This says where, so
-    // it comes before the others.)
-    const noLobby = type.aboveLobby && Arcades.refusal(floor);
+    // An Arcade or Movie Theatre stays close to a lobby, or below ground. (This
+    // says where, so it comes before the others.)
+    const noLobby = type.aboveLobby && Arcades.refusal(floor, typeKey);
     if (noLobby) return { ok: false, reason: noLobby };
+    const tooTall = type.floors > 1 && this.tallRoomRefusal(type, floor);
+    if (tooTall) return { ok: false, reason: tooTall };
 
     if (type.groundOnly && floor !== 0) {
       return { ok: false, reason: "The lobby has to be on the ground floor" };
@@ -228,20 +286,21 @@ const World = {
     }
 
     const tileEnd = tileStart + width - 1;
-    for (let tile = tileStart; tile <= tileEnd; tile++) {
-      if (!this.isFloorBuilt(floor, tile)) {
-        return { ok: false, reason: "Build the floor here first" };
-      }
-      if (this.roomAt(floor, tile)) {
-        return { ok: false, reason: "Overlaps another room" };
-      }
-      if (!type.allowsTransit && this.transitAt(floor, tile)) {
-        return { ok: false, reason: "Overlaps stairs or an elevator" };
-      }
+    const problems = [];
+    for (let up = 0; up < (type.floors ?? 1); up++) problems.push(this.inTheWay(type, floor + up, tileStart, width));
+    const problem = problems.find((p) => p);
+    if (problem && type.floors > 1) return { ok: false, reason: this.tallRoomReason(type, floor, problems) };
+    if (problem) {
+      const reason = problem.kind === "unbuilt" ? "Build the floor here first"
+        : problem.kind === "room" ? this.overlapReason(problem.room, "Overlaps another room") : "Overlaps stairs or an elevator";
+      return { ok: false, reason };
     }
 
     const cost = sizedCost(typeKey, width);
     if (cost > this.money) {
+      if (type.floors > 1) {
+        return { ok: false, reason: `Not enough money: the ${type.name} costs ${this.formatMoney(cost)}, so you need ${this.formatMoney(Math.ceil(cost - this.money))} more` };
+      }
       return { ok: false, reason: "Not enough money" };
     }
 
@@ -338,7 +397,7 @@ const World = {
         if (!occupies) continue;
         const room = this.roomAt(floor, tile);
         if (room && !ROOM_TYPES[room.type].allowsTransit) {
-          return { ok: false, reason: "Overlaps a room (only lobbies and decorations can share space)" };
+          return { ok: false, reason: this.overlapReason(room, "Overlaps a room (only lobbies and decorations can share space)") };
         }
         if (this.transitAt(floor, tile)) {
           return { ok: false, reason: "Overlaps other stairs or an elevator" };
@@ -395,7 +454,7 @@ const World = {
         }
         const room = this.roomAt(floor, tile);
         if (room && !ROOM_TYPES[room.type].allowsTransit) {
-          return { ok: false, reason: "Overlaps a room (only lobbies and decorations can share space)" };
+          return { ok: false, reason: this.overlapReason(room, "Overlaps a room (only lobbies and decorations can share space)") };
         }
         if (this.transitAt(floor, tile)) {
           return { ok: false, reason: "Overlaps other stairs or an elevator" };
@@ -485,3 +544,9 @@ const World = {
   },
 };
 
+
+// "3F and 4F", or "3F–5F": the floors from one to another.
+function floorsLabel(from, to) {
+  if (from === to) return floorLabel(from);
+  return `${floorLabel(from)}${to === from + 1 ? " and " : "–"}${floorLabel(to)}`;
+}

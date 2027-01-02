@@ -59,7 +59,8 @@
 //
 // An Arcade (arcade.js) has no keeper, no weekly review and its own till at
 // midnight, but its visitors from outside are sent, judged and charged here,
-// by the same rules, drivers included.
+// by the same rules, drivers included. So are a Movie Theatre's (movietheatre.js), who come for a
+// showing, pay on the way in and leave when the film ends.
 //
 // Takings go into the shop's till (`room.till`) as the day goes on, and
 // economy.js banks every till at midnight. Like rent owed, the till lives
@@ -81,6 +82,7 @@ const Shops = {
   _stayedAway: new WeakMap(), // shop -> { day, count } of visitors it was too far for; not saved
 
   isOpen(room) {
+    if (room.type === "movieTheatre") return MovieTheatres.isSelling();
     return room.type === "arcade" ? Arcades.isOpen() : this._open.has(room);
   },
 
@@ -159,6 +161,7 @@ const Shops = {
   // Makers' Market (`fromMarket`, market.js).
   isFull(room, byCar) {
     if (room.type === "arcade") return Arcades.isFullForVisitors(room); // its limit is for both together
+    if (room.type === "movieTheatre") return MovieTheatres.isFullForVisitors(room); // the same, for each showing
     const max = ROOM_TYPES[room.type].visitors.max;
     const coming = People.list.filter((p) => p.role === "shopper" && p.room === room && !p.afterShop && !p.forMural && !p.fromMarket && !!p.parking === byCar).length;
     return coming >= (byCar ? Math.ceil(max * DRIVER_SHARE) : max) ||
@@ -239,12 +242,20 @@ const Shops = {
       Arcades.onVisitorArrived(person);
       return;
     }
+    if (person.room.type === "movieTheatre") {
+      MovieTheatres.onVisitorArrived(person);
+      return;
+    }
     person.idleUntil = Clock.totalMinutes + randomBetween(ROOM_TYPES[person.room.type].visitors.stayMinutes);
   },
 
   // Called by people.js when a shopper has finished browsing.
   checkout(person) {
     const room = person.room;
+    if (room.type === "movieTheatre") {
+      person.bought = person.ticket || 0; // they paid on the way in
+      return;
+    }
     const arcade = room.type === "arcade"; // where nobody's let in once it's shut, so they've had their game
     const open = arcade || this.isOpen(room);
     const mood = open ? person.mood : 0;

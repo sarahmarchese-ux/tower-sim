@@ -74,6 +74,14 @@
 // so it isn't a storefront, but it draws `visitors` from outside by the same
 // rules (drawsVisitors). What they pay goes towards its `upkeepPerDay`.
 //
+// The Movie Theatre (4★; docs/cinema-plan.md, movietheatre.js) goes where an
+// Arcade does, and is the first room more than one floor tall. `floors` is how
+// many it has (1 for every type that doesn't say), all the same width, one
+// above the other. Such a room is still one room: its `floor` is its lowest,
+// where the way in is, and roomFloors, topFloor and isOnFloor below say the
+// rest. It needs floor built on every one of them (World.canPlaceRoom). Its
+// `visitors` come for a showing, and what they pay goes towards its upkeep too.
+//
 // Basements (milestone 13) can be dug from BASEMENTS_AT_STARS, down to
 // BASEMENT_FLOORS below ground, and digging costs DIG_COST_PER_TILE, twice
 // the cost of floor above ground. Studios, condos and hotel rooms need daylight
@@ -214,6 +222,19 @@ const ROOM_TYPES = {
     },
     upkeepPerDay: 8000,
   },
+  // Starting numbers, still to be tuned in playtests. (The rest are in
+  // movietheatre.js: its showings, and how many visitors each has seats for.)
+  movieTheatre: {
+    name: "Movie Theatre", plural: "Movie Theatres", width: 24, floors: 2, cost: 1500000, color: "#6b2a3c", tenants: 0, noise: 0, unlocksAt: 4,
+    aboveLobby: 2, // for its lower floor
+    visitors: {
+      // From when the doors first open until the last film starts, but only while
+      // they're open. Often enough to fill their 50 seats on foot, in good time.
+      who: "visitors", hours: [17, 20.75], gapMinutes: 1.2, weekendRush: 1, eveningRush: 1,
+      spend: [40, 60],
+    },
+    upkeepPerDay: 25000,
+  },
   parking: {
     name: "Parking", plural: "Car parks", width: 16, cost: 20000, color: "#9a9a92", tenants: 0, noise: 0, unlocksAt: 3, basementOnly: true,
     sized: true, bayWidth: 4, spacesPerBay: 5, costPerBay: 25000,
@@ -276,7 +297,7 @@ function isStorefront(room) {
   return ROOM_TYPES[room.type].role === "shopkeeper";
 }
 
-// Rooms visitors from outside come to: storefronts, and Arcades.
+// Rooms visitors from outside come to: storefronts, Arcades and Movie Theatres.
 function drawsVisitors(room) {
   return !!ROOM_TYPES[room.type].visitors;
 }
@@ -300,6 +321,21 @@ function isLift(kind) {
 // size, or its type's.
 function roomWidth(room) {
   return room.width ?? ROOM_TYPES[room.type].width;
+}
+
+// How many floors tall a room is, and its highest one. (Something only being
+// aimed at may have no type: then it's one floor tall.)
+function roomFloors(room) {
+  return ROOM_TYPES[room.type]?.floors ?? 1;
+}
+
+function topFloor(room) {
+  return room.floor + roomFloors(room) - 1;
+}
+
+// Is any part of this room on this floor?
+function isOnFloor(room, floor) {
+  return floor >= room.floor && floor <= topFloor(room);
 }
 
 // What a room cost to build: what was paid, for one that can be any size,

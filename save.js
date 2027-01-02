@@ -46,6 +46,12 @@
 // `takenYesterday` and the day's count of who `played`. All are left out until
 // there's something to say.
 //
+// Someone with a film to see (movietheatre.js) has `filmDay` and, as the evening
+// goes along, `filmSetOff`, `filmStart`, `filmRoom` (saved as an id) and `filmSeat`. Its
+// visitors from outside have `filmStart`, `filmSeat` and their `ticket`. The theatre
+// itself has its `till`, `takenYesterday` and the day's count of who `came`. Seats
+// taken are counted from the people, so they needn't be saved.
+//
 // The quilt game (quilt.js) has `quilts`: the best quilt, the one in progress and
 // whether the player takes their time. It belongs to the tower, not to an
 // arcade, so demolishing the arcade keeps it. It's left out while there's
@@ -92,7 +98,7 @@ const TAB_ID_KEY = "tower-sim-tab";
 // What a saved person or elevator car can be doing (see people.js and
 // elevators.js), and the most game time a save can hold (about 190
 // years), so a damaged clock can't make the game tally a million midnights.
-const PERSON_STATES = ["offsite", "inRoom", "eating", "playing", "cleaning", "atIncident", "atClinic", "onCall", "walking", "onStairs", "waitingForElevator", "riding"];
+const PERSON_STATES = ["offsite", "inRoom", "eating", "playing", "watching", "cleaning", "atIncident", "atClinic", "onCall", "walking", "onStairs", "waitingForElevator", "riding"];
 const TRAVELLING_STATES = ["walking", "onStairs", "waitingForElevator", "riding"];
 const CAR_STATES = ["idle", "moving", "doors"];
 const MAX_SAVED_MINUTES = 1e8;
@@ -208,6 +214,8 @@ const SaveGame = {
           snackRoomId: p.snackRoom ? p.snackRoom.id : undefined,
           arcadeRoom: undefined,
           arcadeRoomId: p.arcadeRoom ? p.arcadeRoom.id : undefined,
+          filmRoom: undefined,
+          filmRoomId: p.filmRoom ? p.filmRoom.id : undefined,
           job: undefined,
           jobId: p.job ? p.job.id : null,
           cleaningAt: undefined, // the job, while they're at it (see load)
@@ -378,8 +386,11 @@ const SaveGame = {
         const today = room.today;
         check(today === undefined || (type === ROOM_TYPES.clinic && today && isInt(today.day) && [today.seen, today.calls, today.visits, today.nextVisitAt].every(Number.isFinite) &&
           (today.callAt === null || Number.isFinite(today.callAt))), "a clinic's notes for the day are damaged");
-        const { played } = room;
-        check(played === undefined || (type === ROOM_TYPES.arcade && played && isInt(played.day) && [played.maker, played.resident, played.guest, played.visitor].every((n) => isInt(n) && n >= 0)), "who has played at an arcade is damaged");
+        const { played, came } = room;
+        const headcount = (c) => c && isInt(c.day) && [c.maker, c.resident, c.guest, c.visitor].every((n) => isInt(n) && n >= 0);
+        check(played === undefined || (type === ROOM_TYPES.arcade && headcount(played)), "who has played at an arcade is damaged");
+        check(came === undefined || (room.type === "movieTheatre" && headcount(came)), "who has come to a movie theatre is damaged");
+        check(room.type !== "movieTheatre" || [room.till ?? 0, room.takenYesterday ?? 0].every((n) => Number.isFinite(n) && n >= 0), "a movie theatre's takings are damaged");
         check(type !== ROOM_TYPES.arcade || [room.till ?? 0, room.takenYesterday ?? 0].every((n) => Number.isFinite(n) && n >= 0), "an arcade's takings are damaged");
         check(room.upkeepDue === undefined || (room.upkeepDue === true && !!type.openSky), "a roof garden's upkeep note is damaged");
         check(room.closed === undefined || (room.closed && Number.isFinite(room.closed.until) && known(CLOSED_FOR, room.closed.why)), "when a room opens again is damaged");
@@ -399,7 +410,7 @@ const SaveGame = {
       const personIds = new Set();
       const patients = new Map(); // nurse -> their patient's id
       const people = data.people.list.map((saved) => {
-        const { roomId, lunchCafeId, dinnerRoomId, snackRoomId, arcadeRoomId, jobId, parkingId, clinicId, patientId, ...person } = saved;
+        const { roomId, lunchCafeId, dinnerRoomId, snackRoomId, arcadeRoomId, filmRoomId, jobId, parkingId, clinicId, patientId, ...person } = saved;
         person.room = roomsById.get(roomId);
         if (!person.room) throw new Error("a person's room is missing");
         check(isInt(person.id) && person.id > 0 && !personIds.has(person.id), "a person has a missing or repeated id");
@@ -426,6 +437,18 @@ const SaveGame = {
           check(person.arcadeRoom && person.arcadeRoom.type === "arcade" && Number.isFinite(person.arcadeX) && ["maker", "resident", "guest"].includes(person.role), "the arcade someone is playing at is missing");
         }
         check(arcadeRoomId !== undefined || !(person.target === "arcade" && person.route), "someone is on their way to an arcade that's missing");
+        // A film they're at, on their way to or planning to see, or for a
+        // visitor, one they've come to see.
+        check([person.filmDay, person.filmSetOff, person.ticket].every((n) => n === undefined || Number.isFinite(n)), "someone's plan for a film is damaged");
+        check(person.filmStart === undefined || (MovieTheatres.isShowing(person.filmStart) && person.filmStart < data.clock.totalMinutes + MINUTES_PER_DAY), "the showing someone is going to is damaged");
+        check(person.filmSetOff === undefined || person.filmStart !== undefined, "someone is off to a film at no time");
+        const visitsFilm = person.role === "shopper" && person.room.type === "movieTheatre";
+        if (filmRoomId !== undefined) {
+          person.filmRoom = roomsById.get(filmRoomId);
+          check(person.filmRoom && person.filmRoom.type === "movieTheatre" && ["maker", "resident", "guest"].includes(person.role), "the theatre someone is at is missing");
+        }
+        check(filmRoomId !== undefined || !(person.target === "film" && person.route), "someone is on their way to a film that's missing");
+        check(!(visitsFilm || person.filmRoom) || (person.filmStart !== undefined && isInt(person.filmSeat) && person.filmSeat >= 0 && person.filmSeat < FILM_SEATS), "someone's seat for a film is damaged");
         // Someone on their way somewhere needs a route, along shafts and
         // stairs that exist. (Any they've already been on may have been
         // demolished since.)

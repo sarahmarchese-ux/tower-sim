@@ -45,7 +45,7 @@
 // What takes it away: resting, i.e. being at home in peace, or out of the
 // building; a little every night, a parking space for the condo; and, for a
 // few people a day, a visit to the clinic. An evening at an Arcade takes some
-// off at once (arcade.js). Residents at home rest faster with
+// off at once (arcade.js), and seeing a film FILM_RELIEF (movietheatre.js). Residents at home rest faster with
 // a Residents' Lounge in reach, and makers at work with a Makers' Common Room
 // (amenities.js). Decorations help a little too (decorations.js): a bench
 // eases a wait, a planter speeds a rest and a fountain calms people coming in.
@@ -141,12 +141,13 @@ const Stress = {
   },
 
   // Beside each other on the same floor (touching), or on floors directly
-  // above/below with at least one tile of overlap.
+  // above/below with at least one tile of overlap. A room more than one floor
+  // tall is beside whatever touches it on any of its floors.
   areNeighbours(a, b) {
     const aEnd = a.tileStart + roomWidth(a) - 1;
     const bEnd = b.tileStart + roomWidth(b) - 1;
-    if (a.floor === b.floor) return aEnd + 1 === b.tileStart || bEnd + 1 === a.tileStart;
-    if (Math.abs(a.floor - b.floor) === 1) return a.tileStart <= bEnd && b.tileStart <= aEnd;
+    if (a.floor <= topFloor(b) && b.floor <= topFloor(a)) return aEnd + 1 === b.tileStart || bEnd + 1 === a.tileStart;
+    if (topFloor(a) + 1 === b.floor || topFloor(b) + 1 === a.floor) return a.tileStart <= bEnd && b.tileStart <= aEnd;
     return false;
   },
 
@@ -185,7 +186,7 @@ const Stress = {
           continue;
         }
       }
-      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating" || person.state === "playing") this.add(person, -REST_PER_HOUR * this.restSpeed(person) * hours);
+      if (person.state === "inRoom" || person.state === "offsite" || person.state === "eating" || person.state === "playing" || person.state === "watching") this.add(person, -REST_PER_HOUR * this.restSpeed(person) * hours);
     }
   },
 

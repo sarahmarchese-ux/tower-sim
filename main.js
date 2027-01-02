@@ -27,6 +27,7 @@ function advanceSimulation(minutes) {
     People.update(step);
     Shops.update();
     Arcades.update(); // after Shops has sent visitors: turns back anyone not there by closing
+    MovieTheatres.update(); // the same for anyone too late for the film
     Decorations.update(); // the murals' visitors
     Market.update(); // after People, so the last to finish have paid by closing
     Hotels.update();
