@@ -141,12 +141,13 @@ const Stress = {
   },
 
   // Beside each other on the same floor (touching), or on floors directly
-  // above/below with at least one tile of overlap.
+  // above/below with at least one tile of overlap. A room more than one floor
+  // tall is beside whatever touches it on any of its floors.
   areNeighbours(a, b) {
     const aEnd = a.tileStart + roomWidth(a) - 1;
     const bEnd = b.tileStart + roomWidth(b) - 1;
-    if (a.floor === b.floor) return aEnd + 1 === b.tileStart || bEnd + 1 === a.tileStart;
-    if (Math.abs(a.floor - b.floor) === 1) return a.tileStart <= bEnd && b.tileStart <= aEnd;
+    if (a.floor <= topFloor(b) && b.floor <= topFloor(a)) return aEnd + 1 === b.tileStart || bEnd + 1 === a.tileStart;
+    if (topFloor(a) + 1 === b.floor || topFloor(b) + 1 === a.floor) return a.tileStart <= bEnd && b.tileStart <= aEnd;
     return false;
   },
 

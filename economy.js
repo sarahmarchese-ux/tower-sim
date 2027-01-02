@@ -25,6 +25,7 @@
 // money can dip below zero between paydays. Stay in the red for a full game
 // week and the game is over. Midnight is also when a parking space, or
 // having none, tells on condo owners (parking.js).
+// A Movie Theatre's upkeep is paid the same way, from the first midnight.
 // An Arcade's upkeep has what its visitors paid that day taken off it (arcade.js).
 //
 // A room closed after an incident (milestone 16; incidents.js) keeps its
@@ -311,7 +312,7 @@ const Economy = {
   },
 
   popupOverRoom(room, text, color) {
-    this.popup(room.tileStart + roomWidth(room) / 2, room.floor, text, color);
+    this.popup(room.tileStart + roomWidth(room) / 2, topFloor(room), text, color);
   },
 
   // Popups fade on real time, not game time, so they're readable at any

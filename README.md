@@ -176,7 +176,7 @@ to a shop, and nobody at all when the shops are shut, full, too far or cut off;
 too little money; booked with the weekend under way; the lobby narrowed,
 cut, joined or demolished before it and during it; one announcement for a
 market every weekend; saves made before, during and after one, and damaged
-ones; and a market in each real tower), and the Arcade (4★, its price, and only in a
+ones; and a market in each real tower), the Arcade (4★, its price, and only in a
 basement or on the two floors above a lobby or sky lobby; its upkeep less its
 takings, and no weekly review; about 1 maker in 3 stopping in, and only on a short
 detour; about 1 resident or guest in 3 of an evening, if it's near enough; dinner
@@ -184,7 +184,12 @@ and a game on the same evening; 30 machines, 12 for visitors, drivers included; 
 one free; visitors' hours and what they pay; its noise; 20 stress off, once;
 closing time, demolishing it, a cut-off way, a stuck elevator, and people moving
 out while they're at it; its tooltips; saves made with people there and on the
-way, and damaged ones; and a day of it in each real tower), and Scrap Basket, its
+way, and damaged ones; and a day of it in each real tower), the
+Movie Theatre (4★, its price, and where its two floors can go; what each refusal says, and
+which floor it names; nothing going through either floor after; demolishing it from
+either; its upkeep; noise, smoke, leaks and break-ins on both floors; height, walking past,
+the Rooftop Garden and ribbons; saves, one with an overlap on its upper floor; and one in
+each real tower), and Scrap Basket, the Arcade's
 quilt game (the eight shapes, each its own mirror image; sliding, turning,
 lowering and dropping; under an overhang; a patch that would stick out; the
 drift, and taking your time; every line of the score; mirror matching, and gaps
@@ -260,7 +265,10 @@ beside it (picking it from the list; a fight with the keys, and what it says wil
 a second press straight after a choice; the tower's messages covering nothing at three
 sizes of window; closing, saving and coming back to the same fight; the dice, a door in the
 picture, a chest and going home with the mouse; the Great Tangle; being carried out; and
-going bankrupt with the window open), clicks the lobby for a Makers' Market (locked at 3★, and
+going bankrupt with the window open), builds a Movie Theatre across 3F
+and 4F (locked at 3★; refused on 6F, and with 4F unfinished; the green or red outline on both
+floors, its price, its tooltip from either floor, a studio refused on its upper floor, and
+demolishing it from there), clicks the lobby for a Makers' Market (locked at 3★, and
 refused until the lobby is drawn wider; booked, cancelled and booked again,
 then open on Saturday with its stalls and crowd, reloaded, and its summary on
 Sunday), clicks a studio with no tool to open its rent panel and sets its
@@ -275,7 +283,7 @@ whole save comes back the same), exports a save file and loads it back in
 demolishes the car park with drivers about, checks a second tab's save
 stops the first from saving over it, that a save that won't load is kept
 for Save file's Old save, that New game starts over, on a phone-sized
-touch screen, that the lobby starts in view, a tap builds, a drag
+touch screen, that the lobby starts in view, the toolbar leaves some tower showing on shorter phones, a tap builds, a drag
 scrolls and both games fit and play upright and sideways, and that after an error in the game the clock stays stopped
 however often Play is pressed. It fails on any page error, `console.error` or frozen game loop.
 To run it yourself:
@@ -289,6 +297,30 @@ npm run smoke
 (The game itself still needs no install; `package.json` is only for the tests.)
 
 ## Status
+
+**The Movie Theatre (4★), its first half: the room itself, ready to look at.** It's the
+first room two floors tall. It's dark and closed for now: films, tickets and who goes to
+see them come next. The plan, and how every part of the game treats a room this tall, are in
+[docs/cinema-plan.md](docs/cinema-plan.md).
+
+- **It costs $1,500,000** to build, and $25,000 a day to run from the first midnight, even
+  while it's closed. Nobody visits it yet, so it earns nothing. Demolishing it gives $750,000 back.
+- **24 tiles wide and two floors tall,** with the way in on the lower floor. It goes in a
+  basement, all of it below ground, or with its lower floor on one of the first two
+  floors above a lobby or sky lobby. So on 3F it takes up 3F and 4F.
+- **It needs floor built, and 24 clear tiles, on both floors.** Aiming shows both. If it
+  can't go there, the message says which floor is the trouble and what to do. Nothing else
+  can go through either floor once it's there.
+- **It's one room.** Hover either floor for its details, or demolish either to take it all down.
+- **It's soundproofed:** it makes no noise, and keeps the rooms on either side of it apart.
+- **Inside,** the auditorium has a big screen between red curtains, with rows of seats
+  facing it. There's a foyer on either side, with a popcorn counter in one and a ticket
+  desk in the other, and its name is up in lights.
+- On a small phone, the toolbar now scrolls once it would cover the tower, as there's one more button in it.
+- A tower without one runs exactly as it did before. Older saves load and save back unchanged.
+
+<details>
+<summary>Below B10, the dungeon adventure</summary>
 
 **Below B10, the dungeon adventure in the Arcade (4★), ready to playtest.** The second
 little game for you to play, just for fun: it never touches the tower's money, stress or
@@ -314,6 +346,8 @@ people. The rules and measurements are in
 - A sensible robot, 3,000 goes with each maker, beat the Great Tangle 20% (jewellery) to 29%
   (pottery) of the time and brought back 162 to 176 treasure. A go took it 44 to 49 choices.
 - Older saves load and save back unchanged.
+
+</details>
 
 <details>
 <summary>Scrap Basket, the quilt game</summary>
@@ -1393,8 +1427,8 @@ or visiting a GitHub Pages link.
   / keyboard controls that scroll it.
 - `rooms.js` — the room and transit catalogue: widths, costs, colors, tenant
   counts, rent, sale prices and upkeep (starting numbers, for tuning),
-  amenities, the Rooftop Garden, the Arcade, decorations, the staff lift, the express elevator, car parks by the bay, sky lobbies, and rent
-  levels.
+  amenities, the Rooftop Garden, the Arcade, the Movie Theatre, decorations, the staff lift, the express elevator, car parks by the bay, sky lobbies, and rent
+  levels; and how many floors tall a room is.
 - `world.js` — the building's actual state (floors, rooms, stairs,
   elevators, money) and the placement rules. Announces every change so
   people and elevators can react. Knows nothing about pixels or the mouse.
@@ -1432,6 +1466,8 @@ or visiting a GitHub Pages link.
 - `arcade.js` — the Arcade: which floors it can go on, which makers, residents and
   guests go and when, its machines, what a visit does, closing time, its
   takings, and its tooltip.
+- `movietheatre.js` — the Movie Theatre: what its tooltip says, and what aiming or demolishing
+  one says. The showings will go here.
 - `quilt.js` — Scrap Basket's rules: its shapes and fabrics, moving and sewing a
   patch, scraps, the score, its own dice and clock, and what's saved. Knows
   nothing of the screen.
@@ -1482,7 +1518,8 @@ or visiting a GitHub Pages link.
   or height each star needs (2★ unlocks shops, hotel rooms, restaurants and service
   rooms; 3★ unlocks basements, Parking, the Snack Bar, the Clinic and the Makers'
   Common Room; 4★ asks for a tower 15 floors high, and unlocks sky lobbies,
-  express elevators, the Residents' Lounge, the Rooftop Garden, the Makers' Market and the Arcade).
+  express elevators, the Residents' Lounge, the Rooftop Garden, the Makers' Market, the Arcade and the
+  Movie Theatre).
 - `stress.js` — each person's stress: trips (and what an express ride
   takes off one), noise, break-ins, injuries, nowhere to park, rest (faster with an amenity in reach), what
   caused it over the last week, and the weekly review that decides who
@@ -1499,7 +1536,7 @@ or visiting a GitHub Pages link.
   controls, status hint, tooltips, the rent panel, and the same panel for
   who a car park is for and for holding a market in the lobby.
 - `render.js` — draws everything each frame: the sky (colored by time of
-  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the Rooftop Garden, the Arcade, the Makers' Market, the floors a room reaches, and a live green/red placement preview.
+  day), the grid, built floors, rooms, fires, burst pipes, workshop accidents, stuck elevators, the Clinic, the Lounge and Common Room, the Rooftop Garden, the Arcade, the Movie Theatre, the Makers' Market, the floors a room reaches, and a live green/red placement preview.
 - `main.js` — the game loop: once per animation frame, poll held keys for
   panning, advance the simulation in small fixed steps (clock, elevators,
   people, shops, the Arcade, the market, hotels, stress, economy, ratings, parking, incidents, the Clinic), and redraw.

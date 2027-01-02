@@ -398,24 +398,26 @@ const Arcades = {
   },
 
   // The floors one can go on above ground, lowest first: the `aboveLobby`
-  // floors over each lobby and sky lobby.
-  floorsAllowed() {
+  // floors over each lobby and sky lobby. A Movie Theatre's lower floor goes by
+  // the same rule (`typeKey`), so it asks here too.
+  floorsAllowed(typeKey = "arcade") {
     const floors = new Set();
     for (const room of World.rooms) {
       if (room.type !== "lobby" && room.type !== "skyLobby") continue;
-      for (let up = 1; up <= ROOM_TYPES.arcade.aboveLobby; up++) floors.add(room.floor + up);
+      for (let up = 1; up <= ROOM_TYPES[typeKey].aboveLobby; up++) floors.add(room.floor + up);
     }
     return [...floors].sort((a, b) => a - b);
   },
 
   // Why one can't go on this floor, and where it can; null if it can.
-  refusal(floor) {
+  refusal(floor, typeKey = "arcade") {
     if (floor < 0) return null;
-    const floors = this.floorsAllowed();
+    const floors = this.floorsAllowed(typeKey);
     if (floors.includes(floor)) return null;
-    const { plural, aboveLobby } = ROOM_TYPES.arcade;
-    if (!floors.length) return `${plural} go in a basement or on the first ${aboveLobby} floors above a lobby: build a Lobby first`;
-    return `${plural} go in a basement or on the first ${aboveLobby} floors above a lobby: here, that's ${listOf(floors.map(floorLabel))}`;
+    const { plural, aboveLobby, floors: tall } = ROOM_TYPES[typeKey];
+    const where = `${plural} go in a basement or ${tall > 1 ? "with their lower floor " : ""}on the first ${aboveLobby} floors above a lobby`;
+    if (!floors.length) return `${where}: build a Lobby first`;
+    return `${where}: here, that's ${listOf(floors.map(floorLabel))}`;
   },
 };
 

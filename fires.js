@@ -16,7 +16,8 @@
 //
 // It spreads to one room at most, touching the kitchen on the same floor:
 // a gap, a decoration, a shaft or stairs between them stops it, and so do
-// lobbies and car parks. That room gets the smoke rather than the flames.
+// lobbies, car parks, and Arcades and Movie Theatres, with nobody living or
+// working in them. That room gets the smoke rather than the flames.
 // A studio or storefront closes for the rest of the day, and a condo, hotel
 // room or service room stays open. It costs nothing more: the bill is for
 // everything.
@@ -112,7 +113,7 @@ const KitchenFires = {
 
   // Rooms people live, stay or work in that touch this one on its floor.
   roomsNextDoor(room) {
-    return World.rooms.filter((r) => r !== room && r.floor === room.floor && ROOM_TYPES[r.type].tenants > 0 && Stress.areNeighbours(room, r));
+    return World.rooms.filter((r) => r !== room && isOnFloor(r, room.floor) && ROOM_TYPES[r.type].tenants > 0 && Stress.areNeighbours(room, r));
   },
 
   // Whoever was fighting the fire can go, unless they're hurt and waiting

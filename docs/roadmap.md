@@ -38,7 +38,7 @@ everybody in a 14-floor tower.
 ## 4★ rewards and the road to 5★ (intended, not yet scoped)
 
 Reaching 4★ should feel like a reward. It unlocks sky lobbies,
-express elevators and the perks below. The cinema is the last to build. Decided on 2026-12-31:
+express elevators and the perks below. The movie theatre is the last, and half built. Decided on 2026-12-31:
 
 - 4★ also unlocks these perks:
   - **The Residents' Lounge** ([amenities-plan.md](amenities-plan.md)), which
@@ -46,7 +46,8 @@ express elevators and the perks below. The cinema is the last to build. Decided 
   - **An arcade**, with a quilt game and a dungeon adventure to play in it
     (see Entertainment below). The arcade and both its games, Scrap Basket and
     Below B10, are built, to be playtested.
-  - **A cinema** (see Entertainment below).
+  - **A movie theatre** (see Entertainment below). The room is built, two floors tall, but
+    it's closed until it has films to show.
   - **A Rooftop Garden**, on the top floor only. It cheers up residents on
     the floors below, and nobody has to travel to it. Built, to be
     playtested.
@@ -102,7 +103,7 @@ To decide when it's scoped: whether sky lobbies (free) should cost
 something, whether there are smaller goals on the way, what time of day the happy goal is checked, what
 5★ unlocks, and which milestone this belongs to.
 
-## Entertainment (the arcade and its two games are built; the cinema is intended)
+## Entertainment (the arcade and its two games are built; the movie theatre is half built)
 
 Somewhere to have fun, decided on 2026-12-31:
 
@@ -114,7 +115,8 @@ Somewhere to have fun, decided on 2026-12-31:
   be playtested.
 - **A cinema**, after the arcade, as a 4★ perk (decided on 2027-01-01). It's big, perhaps two
   floors tall, with a couple of showings a night, so its crowd arrives
-  and leaves all at once.
+  and leaves all at once. Agreed on 2027-01-02, and two floors tall it is. The room is
+  built; the showings are next: see [cinema-plan.md](cinema-plan.md).
 - **The quilt game**, Scrap Basket, a little bonus for reaching 4★. Built, to be
   playtested: see [quilt-game-plan.md](quilt-game-plan.md). Click a built arcade
   to open it in a pop-up window: patches fall, and you fit them into a

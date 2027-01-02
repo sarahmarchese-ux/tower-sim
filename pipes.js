@@ -18,8 +18,8 @@
 // (incidents.js says what that means for each), let or not. Housekeeping,
 // Security and the Clinic get wet and need cleaning, but stay open: the tower
 // needs them. Everything else takes no harm: water on a lobby, a sky lobby, a
-// car park, a decoration, a shaft, stairs or bare floor just drains away. And
-// it goes no further down than that.
+// car park, an Arcade, a Movie Theatre, a decoration, a shaft, stairs or bare
+// floor just drains away. And it goes no further down than that.
 //
 // Housekeeping does the cleaning, or cleaners from outside after two days if
 // it can't (housekeeping.js). Nobody is ever hurt.
@@ -61,7 +61,7 @@ const BurstPipes = {
 
   // The rooms water from this one would come through to.
   roomsBelow(room) {
-    return World.rooms.filter((r) => r.floor === room.floor - 1 && ROOM_TYPES[r.type].tenants > 0 && Stress.areNeighbours(room, r));
+    return World.rooms.filter((r) => topFloor(r) === room.floor - 1 && ROOM_TYPES[r.type].tenants > 0 && Stress.areNeighbours(room, r));
   },
 
   closesWhenWet(room) {

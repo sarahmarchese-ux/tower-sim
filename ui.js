@@ -71,6 +71,11 @@ const UI = {
       tip.textContent = Arcades.describe(room);
       for (const line of Arcades.warnings(room)) this.addWarning(tip, line);
       if (!Tool.current) this.addLine(tip, `Click it to play Scrap Basket, the quilt game, or Below B10, the dungeon adventure${Quilts.best === null ? "" : ` · best quilt ${countOf(Quilts.bestPoints(), "point")}`}${Dungeon.best ? ` · best treasure ${Dungeon.best}` : ""}`);
+    } else if (room && room.type === "movieTheatre" && !Pointer.dragging && (!Tool.current || Tool.current === "demolish")) {
+      // (With a tool to build in hand, why it can't go here matters more.)
+      if (Tool.current === "demolish") this.addLine(tip, MovieTheatres.demolishNote(room));
+      this.addLine(tip, MovieTheatres.describe(room));
+      for (const line of MovieTheatres.warnings(room)) this.addWarning(tip, line);
     } else if (tenanted && !Pointer.dragging) {
       tip.textContent = this.describeRoom(room);
       if (!Routing.isReachable(room)) this.addWarning(tip, "! " + this.unreachableAdvice(room));

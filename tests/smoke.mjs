@@ -1893,6 +1893,106 @@ try {
     await settle();
   });
 
+  // On a stretch of 3F and 4F of its own, past the rest of the tower, and taken
+  // down again after.
+  await step("a Movie Theatre across 3F and 4F at 4★: one room from either floor", async () => {
+    const before = await page.evaluate(() => {
+      const kept = { stars: Ratings.stars, money: World.money, x: Camera.x, y: Camera.y, speed: Clock.speed, right: Math.max(...World.floors.get(2), ...(World.floors.get(3) || [0])) + 1 };
+      UI.setSpeed(0);
+      Ratings.stars = 3;
+      World.money = 3000000;
+      World.buildFloorRun(2, kept.right, kept.right + 25);
+      World.buildFloorRun(3, kept.right, kept.right + 20); // not quite all of it
+      World.buildFloorRun(5, kept.right, kept.right + 25);
+      Camera.x = Grid.tileToX(kept.right) - 200;
+      Camera.y -= 3 * Grid.FLOOR_HEIGHT;
+      return kept;
+    });
+    const at = before.right + 1;
+    const tipAt = async (tile, floor) => {
+      await page.mouse.move(5, 5);
+      await settle();
+      const p = await spot(tile, floor);
+      await page.mouse.move(p.x, p.y);
+      await page.waitForFunction(() => document.getElementById("tooltip").classList.contains("shown"), null, { timeout: 2000 });
+      return page.textContent("#tooltip");
+    };
+    const theatres = () => page.evaluate(() => World.rooms.filter((r) => r.type === "movieTheatre").map((r) => [r.floor, r.tileStart]));
+    // A point on screen, in the canvas's own colours. (The preview is drawn over
+    // everything, so its tint shows on both floors or not at all.)
+    const colorAt = async (tile, floor) => {
+      const p = await spot(tile, floor);
+      return page.evaluate(({ x, y }) => [...ctx.getImageData(Math.round(x), Math.round(y) + 10, 1, 1).data].slice(0, 3), p);
+    };
+    const locked = () => page.evaluate(() => document.querySelector('[data-tool="movieTheatre"]').classList.contains("locked"));
+    await settle();
+    check(await locked(), "the Movie Theatre isn't locked at 3★");
+    await page.evaluate(() => (Ratings.stars = 4));
+    await settle();
+    check(!(await locked()), "the Movie Theatre is still locked at 4★");
+    const plain = [await colorAt(at + 2, 2), await colorAt(at + 2, 3), await colorAt(at + 2, 5)];
+
+    await pickTool("movieTheatre");
+    let tip = await tipAt(at, 5);
+    check(tip === "Movie Theatres go in a basement or with their lower floor on the first 2 floors above a lobby: here, that's 2F and 3F", `aiming one at 6F says "${tip}"`);
+    tip = await tipAt(at, 2);
+    check(tip === "Its upper floor, 4F, needs floor built under all 24 tiles: drag Floor along 4F first", `aiming one with 4F unfinished says "${tip}"`);
+    for (const [i, floor] of [2, 3].entries()) {
+      const [r, g] = await colorAt(at + 2, floor);
+      check(r - plain[i][0] > g - plain[i][1], `a refused one isn't shown in red on ${floor + 1}F`);
+    }
+    await clickAt(at, 2);
+    check((await theatres()).length === 0 && /Its upper floor, 4F/.test(await page.textContent("#hint")), "clicking there built one, or didn't say why not");
+
+    await page.evaluate((right) => World.buildFloorRun(3, right, right + 25), before.right);
+    tip = await tipAt(at, 2);
+    check(/^Movie Theatre: \$1,500,000 · 3F and 4F, with the way in on 3F · \$25,000 a day to run · no films are showing yet/.test(tip), `aiming one says "${tip}"`);
+    for (const [i, floor] of [2, 3].entries()) {
+      const [r, g] = await colorAt(at + 2, floor);
+      check(g - plain[i][1] > r - plain[i][0], `one that can go there isn't shown in green on ${floor + 1}F`);
+    }
+    const money = await page.evaluate(() => World.money);
+    await clickAt(at, 2);
+    await page.keyboard.press("Escape");
+    check(JSON.stringify(await theatres()) === JSON.stringify([[2, at]]), `built: ${JSON.stringify(await theatres())}`);
+    check(money - (await page.evaluate(() => World.money)) === 1500000, "it didn't cost $1,500,000");
+
+    // The same room, hovered from either floor, at either end.
+    for (const [tile, floor] of [[at, 2], [at + 23, 2], [at, 3], [at + 23, 3]]) {
+      tip = await tipAt(tile, floor);
+      check(/^Movie Theatre on 3F and 4F · dark and closed for now: no films are showing yet · the way in is on 3F · \$25,000 a day to run · soundproofed, so no noise/.test(tip) && !/NaN|undefined/.test(tip), `hovering it on ${floor + 1}F says "${tip}"`);
+    }
+    await clickAt(at + 12, 3); // nothing to open yet
+    check(!(await page.evaluate(() => ArcadeWindow.game)) && (await theatres()).length === 1, "clicking it did something");
+    // Drawn on both floors, in place of what was there.
+    for (const [i, floor] of [2, 3].entries()) {
+      check(String(await colorAt(at + 2, floor)) !== String(plain[i]), `nothing is drawn on ${floor + 1}F`);
+    }
+
+    await pickTool("sewing");
+    await clickAt(at + 8, 3);
+    check((await page.textContent("#hint")) === "The Movie Theatre takes up 3F and 4F here, and nothing can go through it: build to one side of it", `building on its upper floor says "${await page.textContent("#hint")}"`);
+
+    await pickTool("demolish");
+    tip = await tipAt(at + 20, 3);
+    check(/^Demolish the whole Movie Theatre, both floors: \$750,000 back/.test(tip), `aiming to demolish it says "${tip}"`);
+    const rich = await page.evaluate(() => World.money);
+    await clickAt(at + 20, 3);
+    check((await theatres()).length === 0 && (await page.evaluate(() => World.money)) - rich === 750000, "demolishing its upper floor didn't take it all down for $750,000");
+    check(await page.evaluate((tile) => World.isFloorBuilt(2, tile) && World.isFloorBuilt(3, tile), at + 20), "its floors went with it");
+    await page.keyboard.press("Escape");
+    await page.evaluate((kept) => {
+      for (const floor of [5, 3, 2]) for (let tile = kept.right; tile <= kept.right + 25; tile++) while (World.demolishAt(floor, tile).ok);
+      Ratings.stars = kept.stars;
+      World.money = kept.money;
+      Camera.x = kept.x;
+      Camera.y = kept.y;
+      UI.setSpeed(kept.speed);
+    }, before);
+    await page.mouse.move(5, 5);
+    await settle();
+  });
+
   await step("hover every room with people in it, and the elevator shaft", async () => {
     const rooms = await page.evaluate(() =>
       World.rooms.filter((r) => ROOM_TYPES[r.type].tenants > 0).map((r) => ({ type: r.type, floor: r.floor, tile: r.tileStart })),
@@ -2292,6 +2392,17 @@ try {
     const ground = await at(0, 0);
     const under = await tab.evaluate(({ x, y }) => document.elementFromPoint(x, y).tagName, ground);
     check(under === "CANVAS", `on a phone the ground floor starts under the ${under}, not on the canvas`);
+    // On a shorter phone the toolbar scrolls, rather than covering the tower.
+    for (const size of [{ width: 390, height: 664 }, { width: 360, height: 640 }]) {
+      await tab.setViewportSize(size);
+      const gap = await tab.evaluate(() => document.getElementById("toolbar").getBoundingClientRect().top - document.getElementById("topbar").getBoundingClientRect().bottom);
+      check(gap >= 64, `at ${size.width}×${size.height} only ${Math.round(gap)} pixels of tower show`);
+      await tab.tap('#toolbar button[data-tool="demolish"]');
+      check(await tab.evaluate(() => Tool.current === "demolish"), `at ${size.width}×${size.height} the last button can't be reached`);
+      await tab.tap('#toolbar button[data-tool="demolish"]');
+    }
+    await tab.setViewportSize({ width: 390, height: 800 });
+    await tab.evaluate(() => document.getElementById("toolbar").scrollTo(0, 0));
     const cdp = await phone.newCDPSession(tab);
     const touch = (type, points) =>
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })) });

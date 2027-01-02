@@ -1,7 +1,7 @@
 # The movie theatre
 
 The last of the 4★ perks (see Entertainment in [roadmap.md](roadmap.md)). Agreed on
-2027-01-02. Not built yet.
+2027-01-02. The room is built (slice 1; see "As built"). The showings are next.
 
 ## The idea
 
@@ -74,9 +74,70 @@ matinee.
 
 ## Build slices
 
-1. **A room two floors tall.** Every room so far is one floor tall, so this comes first and
+1. **A room two floors tall.** Built; to be looked at. Every room so far is one floor tall, so this comes first and
    is the riskiest part: building, demolishing, drawing, noise, smoke, leaks and saves.
 2. **The showings:** who goes, seats, tickets, films and posters.
+
+## As built: slice 1, the room
+
+The Movie Theatre can be built, looked at and demolished. It's dark and closed: nobody goes, and
+it earns nothing. Its tooltip, its toolbar button and the message while aiming all say so,
+before any money is spent. It costs its $25,000 every midnight all the same, as an
+arcade with no visitors costs its $8,000.
+
+**How a room gets more than one floor.** A room type can have `floors` (`rooms.js`), and every
+type that doesn't say has 1. The room belongs to its lowest floor, where its way in is.
+Three small helpers, `roomFloors`, `topFloor` and `isOnFloor`, answer the rest, so another tall
+room would need no new rules. Nothing extra is saved.
+
+**Where it goes**
+
+- On 2F or 3F above the ground lobby, so up to 3F or 4F, or the same above a sky lobby,
+  anywhere along the floor.
+- In a basement, its lower floor goes on B2 to B10. On B1, its upper floor would be the ground
+  floor, so that's refused, and the message says to use B2 or deeper.
+- Stairs that come up into its lower floor from the floor below are fine, as for any room: stairs
+  only take up the floor they start from.
+
+**What we checked, and chose**
+
+| Part of the game | What it does with the two floors |
+| --- | --- |
+| Hovering, clicking, demolishing | Either floor is the whole room. With Demolish in hand, both floors light up, and the tooltip says what comes back. Clicking does nothing yet. |
+| The floor under it | Can't be demolished on either floor until the theatre is gone. |
+| The tower's height | Counts built floors, as before. The upper floor has to be built first, so it was already counted. |
+| Moving around it | People walk past it on both floors, as they pass every room. Closing off the upper floor would cut that floor of the tower in two. They show in front of the screen as they go by. |
+| Getting to it | Judged by its lower floor. A red "!" shows if there's no way there from a lobby. |
+| Rooftop Garden | Can go beside the upper floor if that's the top of the tower, but not on it. The theatre itself never shades a garden; the floor built for it does, as any floor does. |
+| Ribbons and mirrored floors | Look only at decorations, and at how wide the floor is, so nothing changes. On both floors it's like any other room between decorations. |
+| Noise | It makes none, and hears none. Noise only travels between rooms that touch, so the theatre keeps the rooms around it apart, on both floors. |
+| Kitchen fires and smoke | Smoke stops at it on either floor, as it does at an arcade. No fire starts in its popcorn. |
+| Burst pipes and leaks | Water from above drains away at its upper floor. It does no harm, and goes no further down. |
+| Break-ins | Thieves leave it alone, as they do an arcade. |
+| Upkeep | The amount floats up from the top of it. |
+| Saves | It saves as a room like any other. Two rooms overlapping on its upper floor load as they are, as overlapping rooms always have, and are demolished one at a time. |
+
+**How it looks.** The same on the left as on the right: the auditorium in the middle, a wing of
+the foyer on either side with a gallery upstairs, the popcorn counter in the left wing and the
+ticket desk in the right. Its name in lights takes the place of the usual label. Checked with
+the browser zoomed from 50% to 200%.
+
+**Nothing else changed.** The day-61 and day-85 towers, given an arcade, played five days
+in the old game and the new one with the same dice. Their saves matched at every hour.
+
+**The toolbar on a small phone.** One more button would have made it cover the last of the
+tower on a screen 640 to 664 pixels tall. It now stops growing there, leaves two floors showing, and
+scrolls to its last buttons, Demolish among them. Bigger screens are as they were.
+
+**For slice 2**
+
+- `movietheatre.js` is where the showings go. The screen, seats and ticket desk are each drawn
+  by a part of `drawMovieTheatre` (`render.js`), ready to light up.
+- `Arcades.reachOf` measures from the middle of an arcade, 16 tiles wide. The theatre will need
+  its own width.
+- Anyone inside is on the lower floor. Seeing people sit in the rows will need seats to draw
+  them in.
+- To ask the owner: should anything go wrong in it, such as a fire at the popcorn counter?
 
 ## Decided
 

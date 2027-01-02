@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "grid", "clock", "rooms", "world", "routing", "elevators", "people", "economy", "stress",
-  "shops", "cafes", "restaurants", "snackbars", "arcade", "quilt", "dungeon", "hotels", "housekeeping", "security", "amenities", "decorations", "market", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
+  "shops", "cafes", "restaurants", "snackbars", "arcade", "movietheatre", "quilt", "dungeon", "hotels", "housekeeping", "security", "amenities", "decorations", "market", "parking", "incidents", "fires", "pipes", "accidents", "stuck", "clinic", "ratings", "save",
 ];
 const SOURCE = FILES.map((f) => fs.readFileSync(path.join(ROOT, `${f}.js`), "utf8")).join("\n;\n");
 // The game's objects are top-level `const`s, which a sandbox doesn't expose
@@ -4815,7 +4815,7 @@ test("4★ needs both 600 people and 15 floors, and is never lost", () => {
   build(G, G.World.buildFloorRun(14, 0, 9), "15F");
   G.Ratings.update();
   check(G.Ratings.stars === 4, `600 people in 15 floors made ${G.Ratings.stars}★, not 4★`);
-  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators, sky lobbies, the Arcade, the Residents' Lounge and the Rooftop Garden unlock\. Click the Lobby with nothing picked to hold a Makers' Market\./.test(banners[0]),
+  check(banners.length === 1 && /4-star! 600 people live and work here, 15 floors high\. Express elevators, sky lobbies, the Arcade, the Movie Theatre, the Residents' Lounge and the Rooftop Garden unlock\. Click the Lobby with nothing picked to hold a Makers' Market\./.test(banners[0]),
     `the 4★ banner: ${JSON.stringify(banners)}`);
   check(G.Ratings.nextTarget() === null, "there's a target after 4★");
 
@@ -6656,6 +6656,262 @@ test("an arcade's tooltip: who's playing, who came, what it took, who passes, an
   // Makers with no way out of the building don't pass anything.
   build(G, G.World.demolishAt(5, 20), "demolishing the elevator");
   check(G.Arcades.whoCould(G.arcade).maker === 0, "makers who can't get out are said to pass it");
+});
+
+// --- The Movie Theatre, a room two floors tall (docs/cinema-plan.md) -----------
+
+// The arcade's tower, with money for a theatre, basements down to B10 and no arcade.
+function theatreTower({ at = null, ...options } = {}) {
+  const G = arcadeTower({ arcade: false, ...options });
+  G.money(1e8);
+  for (let f = -10; f <= -2; f++) G.World.buildFloorRun(f, 0, 119);
+  if (at) {
+    build(G, G.World.placeRoom("movieTheatre", ...at), "a movie theatre");
+    G.theatre = room(G, "movieTheatre");
+  }
+  return G;
+}
+
+test("the Movie Theatre: 4★, $1,500,000, 24 tiles on two floors, in a basement or from the two floors above a lobby", () => {
+  const G = theatreTower();
+  const check1 = (floor, tile = 60) => G.World.canPlaceRoom("movieTheatre", floor, tile);
+  G.Ratings.stars = 3;
+  check(check1(2).reason === "Movie Theatres unlock at 4★: grow the tower to 600 people, 15 floors high", `at 3★: "${check1(2).reason}"`);
+  G.Ratings.stars = 4;
+  const where = "Movie Theatres go in a basement or with their lower floor on the first 2 floors above a lobby: here, that's 2F and 3F";
+  for (const floor of [0, 3, 11]) check(check1(floor).reason === where, `with its lower floor on ${floor + 1}F: "${check1(floor).reason}"`);
+  for (const floor of [1, 2, -2, -9, -10]) check(check1(floor).ok, `refused with its lower floor on floor ${floor}: "${check1(floor).reason}"`);
+  check(check1(2, 96).ok && check1(2, 30).ok && !check1(2, 97).ok, "it can't go anywhere along the floor it fits");
+
+  // All of it below ground, or none of it, and no deeper than B10.
+  check(check1(-1).reason === "The Movie Theatre is 2 floors tall, so with its lower floor on B1 its upper floor would be on the ground floor, which is kept for the lobby and shops: put its lower floor on B2 to B10, digging there first if you need to",
+    `on B1: "${check1(-1).reason}"`);
+  check(check1(-11).reason === "Its lower floor would be on B11, and basements go down to B10: put its lower floor on B2 to B10", `on B11: "${check1(-11).reason}"`);
+
+  // A sky lobby opens up the two floors above it too.
+  G.ROOM_TYPES.skyLobby.everyFloors = 8;
+  build(G, G.World.placeRoom("skyLobby", 7, 60, 20), "a sky lobby on 8F");
+  check(check1(8).ok && check1(9).ok && !check1(10).ok && !check1(6).ok, "a sky lobby doesn't open up the two floors above it");
+
+  const money = G.World.money;
+  build(G, G.World.placeRoom("movieTheatre", 2, 60), "a movie theatre on 3F");
+  const theatre = room(G, "movieTheatre");
+  check(money - G.World.money === 1500000, `it cost ${money - G.World.money}`);
+  check(theatre.floor === 2 && theatre.status === null && G.World.rooms.filter((r) => r.type === "movieTheatre").length === 1, "it isn't one room, on its lower floor");
+  for (const floor of [2, 3]) {
+    check(G.World.roomAt(floor, 60) === theatre && G.World.roomAt(floor, 83) === theatre, `it isn't all there on ${floor + 1}F`);
+    check(!G.World.roomAt(floor, 59) && !G.World.roomAt(floor, 84), `it isn't 24 tiles wide on ${floor + 1}F`);
+  }
+  check(!G.World.roomAt(1, 60) && !G.World.roomAt(4, 60), "it's taller than two floors");
+
+  // Too little money says how much more.
+  G.money(900000);
+  check(check1(-5).reason === "Not enough money: the Movie Theatre costs $1,500,000, so you need $600,000 more", `with $900,000: "${check1(-5).reason}"`);
+
+  const H = newGame();
+  H.money(1e9);
+  H.Ratings.stars = 4;
+  for (let f = -3; f <= 2; f++) H.World.buildFloorRun(f, 0, 40);
+  check(H.World.canPlaceRoom("movieTheatre", 1, 0).reason.endsWith("above a lobby: build a Lobby first"), "with no lobby, it doesn't say to build one");
+  check(H.World.canPlaceRoom("movieTheatre", -3, 0).ok, "refused in a basement with no lobby");
+});
+
+test("a Movie Theatre needs both its floors built and clear, and says which one isn't", () => {
+  const G = theatreTower();
+  const reason = () => G.World.canPlaceRoom("movieTheatre", 2, 60).reason;
+  const clear = "it needs 24 clear tiles on 3F and 4F, so aim to one side, or demolish what's in the way";
+  const expect = (what, wanted) => check(reason() === wanted, `${what}: "${reason()}"`);
+  const takeDown = (floor, tile) => check(G.World.demolishAt(floor, tile).ok, "couldn't clear up");
+
+  takeDown(3, 83);
+  expect("a tile of 4F missing", "Its upper floor, 4F, needs floor built under all 24 tiles: drag Floor along 4F first");
+  takeDown(2, 70);
+  expect("tiles of both missing", "Both its floors, 3F and 4F, need floor built under all 24 tiles: drag Floor along 3F and 4F first");
+  G.World.buildFloorRun(3, 60, 83);
+  expect("a tile of 3F missing", "Its lower floor, 3F, needs floor built under all 24 tiles: drag Floor along 3F first");
+  G.World.buildFloorRun(2, 60, 83);
+
+  build(G, G.World.placeRoom("sewing", 3, 80), "a studio on 4F");
+  expect("a studio on 4F", `Its upper floor, 4F, overlaps a Sewing Studio: ${clear}`);
+  takeDown(3, 80);
+  build(G, G.World.placeRoom("arcade", 2, 50), "an arcade on 3F");
+  expect("an arcade on 3F", `Its lower floor, 3F, overlaps an Arcade: ${clear}`);
+  takeDown(2, 50);
+  build(G, G.World.placeRoom("planter", 3, 65), "a planter on 4F");
+  expect("a planter on 4F", `Its upper floor, 4F, overlaps a Planter: ${clear}`);
+  takeDown(3, 65);
+  build(G, G.World.placeTransit("stairs", 70, 3, 4), "stairs up from 4F");
+  expect("stairs up from 4F", `Its upper floor, 4F, overlaps stairs: ${clear}`);
+  takeDown(3, 70);
+  build(G, G.World.placeTransit("elevator", 70, 3, 8), "an elevator from 4F");
+  expect("an elevator from 4F", `Its upper floor, 4F, overlaps an Elevator: ${clear}`);
+  takeDown(3, 70);
+  // Stairs that come up into its lower floor take up none of it, as for any room.
+  build(G, G.World.placeTransit("stairs", 70, 1, 2), "stairs up to 3F");
+  check(G.World.canPlaceRoom("movieTheatre", 2, 60).ok, `stairs landing on 3F: "${reason()}"`);
+
+  // Once it's there, nothing else goes through either floor of it.
+  build(G, G.World.placeRoom("movieTheatre", 2, 60), "a movie theatre");
+  const takesUp = "The Movie Theatre takes up 3F and 4F here, and nothing can go through it: build to one side of it";
+  for (const floor of [2, 3]) {
+    for (const type of ["sewing", "planter", "bench", "arcade"]) {
+      if (type === "arcade" && floor === 3) continue; // never on 4F
+      check(G.World.canPlaceRoom(type, floor, 62).reason === takesUp, `a ${type} on ${floor + 1}F: "${G.World.canPlaceRoom(type, floor, 62).reason}"`);
+    }
+    check(G.World.canPlaceTransit("stairs", 72, floor, floor + 1).reason === takesUp, `stairs up from ${floor + 1}F were allowed`);
+  }
+  check(G.World.canPlaceTransit("elevator", 72, 3, 9).reason === takesUp && G.World.canPlaceTransit("staffLift", 82, 0, 2).reason === takesUp, "a lift can go through it");
+  build(G, G.World.placeTransit("elevator", 74, 4, 9), "an elevator above it");
+  check(G.World.canExtendElevator(G.World.transitAt(5, 74), 3, 9).reason === takesUp, "an elevator can be extended down into it");
+  check(G.World.canPlaceRoom("movieTheatre", 1, 40).reason.startsWith("Its upper floor, 3F, overlaps a Movie Theatre"), "one can overlap another's floor");
+  check(G.World.canPlaceRoom("movieTheatre", 2, 84).ok, "two can't stand side by side");
+
+  // Rooms one floor tall say what they always did.
+  build(G, G.World.placeRoom("sewing", 8, 0), "a studio");
+  check(G.World.canPlaceRoom("pottery", 8, 4).reason === "Overlaps another room" && G.World.canPlaceRoom("pottery", 8, 18).reason === "Overlaps stairs or an elevator" && G.World.canPlaceRoom("pottery", 8, 115).reason === "Build the floor here first",
+    "an ordinary room's refusals have changed");
+  check(G.World.canPlaceTransit("stairs", 0, 8, 9).reason === "Overlaps a room (only lobbies and decorations can share space)", "stairs' refusal has changed");
+});
+
+test("demolishing either floor of a Movie Theatre takes all of it, for half its price, and the floor under it stays till then", () => {
+  for (const floor of [2, 3]) {
+    const G = theatreTower({ at: [2, 60] });
+    const money = G.World.money;
+    const removed = [];
+    G.World.subscribe((event, payload) => event === "roomRemoved" && removed.push(payload));
+    check(G.World.demolishAt(floor, 83).ok && !room(G, "movieTheatre"), `demolishing it from ${floor + 1}F didn't take it down`);
+    check(G.World.money - money === 750000, `it gave back ${G.World.money - money}`);
+    check(removed.length === 1 && removed[0] === G.theatre, "it was taken down more than once");
+    for (const f of [2, 3]) {
+      check(!G.World.roomAt(f, 60) && G.World.isFloorBuilt(f, 83), `it left something on ${f + 1}F, or took its floor too`);
+      check(G.World.demolishAt(f, 83).ok && !G.World.isFloorBuilt(f, 83), `the floor of ${f + 1}F can't be demolished after it`);
+    }
+    check(!G.World.canPlaceRoom("movieTheatre", 2, 60).ok, "it can go back without its floors");
+  }
+});
+
+test("a Movie Theatre costs $25,000 at midnight, in a basement or out of reach too, and nothing happens in it", () => {
+  for (const at of [[2, 60], [-10, 60]]) {
+    const G = theatreTower({ at });
+    G.popups.length = 0;
+    const money = G.World.money;
+    G.Economy.tally();
+    check(G.World.money - money === -1000 - 25000, `its midnight came to ${G.World.money - money}`);
+    check(G.popups.includes("Upkeep -$25,000"), `it floated up ${JSON.stringify(G.popups)}`);
+    check(G.Economy.popups.at(-1).floor === G.theatre.floor + 1, "its upkeep doesn't float up from its top");
+  }
+  // A week of it: nobody visits or moves in, and the reviews leave it alone.
+  const G = theatreTower({ at: [2, 60] });
+  const before = JSON.stringify(G.theatre);
+  G.runTo(9, 12);
+  check(JSON.stringify(G.theatre) === before && G.World.rooms.includes(G.theatre), `a week changed it: ${JSON.stringify(G.theatre)}`);
+  check(!G.People.list.some((p) => p.room === G.theatre), "somebody lives in it, or came to it");
+  check(!G.Security.isValuable(G.theatre) && G.Security.breakIn(G.theatre) === null && !G.Incidents.kindFor(G.theatre), "break-ins or incidents can happen in it");
+  check(G.Shops.takingsToday() === 0 && G.Arcades.takingsToday() === 0 && !G.Arcades.all().length, "it's counted as a shop or an arcade");
+});
+
+test("noise, smoke and leaks treat a Movie Theatre as one quiet room on both its floors", () => {
+  const G = theatreTower({ at: [2, 60] });
+  const put = (type, floor, tile) => {
+    build(G, G.World.placeRoom(type, floor, tile), `a ${type} on ${floor + 1}F`);
+    return G.World.roomAt(floor, tile);
+  };
+  const below = put("woodwork", 1, 60);
+  const above = put("condo", 4, 60);
+  const besideLower = put("restaurant", 2, 84);
+  const besideUpper = put("condo", 3, 44);
+  const far = put("condo", 5, 84);
+  for (const [other, what] of [[below, "right below"], [above, "right above"], [besideLower, "beside its lower floor"], [besideUpper, "beside its upper floor"]]) {
+    check(G.Stress.areNeighbours(G.theatre, other) && G.Stress.areNeighbours(other, G.theatre), `the room ${what} isn't next to it`);
+  }
+  check(!G.Stress.areNeighbours(G.theatre, far) && !G.Stress.areNeighbours(below, above), "a room that doesn't touch it is next to it, or noise can cross it");
+  for (const r of [below, above, besideLower, besideUpper]) {
+    G.World.setRoomStatus(r, "occupied");
+    check(!G.Stress.noisyNeighbours(r).includes(G.theatre), "it makes a noise");
+  }
+  for (const when of ["working", "evening"]) for (const r of [above, besideUpper]) check(G.Stress.noiseAt(r, when) === 0, `noise gets past it (${when})`);
+
+  // A kitchen fire's smoke stops at it, and so does water from a burst pipe.
+  check(G.KitchenFires.roomsNextDoor(besideLower).length === 0, "smoke gets into it");
+  check(G.BurstPipes.roomsBelow(above).length === 0 && G.BurstPipes.roomsBelow(besideUpper).length === 0, "a leak gets into it, or through it");
+  // ...but both would know to look on either floor of a room people lived in.
+  G.ROOM_TYPES.movieTheatre.tenants = 1;
+  check(G.BurstPipes.roomsBelow(above).includes(G.theatre), "its upper floor isn't what's below the room above it");
+  const cafe = put("cafe", 3, 84);
+  check(G.KitchenFires.roomsNextDoor(cafe).includes(G.theatre) && G.KitchenFires.roomsNextDoor(besideLower).includes(G.theatre), "its floors aren't both next door to a kitchen");
+  check(!G.BurstPipes.roomsBelow(far).includes(G.theatre), "water falls two floors");
+});
+
+test("height, walking past, the Rooftop Garden and ribbons with a Movie Theatre in the tower", () => {
+  const G = theatreTower({ at: [2, 60] });
+  check(G.World.height() === 13, `the tower is ${G.World.height()} floors high`);
+  // People walk past it on both its floors, and its way in is on the lower one.
+  check(G.Routing.canWalk(2, 55, 90) && G.Routing.canWalk(3, 55, 90), "it blocks the way past");
+  check(G.Routing.isReachable(G.theatre), "nobody can get to it");
+  const goal = G.Routing.plan(G.Routing.lobbyPoints(), [G.Shops.middle(G.theatre)]).goal;
+  check(goal.floor === 2, `its way in is on floor ${goal.floor}`);
+
+  // The garden goes beside one on the top floors, never on it, and it works.
+  const H = newGame();
+  H.money(1e9);
+  H.Ratings.stars = 4;
+  for (let f = 0; f <= 2; f++) H.World.buildFloorRun(f, 0, 59);
+  build(H, H.World.placeRoom("lobby", 0, 0, 40), "a lobby");
+  build(H, H.World.placeRoom("movieTheatre", 1, 0), "a movie theatre");
+  check(H.World.height() === 3, "its upper floor isn't the top one");
+  check(H.World.canPlaceRoom("roofGarden", 2, 10).reason.startsWith("The Movie Theatre takes up 2F and 3F here"), `a garden on it: "${H.World.canPlaceRoom("roofGarden", 2, 10).reason}"`);
+  check(H.World.canPlaceRoom("roofGarden", 1, 30).reason === "The Rooftop Garden needs open sky: build it on the top floor, 3F", "a garden can go beside its lower floor");
+  build(H, H.World.placeRoom("roofGarden", 2, 24), "a garden beside its upper floor");
+  check(H.RooftopGarden.hasOpenSky(room(H, "roofGarden")), "it shades a garden beside it");
+
+  // Ribbons look only at decorations, and where a floor's own walls are.
+  for (const floor of [2, 3]) {
+    build(G, G.World.placeRoom("bench", floor, 30), "a bench");
+    build(G, G.World.placeRoom("bench", floor, 86), "its mirror image");
+    check(G.Decorations.ribbonOf(floor) === "gold", `${floor + 1}F, mirrored either side of it, wears ${G.Decorations.ribbonOf(floor)}`);
+  }
+});
+
+test("a Movie Theatre is saved and loaded, and so are two rooms overlapping on its upper floor", () => {
+  const G = theatreTower({ at: [-6, 60] });
+  const text = G.SaveGame.exportText();
+  const H = newGame(2);
+  check(H.SaveGame.load(text), "a tower with one didn't load");
+  const strip = (save) => save.replace(/"savedAt":[^,}]*/, "");
+  check(strip(H.SaveGame.exportText()) === strip(text), "it saves differently once loaded");
+  const saved = room(H, "movieTheatre");
+  check(saved && H.World.roomAt(-5, 70) === saved && H.World.roomAt(-6, 70) === saved, "it lost a floor");
+  check(Object.keys(saved).sort().join() === "floor,id,status,tileStart,type", `it saves ${Object.keys(saved)}`);
+  H.run(60);
+
+  // The game loads overlapping rooms as they are, and demolishes them one at a time.
+  const parsed = JSON.parse(text);
+  const world = parsed.world;
+  world.rooms.push({ id: world.nextId++, type: "arcade", floor: -5, tileStart: 70, status: null });
+  const J = newGame(3);
+  check(J.SaveGame.load(JSON.stringify(parsed)), "a save with an overlap on its upper floor didn't load");
+  check(J.World.rooms.filter((r) => ["movieTheatre", "arcade"].includes(r.type)).length === 2, "an overlapping room went missing");
+  J.runTo(3, 2);
+  check(J.World.demolishAt(-5, 72).ok && !room(J, "movieTheatre") && room(J, "arcade"), "the first of them isn't the one that goes");
+  check(J.World.demolishAt(-5, 72).ok && !room(J, "arcade") && J.World.isFloorBuilt(-5, 72), "the other can't be demolished after it");
+});
+
+test("the day-61 and day-85 towers can have a Movie Theatre, and it's the only thing that changes in their saves", () => {
+  for (const name of ["day-61", "day-85"]) {
+    const G = newGame();
+    check(G.SaveGame.load(fs.readFileSync(path.join(ROOT, "tests", "saves", `${name}.json`), "utf8")), `${name} didn't load`);
+    const before = JSON.parse(G.SaveGame.exportText());
+    G.Ratings.stars = 4;
+    G.money(1e8);
+    // Beside the tower, on two new stretches of 2F and 3F.
+    const right = Math.max(...[1, 2].map((f) => Math.max(...G.World.floors.get(f)))) + 1;
+    for (const f of [1, 2]) build(G, G.World.buildFloorRun(f, Math.max(...G.World.floors.get(f)) + 1, right + 23), "more floor");
+    build(G, G.World.placeRoom("movieTheatre", 1, right), `a movie theatre in ${name}`);
+    const after = JSON.parse(G.SaveGame.exportText());
+    check(after.world.rooms.length === before.world.rooms.length + 1 && JSON.stringify(after.world.rooms.slice(0, -1)) === JSON.stringify(before.world.rooms), `other rooms in ${name} changed`);
+    G.run(24 * 60);
+    check(G.SaveGame.load(G.SaveGame.exportText()) && G.World.roomAt(2, right + 5)?.type === "movieTheatre", `${name} didn't play on with one`);
+  }
 });
 
 // --- Scrap Basket, the quilt game (quilt.js) -----------------------------------
