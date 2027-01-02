@@ -1,7 +1,7 @@
 # The movie theatre
 
-The last of the 4★ perks (see Entertainment in [roadmap.md](roadmap.md)). Proposed on
-2027-01-01; the numbers are first guesses from a trial. Not built yet.
+The last of the 4★ perks (see Entertainment in [roadmap.md](roadmap.md)). Agreed on
+2027-01-02. Not built yet.
 
 ## The idea
 
@@ -82,7 +82,5 @@ matinee.
 
 - **Two floors tall** (2027-01-01). It needs 24 clear tiles on two floors, one above the
   other.
-
-## Still to decide
-
-- Whether $1,500,000 and $25,000 a day feel right.
+- **$1,500,000 to build, and $25,000 a day to run,** less ticket sales (2027-01-02).
+- **The rest of the numbers** above are starting points, to tune in playtests.

@@ -146,7 +146,7 @@ People do travel to these, unlike the lounge. So residents and guests
 should only go when it's a short trip, as with Snack Bars, or a night out
 would cause more stress than it cures.
 
-The movie theatre's size, hours, prices and trial are proposed in
+The movie theatre's size, hours, prices and trial are in
 [cinema-plan.md](cinema-plan.md).
 
 ## Decorations with a small job (built, to be playtested)
